@@ -35,7 +35,7 @@ async function start() {
       : fetch(asset('models.bin')).then((r) => { if (!r.ok) throw new Error('models ' + r.status); return r.arrayBuffer(); }),
     sheet('shadows.png'), sheet('shadows2.png'),
   ]);
-  const M = unpack(bin), geo = {}; for (const k of ['uteFront', 'uteBack', 'wheel', 'legs', 'body', 'head', 'arm', 'coin', 'puff', 'crumb', 'hatBush', 'hatCap', 'hatPink']) geo[k] = geometry(M[k]);
+  const M = unpack(bin), geo = {}; for (const k of ['uteFront', 'uteBack', 'wheel', 'legs', 'body', 'head', 'arm', 'coin', 'puff', 'bead', 'hatBush', 'hatCap', 'hatPink']) geo[k] = geometry(M[k]);
   const world = buildWorld(scene, M, shadowMap);
 
   // ---------- the ute and its passengers ----------
@@ -59,11 +59,11 @@ async function start() {
   const many = (g, mat, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
   const coinMesh = many(geo.coin, clay({ lump: 0.2, freq: 0.8, glow: 0.07 }), COINS + SPARE);
   const dustMesh = many(geo.puff, dustMaterial([0.86, 0.40, 0.22], 0.62), DUST); dustMesh.renderOrder = 8;
-  const goldMesh = many(geo.crumb, clay({ tint: [1, 0.62, 0.05], lump: 0.4, glow: 0.25 }), GOLD);
+  const goldMesh = many(geo.bead, clay({ tint: [1, 0.62, 0.05], lump: 0.4, glow: 0.25 }), GOLD);
   const blob = (() => { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = hypot((i % n) - 15.5, floor(i / n) - 15.5) / 15.5; d[i * 4] = 255 * clamp(1 - r, 0, 1) ** 1.3 * 1.0; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2);
   const coinShade = many(flat, shadowMaterial(blob, 0.7), COINS + SPARE); coinShade.position.y = 0.07; coinShade.renderOrder = 7;
-  const dropMesh = many(geo.crumb, clay({ tint: [0.42, 0.78, 1], lump: 0.3, glow: 0.3 }), DROPS);
+  const dropMesh = many(geo.bead, clay({ tint: [0.42, 0.78, 1], lump: 0.3, glow: 0.3 }), DROPS);
   const coins = [], dust = [], gold = [], drops = [];
   for (let i = 0; i < DROPS; i++) drops.push({ t: 9, life: 1 }); for (let i = 0; i < DUST; i++) dust.push({ t: 9, life: 1 }); for (let i = 0; i < GOLD; i++) gold.push({ t: 9, life: 1 });
 
@@ -173,7 +173,7 @@ async function start() {
   const SIZES = [360, 450, 540, 630, 720, 810, 900, 1080];
   const forced = +(new URLSearchParams(location.search).get('q')) || 0;
   const stats = {
-    size: 4, top: SIZES.length - 1, n: 0, t0: 0, low: 0, skip: 2, slow: 0, fps: 0,
+    size: 6, top: SIZES.length - 1, good: 0, retry: 2, n: 0, t0: 0, low: 0, skip: 2, slow: 0, fps: 0,
     fresh() { this.low = 0; this.skip = 2; this.slow = 0; },
     tick(now) {
       if (!this.t0) { this.t0 = now; return; } this.n++; const d = now - this.t0; if (d < 1000) return;
@@ -182,8 +182,13 @@ async function start() {
       else {
         if (!this.low || this.fps < this.low) this.low = this.fps;
         if (!forced) {
-          if (this.fps < 50) { if (++this.slow >= (G.mode === 'title' ? 1 : 2) && this.size > 0) { this.size--; this.top = this.size; this.slow = 0; this.skip = 1; resize(); } }
-          else { this.slow = 0; if (G.mode === 'title' && this.fps > 57 && this.size < this.top) { this.size++; this.skip = 1; resize(); } }
+          // two slow seconds in a row: draw smaller. A smooth stretch: draw sharper again, even in the middle of a drive.
+          if (this.fps < 50) { this.good = 0; if (++this.slow >= 2 && this.size > 0) { this.size--; this.top = this.size; this.slow = 0; this.skip = 1; resize(); } }
+          else {
+            this.slow = 0; this.good = this.fps > 57 ? this.good + 1 : 0;
+            if (this.good > 25 && this.size === this.top && this.top < SIZES.length - 1 && this.retry > 0) { this.retry--; this.top++; }
+            if (this.size < this.top && this.good >= (G.mode === 'title' ? 1 : 4)) { this.size++; this.good = 0; this.skip = 1; resize(); }
+          }
         }
       }
       $('stats').textContent = `${Math.round(this.fps)} fps${this.low ? ` · lowest ${Math.round(this.low)}` : ''} · ${canvas.height}p · v${VERSION}`;

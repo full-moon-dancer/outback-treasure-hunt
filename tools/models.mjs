@@ -90,12 +90,28 @@ function ute() {
   ];
 }
 
+// Things turned like pottery on a wheel, so every edge is a clean circle.
+// rows: [radius, height, which way it faces: outwards, up, colour]; colours can also change around the wheel, in sharp-edged slices
+function pottery({ rows, axis = 1, K = 32, slices = 1, paint, at = [0, 0, 0], stretch = [1, 1], wob = 0, amp = 0 }) {
+  const P = [], N = [], C = [], I = [], o = [[1, 2, 0], [0, 2, 1], [0, 1, 2]][axis], per = Math.round(K / slices), flip = axis === 1 ? 1 : 0;
+  for (let s = 0; s < slices; s++) rows.forEach(([r, h, n, u, c], j) => { for (let i = 0; i <= per; i++) {
+    const a = (s + i / per) / slices * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), l = Math.hypot(n, u), q = 1 + wob * noise(x * 1.7 + 3, y * 1.7, 5), p = [0, 0, 0], g = [0, 0, 0];
+    p[o[0]] = x * r * q * stretch[0]; p[o[1]] = y * r * q * stretch[1]; p[o[2]] = h; const d = amp * noise(p[0] * 5, p[1] * 5, p[2] * 5 + 3); g[o[0]] = x * n / l; g[o[1]] = y * n / l; g[o[2]] = u / l;
+    P.push(...p.map((v, k) => v + g[k] * d + at[k])); N.push(...g); C.push(...(paint ? paint(s) : c));
+    if (j < rows.length - 1 && i < per) { const b = P.length / 3 - 1, t = b + per + 1; I.push(...(flip ? [b, b + 1, t, b + 1, t + 1, t] : [b, t, b + 1, b + 1, t, t + 1])); }
+  } });
+  return { P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), I: new Uint32Array(I) };
+}
+const bothSides = (rows) => [...rows, ...rows.slice().reverse().map(([r, h, n, u, c]) => [r, -h, n, -u, c])];
+
 const wheel = () => {
-  const tread = [];
+  const tread = [], H = c3('hub'), D = c3('#b9b0c4');
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; tread.push(turn(box([0, 0.5, 0], [0.19, 0.035, 0.05], 0.03), 0, a)); }
+  const rim = bothSides([[0.01, 0.142, 0, 1, H], [0.1, 0.142, 0, 1, H], [0.19, 0.142, 0, 1, H], [0.212, 0.143, -0.3, 1, D], [0.222, 0.152, -1, 0.4, D], [0.224, 0.154, -1, 0.5, H], [0.234, 0.17, -0.5, 1, H], [0.25, 0.174, 0.1, 1, H], [0.266, 0.166, 0.8, 0.8, H], [0.276, 0.13, 1, 0.1, H]]);
   return [
-    part('tyre', lumpy(blend(0.03, carve(drum(0, [0, 0, 0], 0.5, 0.19, 0.1), 0.04, ...mir(0.2).map((x) => drum(0, [x, 0, 0], 0.27, 0.06, 0.02))), ...tread), 0.008, 5), 0.04, 0.009, { care: 4 }),
-    part('hub', lumpy(join(drum(0, [0, 0, 0], 0.26, 0.17, 0.05), ...mir(0.17).map((x) => egg([x, 0, 0], [0.05, 0.09, 0.09])), ...mir(0.17).flatMap((x) => [0, 1, 2, 3, 4].map((i) => ball([x, Math.cos(i * 1.2566) * 0.165, Math.sin(i * 1.2566) * 0.165], 0.03)))), 0.005, 6), 0.034, 0.008, { care: 4 }),
+    part('tyre', lumpy(blend(0.03, carve(drum(0, [0, 0, 0], 0.5, 0.19, 0.1), 0.04, ...mir(0.2).map((x) => drum(0, [x, 0, 0], 0.27, 0.1, 0.02))), ...tread), 0.008, 5), 0.04, 0.009, { care: 4 }),
+    { ...part('hub', carve(drum(0, [0, 0, 0], 0.27, 0.172, 0.03), 0.01, ...mir(0.172).map((x) => drum(0, [x, 0, 0], 0.22, 0.03, 0.01)))), made: () => pottery({ rows: rim, axis: 0, K: 26, amp: 0.004 }) },
+    ...mir(1).map((s) => part('alloy', only(join(egg([s * 0.142, 0, 0], [0.05, 0.075, 0.075]), ...[0, 1, 2, 3, 4].map((i) => ball([s * 0.142, Math.cos(i * 1.2566) * 0.142, Math.sin(i * 1.2566) * 0.142], 0.03))), box([s * 0.24, 0, 0], [0.102, 1, 1], 0.001)), 0.02, 0.005, { care: 2 })),
   ];
 };
 
@@ -113,7 +129,7 @@ const head = () => { // pivot at the neck
     part('black', join(...mir(0.125).map((x) => egg([x, 0.33, -0.31], [0.04, 0.05, 0.03]))), 0.016, 0.003),
     part('cream', join(...mir(0.125).map((x) => ball([x + 0.014, 0.35, -0.338], 0.011))), 0.008, 0.002),
     part('cheek', join(...mir(0.21).map((x) => egg([x, 0.22, -0.265], [0.06, 0.045, 0.03]))), 0.018, 0.004),
-    part('#b8402f', path([[-0.1, 0.185, -0.305], [-0.055, 0.14, -0.313], [0, 0.124, -0.316], [0.055, 0.14, -0.313], [0.1, 0.185, -0.305]], 0.013, 0.01), 0.011, 0.002),
+    part('#b8402f', path([-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((k) => { const x = k * 0.105, y = 0.128 + 0.056 * k * k; return [x, y, -0.32 * Math.sqrt(1 - (x / 0.34) ** 2 - ((y - 0.3) / 0.32) ** 2) - 0.012]; }), [0.009, 0.011, 0.013, 0.014, 0.014, 0.014, 0.013, 0.011, 0.009], 0.01), 0.0075, 0.0011, { care: 3 }),
   ];
 };
 const hatBush = () => {
@@ -126,9 +142,10 @@ const hatBush = () => {
   ];
 };
 const hatCap = () => { // a silly propeller cap
-  const c = [c3('blue'), c3('yellow'), c3('red')];
+  const c = [c3('red'), c3('yellow'), c3('blue')], rows = [];
+  for (let i = 0; i <= 11; i++) { const a = 0.03 + i / 11 * 1.6, r = Math.sin(a), h = Math.cos(a); rows.push([r, 0.5 + 0.36 * h, r, h * 1.1]); } rows.push([0.93, 0.478, 0, -1], [0.3, 0.478, 0, -1]);
   return [
-    part((x, y, z) => c[Math.floor(((Math.atan2(z, x) / Math.PI + 1) * 3 + 0.25)) % 3], lumpy(only(egg([0, 0.5, 0], [0.4, 0.36, 0.41]), box([0, 0.9, 0], [0.6, 0.42, 0.6], 0.04)), 0.01, 5), 0.035, 0.005),
+    { ...part('red', only(egg([0, 0.5, 0], [0.4, 0.36, 0.41]), box([0, 0.9, 0], [0.6, 0.42, 0.6], 0.04))), made: () => pottery({ rows, K: 48, slices: 6, paint: (s) => c[s % 3], stretch: [0.4, 0.41], amp: 0.007 }) },
     part('red', lumpy(only(egg([0, 0.5, -0.3], [0.33, 0.045, 0.36]), box([0, 0.5, -0.6], [0.5, 0.2, 0.42], 0.03)), 0.006, 5), 0.03, 0.005),
     part('yellow', lumpy(join(limb([0, 0.84, 0], [0, 0.96, 0], 0.035), egg([0.17, 0.97, 0], [0.17, 0.03, 0.07]), egg([-0.17, 0.97, 0], [0.17, 0.03, 0.07])), 0.004, 6), 0.022, 0.004),
   ];
@@ -145,18 +162,11 @@ const arm = () => [ // pivot at the shoulder, hanging down
 ];
 
 // ---------- things to collect ----------
-// Turned like pottery on a wheel, so every edge is a clean circle.
 const coinBody = blend(0.02, carve(drum(2, [0, 0, 0], 0.6, 0.13, 0.055), 0.025, drum(2, [0, 0, 0.135], 0.445, 0.065, 0.012), drum(2, [0, 0, -0.135], 0.445, 0.065, 0.012)));
-const turned = () => { // [radius, height, colour, direction it faces: outwards, up]
+const turned = () => {
   const A = c3('gold'), B = c3('goldDeep'), D = c3('#b8730a');
-  const rows = [...[0.02, 0.09, 0.13, 0.17, 0.215, 0.26, 0.31, 0.36, 0.405].map((r) => [r, 0.071, B, 0, 1]), [0.436, 0.071, D, -0.3, 1], [0.445, 0.082, D, -1, 0.35], [0.446, 0.084, A, -1, 0.35], [0.452, 0.112, A, -1, 0.45], [0.474, 0.129, A, -0.5, 1], [0.51, 0.132, A, 0, 1], [0.548, 0.13, A, 0.15, 1], [0.58, 0.112, A, 0.75, 1], [0.597, 0.078, A, 1, 0.3], [0.602, 0, A, 1, 0]];
-  const all = [...rows, ...rows.slice(0, -1).reverse().map(([r, z, c, n, u]) => [r, -z, c, n, -u])], K = 40, P = [], N = [], C = [], I = [];
-  all.forEach(([r, z, c, n, u], j) => { for (let i = 0; i <= K; i++) {
-    const a = i / K * Math.PI * 2, q = 1 + 0.014 * noise(Math.cos(a) * 1.7 + 3, Math.sin(a) * 1.7, 5) * (r > 0.44 ? 1 : 0), l = Math.hypot(n, u), x = Math.cos(a), y = Math.sin(a);
-    P.push(x * r * q, y * r * q, z + 0.006 * noise(x * r * 5, y * r * 5, z > 0 ? 2 : 7)); N.push(x * n / l, y * n / l, u / l); C.push(...c);
-    if (j < all.length - 1 && i < K) { const p = j * (K + 1) + i, s = p + K + 1; I.push(p, s, p + 1, p + 1, s, s + 1); }
-  } });
-  return { P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), I: new Uint32Array(I) };
+  const rows = [...[0.02, 0.09, 0.13, 0.17, 0.215, 0.26, 0.31, 0.36, 0.405].map((r) => [r, 0.071, 0, 1, B]), [0.436, 0.071, -0.3, 1, D], [0.445, 0.082, -1, 0.35, D], [0.446, 0.084, -1, 0.35, A], [0.452, 0.112, -1, 0.45, A], [0.474, 0.129, -0.5, 1, A], [0.51, 0.132, 0, 1, A], [0.548, 0.13, 0.15, 1, A], [0.58, 0.112, 0.75, 1, A], [0.597, 0.078, 1, 0.3, A], [0.602, 0.02, 1, 0, A]];
+  return pottery({ rows: bothSides(rows), axis: 2, K: 40, wob: 0.008, amp: 0.004 });
 };
 const coin = () => [
   { ...part('gold', coinBody), made: turned },
@@ -200,6 +210,7 @@ const hill = (seed, w, h, d) => () => [part((x, y, z) => { const p = c3('hill'),
 const cloud = (seed) => () => [part('cloud', lumpy(blend(1.2, egg([0, 0, 0], [5, 3, 2.6]), egg([4.4, 1.2, 0], [3.6, 3.4, 2.5]), egg([-4.2, -0.4, 0], [3.2, 2.2, 2.2]), ...(seed > 1 ? [egg([8, -0.3, 0], [2.6, 2, 2])] : [])), 0.35, 0.5, seed), 0.55, 0.1, { reach: 6, start: 0.2, far: 14, floats: true })];
 const puff = () => [part('#ffffff', blend(0.1, ball([0, 0, 0], 0.55), ball([0.46, 0.1, 0.12], 0.4), ball([-0.42, 0.16, -0.14], 0.42), ball([0.05, -0.12, 0.45], 0.36), ball([0.08, 0.42, 0.02], 0.38), ball([-0.12, 0.05, -0.5], 0.33)), 0.11, 0.03, { care: 2 })];
 const crumb = () => [part('#ffffff', lumpy(ball([0, 0, 0], 0.5), 0.12, 2), 0.17, 0.05, { floats: true })];
+const bead = () => [{ ...part('#ffffff', ball([0, 0, 0], 0.5)), made: () => pottery({ rows: [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = 0.02 + i / 6 * 3.1; return [Math.sin(a) * 0.5, Math.cos(a) * 0.5, Math.sin(a), Math.cos(a), c3('#ffffff')]; }), K: 11, amp: 0.03 }) }];
 
 // ---------- the long-necked dinosaur ---------- body, bendy neck, head and jaw
 const spotty = (seed, belly = -99) => (x, y, z) => {
@@ -207,13 +218,13 @@ const spotty = (seed, belly = -99) => (x, y, z) => {
   return c3('dino').map((v, i) => { const q = v + (c3('dinoDark')[i] - v) * t; return q + (c3('dinoBelly')[i] - q) * b; });
 };
 const dinoBody = () => [
-  part(spotty(3, 2.55), lumpy(blend(0.7, egg([0, 3.5, 0.6], [1.85, 1.6, 2.6]), limb([0, 4.0, -0.9], [0, 4.7, -1.75], 1.35, 1.0),
+  part(spotty(3, 2.55), lumpy(blend(0.7, egg([0, 3.5, 0.6], [1.85, 1.6, 2.6]), limb([0, 3.8, -0.6], [0, 4.35, -1.5], 1.6, 1.42),
     ...mir(1.12).flatMap((x) => [limb([x, 3.0, -0.9], [x * 1.06, 0.5, -1.0], 0.78, 0.66), limb([x, 3.0, 2.0], [x * 1.06, 0.5, 2.2], 0.85, 0.68)]),
     path([[0, 3.5, 2.6], [0.1, 2.7, 4.6], [0.5, 1.7, 6.4], [1.3, 1.2, 7.8]], [1.15, 0.72, 0.4, 0.16], 0.3)), 0.09, 1.1), 0.17, 0.04, { care: 3, reach: 3 }),
   part('cream', join(...mir(1).flatMap((s) => [-1.0, 2.2].flatMap((z) => [-0.32, 0, 0.32].map((d) => egg([s * 1.19 + d, 0.17, z - 0.64 + Math.abs(d) * 0.35], [0.16, 0.17, 0.14]))))), 0.07, 0.015),
 ];
 const NECK = 8;
-const dinoNeck = () => [part(spotty(8), lumpy(limb([0, 0, 0], [0, NECK, 0], 0.98, 0.46), 0.06, 1.2, 4), 0.27, 0, { raw: true })];
+const dinoNeck = () => [part(spotty(8), lumpy(blend(0.8, limb([0, 0, 0], [0, NECK, 0], 0.98, 0.46), limb([0, 0, 0], [0, 2.2, 0], 1.2, 0.85)), 0.05, 1.2, 4), 0.27, 0, { raw: true })];
 const dinoHead = () => [ // joins the neck at the origin, looks along -Z
   part(spotty(21), lumpy(blend(0.22, egg([0, 0.12, -0.45], [0.62, 0.56, 0.8]), only(egg([0, 0.02, -1.3], [0.52, 0.42, 0.68]), box([0, 0.4, -1.3], [1, 0.5, 1], 0.08)), ...mir(0.4).map((x) => ball([x, 0.46, -0.72], 0.2))), 0.03, 2.4), 0.075, 0.012),
   part('cream', join(...mir(0.4).map((x) => ball([x, 0.62, -0.82], 0.22)), ...mir(0.11).map((x) => box([x, -0.14, -1.82], [0.09, 0.12, 0.05], 0.045))), 0.045, 0.007),
@@ -249,15 +260,14 @@ const chestLid = () => [ // hinge along the back edge, at the origin; the lid re
 ];
 
 // ---------- the hat stall ---------- the counter faces +Z
-const stripes = (x) => c3(Math.floor((x + 10) / 0.5) % 2 ? 'cream' : 'red');
 const stall = () => [
   part(planks, lumpy(join(box([0, 0.62, 0], [2.1, 0.62, 0.5], 0.08), ...mir(1.95).map((x) => limb([x, 0, -0.75], [x, 3.6, -0.75], 0.1)), ...mir(1.95).map((x) => limb([x, 0, 0.5], [x, 3.0, 0.5], 0.09))), 0.018, 2.5), 0.07, 0.012),
   part('cream', lumpy(box([0, 1.29, 0], [2.25, 0.08, 0.62], 0.06), 0.012, 3), 0.06, 0.01),
-  part(stripes, lumpy(blend(0.05, turn(box([0, 3.35, -0.1], [2.35, 0.08, 1.05], 0.06), 0, 0.42, [0, 3.35, -0.1]), ...[-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2].map((x) => drum(2, [x + 0.25 > 2.3 ? 99 : x + 0.25, 2.87, 0.88], 0.25, 0.07, 0.05)).slice(0, 8), drum(2, [-2.2, 2.87, 0.88], 0.2, 0.07, 0.05)), 0.014, 2.5), 0.065, 0.01),
+  ...['red', 'cream'].map((c, j) => part(c, lumpy(join(...[0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => i % 2 !== j).map((i) => { const x = (i - 4) * 0.52; return blend(0.05, turn(box([x, 3.35, -0.1], [0.262, 0.085, 1.05], 0.045), 0, 0.42, [0, 3.35, -0.1]), drum(2, [x, 2.87, 0.88], 0.264, 0.085, 0.05)); })), 0.008, 2.5), 0.055, 0.011, { care: 2.5 })),
 ];
 const flower = (petal) => () => [
-  part(petal, lumpy(join(...[0, 1, 2, 3, 4].map((i) => egg([Math.cos(i * 1.2566) * 0.42, Math.sin(i * 1.2566) * 0.42, 0], [0.33, 0.33, 0.15]))), 0.02, 3), 0.085, 0.02, { floats: true }),
-  part('yellow', lumpy(egg([0, 0, 0.05], [0.25, 0.25, 0.18]), 0.015, 3), 0.075, 0.015, { floats: true }),
+  part(petal, lumpy(blend(0.07, ...[0, 1, 2, 3, 4].map((i) => egg([Math.cos(i * 1.2566) * 0.42, Math.sin(i * 1.2566) * 0.42, 0], [0.33, 0.33, 0.15]))), 0.016, 3), 0.06, 0.011, { floats: true, care: 2.5 }),
+  part('yellow', lumpy(egg([0, 0, 0.05], [0.25, 0.25, 0.18]), 0.012, 3), 0.055, 0.009, { floats: true }),
 ];
 
 // ---------- pictures for the buttons ----------
@@ -310,11 +320,11 @@ export const MODELS = {
   mound: { parts: mound, floor: true },
   hill1: { parts: hill(1, 38, 24, 22), floor: true }, hill2: { parts: hill(2, 52, 15, 24), floor: true },
   cloud1: { parts: cloud(1) }, cloud2: { parts: cloud(2) },
-  puff: { parts: puff, evenSun: true }, crumb: { parts: crumb, evenSun: true },
+  puff: { parts: puff, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true },
 };
 export const ICONS = {
   slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') }, slabPurple: { parts: slab('#8d63c9 ') },
-  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house }, flowerPink: { parts: flower('pink') }, flowerPurple: { parts: flower('purple') }, flowerBlue: { parts: flower('blue') }, again: { parts: again }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
+  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink') }, flowerPurple: { parts: flower('purple') }, flowerBlue: { parts: flower('blue') }, again: { parts: again }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
 };
 // soft shadows on the ground: name -> [half width, half length] of the patch
 export const SHADOWS = { ute: 5.2, gum1: 11, gum2: 11, gum3: 8, spinifex: 1.7, rock1: 1.9, rock2: 1.9, mound: 3.4 };

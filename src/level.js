@@ -68,8 +68,8 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     tmp.copy(eye); dino.worldToLocal(tmp); tmp.x -= lx; tmp.y -= ly; tmp.z -= lz; tmp.normalize();
     const yaw = clamp(atan2(-tmp.x, -tmp.z), -1.5, 1.5) * 0.8, pitch = clamp(asin(clamp(tmp.y, -1, 1)), -1.2, 0.4);
     const a = ease(10, dt); dHead.rotation.y += (yaw + wag - dHead.rotation.y) * a; dHead.rotation.x += (pitch - dHead.rotation.x) * a; dHead.rotation.z = wag * 0.6; jaw.rotation.x += (-open - jaw.rotation.x) * ease(22, dt);
-    bend[0].set(0, 4.35, -1.35); bend[3].set(lx, ly, lz); const ry = dHead.rotation.y, rx = dHead.rotation.x;
-    bend[2].set(lx + sin(ry) * 2.2 * cos(rx), ly + max(0.5, -sin(rx) * 2.4 + 0.5), lz + cos(ry) * 2.2 * cos(rx)); bend[1].set(lx * 0.15, max(6.8, mix(6.8, ly + 0.6, 0.35)), -2.6);
+    bend[0].set(0, 3.55, 0.1); bend[3].set(lx, ly, lz); const ry = dHead.rotation.y, rx = dHead.rotation.x;
+    bend[2].set(lx + sin(ry) * 2.2 * cos(rx), ly + max(0.5, -sin(rx) * 2.4 + 0.5), lz + cos(ry) * 2.2 * cos(rx)); bend[1].set(lx * 0.12, max(6.6, mix(6.6, ly + 0.6, 0.35)), -2.9);
     const k = hp.y / LIGHT[1] * 0.6, sz = clamp(3.8 - hp.y * 0.2, 1.8, 3.6); spot.position.set(hp.x - LIGHT[0] * k, 0.07, hp.z - LIGHT[2] * k); spot.scale.set(sz, 1, sz);
   }
   function chomp(d, how) {

@@ -87,9 +87,12 @@ void main() {
     vec4 t1 = texture2D(uTex, vUv), t2 = texture2D(uTex, vUv * 4.0);
     vec3 b = (t1.xyz - 0.5) * 0.9 + (t2.xyz - 0.5) * 0.8;
     b.y = 0.0; base *= 0.86 + 0.3 * t1.a;
-    #ifdef WATER // slow clay ripples
-      vec4 r1 = texture2D(uTex, vUv * vec2(1.6, 3.4) + vec2(uTime * 0.045, uTime * 0.02)), r2 = texture2D(uTex, vUv * vec2(3.1, 5.0) + vec2(uTime * 0.07, -uTime * 0.03));
-      base = mix(base, vec3(0.42, 0.74, 0.92), 0.55 * smoothstep(0.50, 0.64, r1.a * 0.6 + r2.a * 0.4)); b += (r1.xyz - 0.5) * 0.8; b.y = 0.0;
+    #ifdef WATER // ripples like long rolls of pale clay, drifting along the river
+      vec2 p = vUv * 20.0; vec4 slow = texture2D(uTex, vUv * 0.35 + vec2(uTime * 0.004, 0.0), 3.0);
+      float h = p.y * 2.5 + 1.1 * sin(p.x * 0.42 + uTime * 0.5) + 7.0 * (slow.r - 0.5), row = floor((h + 1.5708) / 6.2832);
+      float seg = sin(p.x * 0.62 + row * 2.3 + uTime * 0.4 * (mod(row, 2.0) * 2.0 - 1.0)), d = (1.0 - sin(h)) * 1.25 + max(0.0, 0.35 - seg) * 1.5, aa = max(fwidth(d), 0.02);
+      float roll = 1.0 - smoothstep(0.3 - aa, 0.3 + aa, d), shade = 1.0 - smoothstep(0.3, 0.75, d);
+      base = mix(base * (1.0 - 0.22 * shade), vec3(0.40, 0.72, 0.92), roll * 0.85); b *= 0.7; b.z -= cos(h) * roll * 1.6;
     #endif
   #else
     vec3 b = texture2D(uTex, vUv).xyz - 0.5;
