@@ -12,9 +12,10 @@ const ROWS = ['hat', 'hair', 'top', 'legs'], TABLE = { hat: HATS, hair: STYLES, 
 
 export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(17, 16 / 9, 1, 200), page = $('builder');
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: 1.78 } }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform float a; varying vec2 p; void main(){ float d = length((p - vec2(-0.49, 0.05)) * vec2(a, 1.15)); vec3 c = mix(vec3(1.0, 0.90, 0.66), vec3(0.95, 0.66, 0.40), smoothstep(0.1, 1.5, d)); c = mix(c, vec3(0.86, 0.50, 0.33), smoothstep(-0.55, -1.25, p.y) * 0.8);
-      c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 160.0; gl_FragColor = vec4(c, 1.0); }` })); wall.renderOrder = -10; wall.frustumCulled = false; scene.add(wall);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: 1.78 }, uDent: shared.uDent }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform float a; uniform sampler2D uDent; varying vec2 p; void main(){ vec2 q = vec2(p.x * a, p.y); vec4 t = texture2D(uDent, q * 0.42 + 0.2), s = texture2D(uDent, q * vec2(0.10, 0.25) + 0.6); // rolled flat and patted down by hand, paler where the light falls
+      float d = length((p - vec2(-0.49, 0.05)) * vec2(a, 1.15)) + (s.a - 0.5) * 0.5; vec3 c = mix(vec3(0.99, 0.87, 0.62), vec3(0.94, 0.65, 0.40), smoothstep(0.1, 1.5, d)); c = mix(c, vec3(0.86, 0.50, 0.33), smoothstep(-0.55, -1.25, p.y + (s.z - 0.55) * 0.3) * 0.8);
+      gl_FragColor = vec4(c * (1.0 + dot(vec2(0.5) - t.xy, vec2(-0.6, 0.8)) * 0.62 + (t.z - 0.55) * 0.20), 1.0); }` })); wall.renderOrder = -10; wall.frustumCulled = false; scene.add(wall);
   const mat = clay({ lump: 0.4, freq: 0.7, round: true }), me = makePerson(near, mat), stand = new THREE.Mesh(kit.get('stand'), clay({ lump: 0.4, freq: 0.4, round: true })); scene.add(me.root, stand);
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const shade = new THREE.Mesh(flat, shadowMaterial(blob, 0.8)); shade.position.y = 0.012; shade.renderOrder = -4; stand.renderOrder = -8; scene.add(shade);
   const DOWN = new THREE.Vector3(0, -1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Vector3();

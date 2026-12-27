@@ -25,7 +25,6 @@ function many(model, count, vertex) {
       vec3 c = vC * (0.80 + 0.4 * t.z) * (uSunC * sun * 1.25 + mix(uGndC, uSkyC, N.y * 0.5 + 0.5) + 0.07); gl_FragColor = vec4(sqrt(mix(c, uFogC, vF)), 1.0); }` }));
   m.frustumCulled = false; m.visible = false; return m;
 }
-const over = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false };
 
 export function buildWeather({ scene, M, world, camera }) {
   // drops are little rolled pellets of clay, each a bit different and a bit crooked. Bigger ones fill the distance
@@ -39,46 +38,42 @@ export function buildWeather({ scene, M, world, camera }) {
     mat2 spin = turn(h.x * 40.0); vec3 p = position; p.xz = spin * p.xz; N.xz = spin * N.xz; w = vec3(q.x, 0.02, q.y) + vec3(p.x, p.y * tall, p.z) * k;`);
 
   // a blanket of heavy clay clouds, three rows deep, that fills the sky ahead. All one piece, so it is quick to draw
-  const far = new THREE.Group(), grey = clay({ backdrop: true, lump: 0.6, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const far = new THREE.Group(), grey = clay({ backdrop: true, round: true, lump: 0.7, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
   for (const [r, h, k, step] of [[215, 33, 1.75, 0.15], [170, 32.5, 1.6, 0.17], [128, 31, 1.35, 0.20]]) for (let a = -1.75 + R() * 0.1; a < 1.75; a += step * (0.85 + 0.3 * R())) { const d = r + R() * 14, y = h + (R() - 0.5) * 5; puffs.push({ m: M[R() < 0.5 ? 'cloud1Far' : 'cloud2Far'], x: sin(a) * d, y, z: -cos(a) * d, s: k * (0.85 + 0.4 * R()), r: -a + (R() - 0.5) * 0.5, tint: 0.80 + R() * 0.2 }); }
   const bank = new THREE.Mesh(geometry(glue(puffs)), grey); bank.frustumCulled = false;
 
-  // lightning: a hand-rolled strand of yellow clay that shoots down from the clouds, lit from one side, with a soft glow around it
-  const hot = { uDown: { value: 0 }, uFade: { value: 0 } }, bolts = ['bolt1', 'bolt2'].map((k) => new THREE.Mesh(geometry(M[k]), new THREE.ShaderMaterial({ uniforms: hot,
-    vertexShader: 'attribute vec4 nrm; uniform float uFade; varying vec3 vN; varying float vH; void main(){ vH = position.y; vN = normalize(mat3(modelViewMatrix) * nrm.xyz); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }',
+  // lightning: a hand-rolled strand of yellow clay that shoots down from the clouds, lit from one side
+  const hot = { uDown: { value: 0 } }, bolts = ['bolt1', 'bolt2'].map((k) => new THREE.Mesh(geometry(M[k]), new THREE.ShaderMaterial({ uniforms: hot,
+    vertexShader: 'attribute vec4 nrm; varying vec3 vN; varying float vH; void main(){ vH = position.y; vN = normalize(mat3(modelViewMatrix) * nrm.xyz); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform float uDown; varying vec3 vN; varying float vH; void main(){ if (vH < 1.0 - uDown) discard; vec3 N = normalize(vN); float l = clamp(dot(N, vec3(-0.55, 0.45, 0.70)) * 0.75 + 0.25, 0.0, 1.0); gl_FragColor = vec4(mix(vec3(0.93, 0.58, 0.16), vec3(1.0, 0.93, 0.56), l), 1.0); }' })));
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.25).translate(0, 0.52, 0), new THREE.ShaderMaterial({ ...over, blendDst: THREE.OneFactor, uniforms: hot,
-    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform float uFade; varying vec2 vP; void main(){ float x = abs(vP.x), d = x / 0.75; d = max(0.0, 1.0 - d); float a = (0.20 * exp(-x * x * 60.0) + 0.30 * d * d) * smoothstep(-0.10, 0.12, vP.y) * smoothstep(1.14, 0.86, vP.y); gl_FragColor = vec4(1.0, 0.86, 0.62, a * uFade); }' }));
-  const wetThings = [rain, distant, splats], strike = new THREE.Group(); strike.add(halo, ...bolts); strike.visible = false; far.add(bank, strike); far.visible = false; scene.add(...wetThings, far);
-  for (const m of [halo, ...bolts]) m.frustumCulled = false;
-  bolts.forEach((b) => { b.renderOrder = -8.4; }); halo.renderOrder = -8.5; bank.renderOrder = -8.3; splats.renderOrder = -2; rain.renderOrder = distant.renderOrder = 8; // back to front, see world.js
+  const wetThings = [rain, distant, splats], strike = new THREE.Group(); strike.add(...bolts); strike.visible = false; far.add(bank, strike); far.visible = false; scene.add(...wetThings, far);
+  for (const m of bolts) m.frustumCulled = false;
+  bolts.forEach((b) => { b.renderOrder = -8.4; }); bank.renderOrder = -8.3; splats.renderOrder = -2; rain.renderOrder = distant.renderOrder = 8; // back to front, see world.js
 
   const aim = V();
-  const S = { kind: 'sun', cloud: 0, wet: 0, next: 0, flash: 9, boom: 0, last: 'sun' };
+  const S = { kind: 'sun', cloud: 0, wet: 0, next: 0, flash: 9, boom: 0 };
   const paint = (cloud, flash, wet) => { // mix the light between sunny and stormy
     for (const k in LIGHTS) shared[k].value.lerpVectors(SUNNY[k], LIGHTS[k], cloud);
     shared.uSkyC.value.addScalar(flash * 0.30); shared.uSunC.value.addScalar(flash * 0.16); shared.uStorm.value = cloud; shared.uFlash.value = flash; shared.uShade.value = 1 - 0.55 * cloud; shared.uWet.value = wet; grey.uniforms.uGlow.value = 0.03 + 0.22 * flash;
     const w = 1 - 0.30 * wet; world.ground.uniforms.uTint.value.set(w, w * 0.99, 1 - 0.24 * wet); const c = 1 - 0.5 * cloud; world.clouds.uniforms.uTint.value.set(c, c, c * 1.04);
   };
-  const set = (kind) => { S.kind = kind; S.cloud = kind === 'sun' ? 0 : kind === 'storm' ? 1 : 0.78; S.wet = kind === 'sun' ? 0 : 1; S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); };
+  const set = (kind) => { S.kind = kind; S.cloud = kind === 'sun' ? 0 : kind === 'storm' ? 1 : 0.78; S.wet = kind === 'sun' ? 0 : 1; S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); world.sun.visible = S.wet === 0; };
   return {
     S,
     plan(playing) { // called at the start of each drive: whatever is picked lasts until the end of it
-      if (!playing) return set('sun'); if (!saved.storm) return set('storm'); // the very first time, so nobody has to wait for one
-      const r = random(); let k = r < 0.6 ? 'sun' : r < 0.82 ? 'rain' : 'storm'; if (k === S.last && k !== 'sun') k = 'sun'; S.last = k; set(k);
+      if (!playing) return set('sun'); if (saved.dry > 0) { saved.dry--; keep(); return set('sun'); }
+      saved.dry = random() < 0.5 ? 4 : 5; keep(); set(random() < 0.55 ? 'rain' : 'storm'); // so it rains once every five or six drives
     },
     force: set, // for testing
     clear() { paint(0, 0, 0); sound.rain(0); }, // the dressing-up screen is always sunny
     step(dt) {
       // lightning: one soft glow at a time, at least eight seconds apart, and the thunder follows a moment later
       S.flash += dt; if (S.kind === 'storm' && (S.next -= dt) <= 0) {
-        if (!saved.storm) { saved.storm = true; keep(); }
         S.next = 8 + random() * 7; S.flash = 0; S.boom = 0.9 + random() * 0.9; camera.getWorldDirection(aim); const a = Math.atan2(aim.x, -aim.z) + (random() - 0.5) * 0.75, tall = 36, r = 176, w = tall * (1.15 + random() * 0.3), one = random() < 0.5; // somewhere you can see it
         strike.position.set(sin(a) * r, -1, -cos(a) * r); strike.rotation.y = -a; strike.scale.set(random() < 0.5 ? -w : w, tall, w); bolts.forEach((b, i) => { b.visible = (i === 0) === one; });
       }
       if (S.boom > 0 && (S.boom -= dt) <= 0) sound.thunder(0.9);
-      const f = S.flash, glow = f < 0.12 ? smooth(f / 0.12) : Math.exp(-(f - 0.12) * 4.2); hot.uDown.value = smooth(f / 0.13) * (f < 0.5 ? 1.1 : max(0, 1.1 * (1 - smooth((f - 0.5) / 0.3)))); hot.uFade.value = glow;
+      const f = S.flash, glow = f < 0.12 ? smooth(f / 0.12) : Math.exp(-(f - 0.12) * 4.2); hot.uDown.value = smooth(f / 0.13) * (f < 0.5 ? 1.1 : max(0, 1.1 * (1 - smooth((f - 0.5) / 0.3))));
       paint(smooth(S.cloud), f < 2 ? glow : 0, S.wet);
       const wet = S.kind !== 'sun', r = S.kind === 'storm' ? 1 : wet ? 0.7 : 0; for (const m of wetThings) { m.visible = wet; m.material.uniforms.uRain.value = r; } sound.rain(r);
       far.visible = wet; if (wet) far.position.set(camera.position.x, 0, camera.position.z); strike.visible = f < 1.6;

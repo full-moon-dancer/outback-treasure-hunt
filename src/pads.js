@@ -4,7 +4,7 @@ import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
 const panels = [...document.querySelectorAll('.player')].map((el) => { const [stickTick, buttonTick] = el.querySelectorAll('.ticks span'); return { el, stick: el.querySelector('.stick'), stickTick, buttonTick, index: null, left: false, right: false, pressed: false, down: false, x: 0, y: 0, stamp: 0, reads: 0, rate: 0 }; });
-let together = 0, bothOk = false, frames = 0, last = performance.now(), fps = 0, shown = '', problem = '', keys = [], peak = 0;
+let together = 0, bothOk = false, frames = 0, last = performance.now(), fps = 0, shown = -1, problem = '', keys = [], peak = 0;
 const can = typeof navigator.getGamepads === 'function';
 
 addEventListener('error', (e) => { problem = e.message; });
@@ -41,15 +41,12 @@ function read() {
   return { pads, a, b };
 }
 
+// What to do next: which clay sign to show, and the same thing in words for screen readers
+const SAY = ['Press a button on your controller', 'Push the stick left and right, then press a button', 'That one works! Now press a button on the other one', 'Now both push your sticks at the same time', 'Both controllers work!', 'A controller dropped out. Press a button to wake it', 'This TV can’t read controllers'];
+const signs = [...document.querySelectorAll('#say img')];
 function message({ a, b }) {
-  if (!can) return 'This browser can’t read controllers.';
-  const lost = panels.findIndex((s) => s.gone); if (lost >= 0 && !bothOk) return `Controller ${lost + 1} has dropped out. Press a button to wake it.`;
-  if (bothOk) return 'Both controllers work together!';
-  if (a && b) return 'Now both push your sticks at the same time.';
-  const busy = panels.findIndex((s, i) => s.index !== null && ![a, b][i]);
-  if (busy >= 0) return `Controller ${busy + 1}: push the stick left and right, then press a button.`;
-  if (a || b) return `Controller ${a ? 1 : 2} works! Now press a button on the other one.`;
-  return 'Press a button on your controller.';
+  if (!can) return 6; if (bothOk) return 4; if (panels.some((s) => s.gone)) return 5; if (a && b) return 3;
+  if (panels.some((s, i) => s.index !== null && ![a, b][i])) return 1; return a || b ? 2 : 0;
 }
 
 function details({ pads }) {
@@ -65,7 +62,7 @@ function details({ pads }) {
 function frame(now) {
   requestAnimationFrame(frame); frames++;
   const state = read(), say = message(state);
-  if (say !== shown) { shown = say; $('say').textContent = say; document.body.classList.toggle('done', bothOk); }
+  if (say !== shown) { shown = say; signs.forEach((m, i) => m.classList.toggle('on', i === say)); $('say').setAttribute('aria-label', SAY[say]); document.body.classList.toggle('done', bothOk); }
   if (now - last > 250 && frames % 15 === 0) $('info').textContent = details(state);
   if (now - last >= 1000) { fps = frames * 1000 / (now - last); for (const s of panels) { s.rate = Math.round(s.reads * 1000 / (now - last)); s.reads = 0; } frames = 0; last = now; $('info').textContent = details(state); }
 }

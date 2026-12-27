@@ -1,8 +1,8 @@
 // Turns the letters we need into "how far is the edge" maps, so they can be sculpted in clay. Run by tools/bake.mjs.
 import { createRequire } from 'module';
 import { readFileSync, writeFileSync } from 'fs';
+import { WORDS } from './words.mjs';
 const { chromium } = createRequire('/')('playwright');
-export const WORDS = ['Drive', 'Build', 'Collect', 'Together', 'Again', 'Outback Treasure Hunt', 'Next stop:', 'the flower place!', 'We’re still making it.', '0123456789'];
 const font = readFileSync('node_modules/@fontsource/chango/files/chango-latin-400-normal.woff2').toString('base64');
 const b = await chromium.launch(), p = await b.newPage();
 await p.setContent(`<style>@font-face{font-family:Chunky;src:url(data:font/woff2;base64,${font})}</style><p style="font-family:Chunky">x</p>`); await p.evaluate(() => document.fonts.load('100px Chunky'));

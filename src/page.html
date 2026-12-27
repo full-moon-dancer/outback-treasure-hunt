@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Outback Treasure Hunt</title>
 <style>
+:root { --clay: url("{{inline:img/clay.webp}}"); }
 @font-face { font-family: Chunky; src: url("{{font}}") format("woff2"); font-display: block; }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #eeb067; user-select: none; -webkit-user-select: none; touch-action: none; }
 body { font-family: Chunky, "Arial Rounded MT Bold", Arial, sans-serif; color: #fff6e6; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 6vh; color: #7a2f1d; }
+#loading { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; font-size: 6vh; color: #7a2f1d; background: #eeb067 var(--clay) center / cover; } #loading div { text-align: center; } #loading img { display: block; height: 24vh; margin: 0 auto 3vh; } #loading b { display: inline-block; width: 7vh; height: 7vh; margin: 0 1.4vh; background: url("{{inline:img/dot.webp}}") center / contain; animation: hop .9s ease-in-out infinite; } #loading b:nth-of-type(2) { animation-delay: .15s; } #loading b:nth-of-type(3) { animation-delay: .3s; } #loading p, #loading.no img, #loading.no b { display: none; } #loading.no p { display: block; }
+@keyframes hop { 0%, 55%, 100% { transform: scale(1.12, .84); } 25% { transform: translateY(-5vh) scale(.94, 1.08); } }
 h1 { position: fixed; top: 2vh; left: 0; right: 0; line-height: 0; } h1 img { display: block; width: min(170vh, 96vw); margin: 0 auto; }
 .digit { display: block; width: 1.2em; height: 1.2em; background: url("{{img/digits.webp}}") 0 0 / 1000% 100%; } #count, #cost, #jar, #cost2, .tile span { display: flex; align-items: center; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; outline: none; position: fixed; display: block; will-change: transform; transition: transform .12s ease-out; }
@@ -19,12 +21,12 @@ button:hover { transform: scale(1.09); } button:focus { outline: none; } .steer 
 .steer button:focus { animation: swell .7s ease-in-out infinite alternate; } @keyframes swell { from { transform: scale(1.05); } to { transform: scale(1.16); } }
 button:active { transform: scale(.95); }
 .pick { bottom: 4.5vh; width: min(56vh, 29vw); aspect-ratio: 3 / 2; }
-#drive { left: 4vw; } #collect { right: 4vw; }
+#drive { left: 4vw; } #build { right: 4vw; }
 #pads { right: 2.6vw; top: 19vh; width: 19vh; aspect-ratio: 7 / 5; }
-#build { left: 50%; margin-left: max(-28vh, -14.5vw); }
-@media (max-aspect-ratio: 13 / 10) { #build { bottom: 30vw; } }
-#both { display: none; } .pad .title .pick { width: min(40vh, 22vw); } .pad .title #both { display: block; left: 27vw; } .pad #drive { left: 3vw; } .pad #collect { right: 3vw; } .pad .title #build { left: auto; margin: 0; right: 27vw; bottom: 4.5vh; }
-#wipe { position: fixed; inset: 0; background: #eeb067; opacity: 0; pointer-events: none; transition: opacity .22s linear; z-index: 9; } #wipe.on { opacity: 1; pointer-events: auto; }
+#collect { left: 50%; margin-left: max(-28vh, -14.5vw); }
+@media (max-aspect-ratio: 13 / 10) { #collect { bottom: 30vw; } }
+#both { display: none; } .pad .title .pick { width: min(40vh, 22vw); } .pad #drive { left: 3vw; } .pad .title #collect { margin: 0; left: 27vw; bottom: 4.5vh; } .pad .title #both { display: block; right: 27vw; } .pad #build { right: 3vw; }
+#wipe { position: fixed; inset: 0; background: #eeb067 var(--clay) center / cover; opacity: 0; pointer-events: none; transition: opacity .22s linear; z-index: 9; } #wipe.on { opacity: 1; pointer-events: auto; }
 #hint { position: fixed; left: 0; top: 0; display: none; pointer-events: none; z-index: 3; } #hint img { display: block; width: 19vh; height: 19vh; margin: -2vh 0 0 -7vh; animation: tap 1s ease-in-out infinite; }
 @keyframes tap { 0%, 100% { transform: translate(3vh, 5vh); } 45% { transform: none; } }
 #price { position: fixed; left: 24%; bottom: 5vh; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4vh; padding: 2vh 6vh 2vh 4vh; font-size: 11vh; line-height: 1; background: url("{{img/pillred.webp}}") center / 100% 100%; } #price img { width: 13vh; height: 13vh; }
@@ -34,6 +36,10 @@ button:active { transform: scale(.95); }
 #end button { pointer-events: auto; } .end #again { display: block; left: 5vw; } #home2 { right: 4vw; bottom: 4.5vh; width: min(40vh, 24vw); aspect-ratio: 1; }
 body:not(.shop) #price, body:not(.end) #end, .end #home { display: none; }
 #home { top: 4vh; right: 2.6vw; width: 15vh; aspect-ratio: 1; }
+#pause { position: fixed; inset: 0; z-index: 5; pointer-events: none; } #pause > img { position: absolute; top: 15vh; left: 50%; height: 21vh; transform: translateX(-50%); } #pause button { pointer-events: auto; top: 43vh; } #onward { left: 50%; margin-left: max(-62vh, -34vw); width: min(63vh, 34vw); aspect-ratio: 3 / 2; } #home3 { left: 50%; margin-left: min(17vh, 9vw); width: min(42vh, 23vw); aspect-ratio: 1; }
+body:not(.paused) #pause, .paused #home, .paused #me, .paused #hint, .paused #price { display: none !important; }
+/* with a controller: which button does what */
+.pad #home::after, .pad #me::after { content: ""; position: absolute; right: -1.2vh; bottom: -3.4vh; width: 8.6vh; height: 8.6vh; background: url("{{img/bars.webp}}") center / contain; animation: nudge 1.1s ease-in-out 5; } .pad #me::after { background-image: url("{{img/squares.webp}}"); animation: none; } @keyframes nudge { 50% { transform: scale(1.35) rotate(-8deg); } }
 #me { top: 4vh; right: calc(2.6vw + 17vh); width: 15vh; aspect-ratio: 1; }
 #counter { position: fixed; top: 4vh; left: 2.6vw; display: flex; align-items: center; gap: 1.6vh; font-size: 13.5vh; line-height: 1; }
 #counter img { width: 15vh; height: 15vh; }
@@ -47,7 +53,7 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 #builder button { position: absolute; will-change: auto; } .steer #builder button:focus { z-index: 3; }
 #jarbox { position: absolute; left: calc(5 * var(--u)); top: calc(4 * var(--u)); display: flex; align-items: center; gap: calc(1.4 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: 1; } #jarbox img { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
 .arr { width: calc(12.5 * var(--u)); aspect-ratio: 1; left: calc(68 * var(--u)); } .arr.l { left: calc(11.5 * var(--u)); } .what { position: absolute; left: calc(1.2 * var(--u)); width: calc(10 * var(--u)); margin-top: calc(1.2 * var(--u)); cursor: pointer; } .arr.l img { transform: scaleX(-1); } .r0 { top: calc(24 * var(--u)); } .r1 { top: calc(41 * var(--u)); } .r2 { top: calc(58 * var(--u)); } .r3 { top: calc(75 * var(--u)); }
-#who { position: absolute; left: calc(91 * var(--u)); top: calc(3.5 * var(--u)); } #who button { width: calc(24 * var(--u)); height: calc(16 * var(--u)); opacity: .62; } #who1 { left: calc(28.5 * var(--u)); } #who2 { left: calc(57 * var(--u)); } #builder #who button.on { opacity: 1; transform: scale(1.12); }
+#who { position: absolute; left: calc(91 * var(--u)); top: calc(3.5 * var(--u)); } #who button { width: calc(24 * var(--u)); height: calc(16 * var(--u)); transform: scale(.86); filter: brightness(.78) saturate(.8); } #who1 { left: calc(28.5 * var(--u)); } #who2 { left: calc(57 * var(--u)); } #builder #who button.on { filter: none; transform: scale(1.12); }
 #who2 i { position: absolute; inset: 0; background: url("{{img/shelf.webp}}") 20% 66.67% / 600% 400%; }
 #shelf { position: absolute; left: calc(89 * var(--u)); top: calc(22.5 * var(--u)); width: calc(86 * var(--u)); display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(1 * var(--u)); } #builder .tile { position: relative; width: 100%; aspect-ratio: 328 / 288; }
 .tile > i { position: absolute; inset: 0; background: url("{{img/shelf.webp}}") 0 0 / 600% 400%; } .tile.on { transform: scale(1.04); z-index: 1; } .tile.on::before { content: ""; position: absolute; inset: -6.9% -4.9%; z-index: -1; background: url("{{img/tileon.webp}}") center / 100% 100%; }
@@ -63,12 +69,12 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="loading">Loading…</div>
+<div id="loading"><div><img src="{{inline:img/loading.webp}}" alt="Loading"><b></b><b></b><b></b><p>This browser can’t draw 3D pictures.</p></div></div>
 <h1><img src="{{img/title.webp}}" alt="Outback Treasure Hunt"></h1>
 <button id="drive" class="pick"><img src="{{img/drive.webp}}" alt="Drive"></button>
+<button id="collect" class="pick"><img src="{{img/collect.webp}}" alt="Collect"></button>
 <button id="both" class="pick"><img src="{{img/both.webp}}" alt="Together"></button>
 <button id="build" class="pick"><img src="{{img/build.webp}}" alt="Build"></button>
-<button id="collect" class="pick"><img src="{{img/collect.webp}}" alt="Collect"></button>
 <button id="pads" aria-label="Controller check"><img src="{{img/pads.webp}}" alt=""></button>
 <div id="counter"><img src="{{img/coin.webp}}" alt="Coins"><span id="count"></span></div>
 <button id="home" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button>
@@ -82,6 +88,7 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 <div id="shelf"></div>
 <button id="pot-skin" class="pot" aria-label="Skin colour"><canvas width="240" height="240" data-pot="{{img/potface.webp}}"></canvas></button><button id="pot-tint" class="pot" aria-label="Hair colour"><img src="{{img/pothead.webp}}" alt=""><canvas width="240" height="240" data-pot="{{img/pothair.webp}}"></canvas></button><button id="pot-dye" class="pot" aria-label="Clothes colour"><canvas width="240" height="240" data-pot="{{img/potshirt.webp}}"></canvas></button>
 <button id="buy" aria-label="Buy it"><img src="{{img/coin.webp}}" alt=""><span id="cost2"></span></button><button id="done" aria-label="Finished"><img src="{{img/done.webp}}" alt=""></button></div>
+<div id="pause"><img src="{{img/paused.webp}}" alt="Paused"><button id="onward" aria-label="Keep going"><img src="{{img/onward.webp}}" alt=""></button><button id="home3" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button></div>
 <div id="corner"><div id="stats"></div><div id="about"></div></div>
 <div id="wipe"></div>
 {{script}}

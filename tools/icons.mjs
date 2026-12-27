@@ -4,12 +4,14 @@ import { build } from 'esbuild';
 import { writeFileSync, rmSync, readFileSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { lineOf } from './models.mjs';
+import { SIGNS } from './words.mjs';
+const BUNDLE = `tools/icons.${process.pid}.bundle.js`; // one each, so several can run at once
 const say = (text, o = {}) => ({ text, line: lineOf(text), ...o });
 const { chromium } = createRequire('/')('playwright');
-await build({ entryPoints: ['tools/icons.js'], bundle: true, outfile: 'tools/icons.bundle.js', format: 'iife' });
+await build({ entryPoints: ['tools/icons.js'], bundle: true, outfile: BUNDLE, format: 'iife' });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log(e.message));
-await p.route('http://localhost/**', (r) => { const f = new URL(r.request().url()).pathname.slice(1); r.fulfill({ body: readFileSync(f === 'tools/icons.js' ? 'tools/icons.bundle.js' : f), contentType: f.endsWith('html') ? 'text/html' : f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' }); });
+await p.route('http://localhost/**', (r) => { const f = new URL(r.request().url()).pathname.slice(1); r.fulfill({ body: readFileSync(f === 'tools/icons.js' ? BUNDLE : f), contentType: f.endsWith('html') ? 'text/html' : f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' }); });
 await p.goto('http://localhost/tools/icons.html'); await p.waitForFunction(() => window.shoot);
 // the shelf of costumes and paint jobs: one big picture with 6 by 4 little ones on it
 const TILE = [{ n: 'tile' }], cells = [
@@ -17,7 +19,7 @@ const TILE = [{ n: 'tile' }], cells = [
   ...['teal', 'red', 'yellow', 'green', 'blue', 'purple', 'pink', 'white', 'flames', 'spots', 'rainbow', 'gold'].map((ute) => [...TILE, { ute, k: 0.5, x: 0.12, y: -0.62, z: 1.6, ry: 2.35, rx: 0.2 }])];
 const pics = {
   build: [[{ n: 'slabBuild' }, { person: { c: 'pirate', wave: 1 }, k: 1.12, x: -0.85, y: -0.46, z: 0.5, ry: 0.35 }, { person: { c: 'dino' }, k: 1.12, x: 0.85, y: -0.46, z: 0.5, ry: -0.3 }], 5.7, 3.8, 1440, 960],
-  me: [[{ person: { c: 'dino' }, y: -1.36, ry: 0.3 }], 1.26, 1.26, 640, 640],
+  me: [[{ person: { c: 'dino', headOnly: 1 }, y: -1.38, ry: 0.3 }], 1.24, 1.24, 640, 640],
   whocollect: [[{ n: 'slabRed' }, { n: 'coin', x: -0.75, y: 0.05, z: 0.35, k: 1.45, ry: 0.3, rz: 0.12 }, { n: 'bigHand', x: 1.05, y: -0.12, z: 0.4, k: 1.15, rz: 0.42 }], 5.7, 3.8, 960, 640],
   whodrive: [[{ n: 'slabTeal' }, { n: 'bigWheel', y: 0.06, k: 1.3, rx: -0.25, rz: -0.22 }], 5.7, 3.8, 960, 640],
   arrow: [[{ n: 'knob' }], 2.2, 2.2, 480, 480],
@@ -44,8 +46,11 @@ const pics = {
   flower1: [[{ n: 'flowerPink', ry: 0.25, rx: 0.15 }], 1.7, 1.7, 1280, 1280],
   flower2: [[{ n: 'flowerPurple', ry: -0.3, rx: 0.1, rz: 0.4 }], 1.7, 1.7, 1280, 1280],
   flower3: [[{ n: 'flowerBlue', ry: 0.1, rx: -0.2, rz: 0.2 }], 1.7, 1.7, 1280, 1280],
-  title: [[say('Outback Treasure Hunt', { y: -0.33 })], lineOf('Outback Treasure Hunt').w + 1.1, 1.5, 3400, Math.round(3400 * 1.5 / (lineOf('Outback Treasure Hunt').w + 1.1))],
-  next: [[say('Next stop:', { y: 0.82 }), say('the flower place!', { y: -0.32 }), say('We’re still making it.', { y: -1.27, k: 0.56 })], 13.6, 3.7, 2720, 740],
+  title: [[say(SIGNS.title[0], { y: -0.33 })], lineOf(SIGNS.title[0]).w + 1.1, 1.5, 3400, Math.round(3400 * 1.5 / (lineOf(SIGNS.title[0]).w + 1.1))],
+  next: [[say(SIGNS.next[0], { y: 0.82 }), say(SIGNS.next[1], { y: -0.32 }), say(SIGNS.next[2], { y: -1.27, k: 0.56 })], 13.6, 3.7, 2720, 740],
+  ...Object.fromEntries(['loading', 'paused', 'stick', 'button', 'say0', 'say1', 'say2', 'say3', 'say4', 'say5', 'say6'].map((k) => { const l = SIGNS[k], two = l.length > 1, w = Math.max(...l.map((t) => lineOf(t).w)) + 0.8, h = two ? 2.7 : 1.6, z = two ? 200 : 360; return [k, [l.map((t, i) => say(t, { y: two ? 0.42 - 1.16 * i : -0.33 })), w, h, Math.round(w * z), Math.round(h * z)]]; })),
+  clay: [[{ wall: '#f3ae68' }], 16, 9, 2560, 1440], dot: [[{ n: 'coin', ry: 0.3, rx: 0.1 }], 1.36, 1.36, 240, 240], tick: [[{ n: 'tick' }], 2.4, 2.4, 480, 480], bars: [[{ n: 'bars' }], 1.4, 1.4, 400, 400], squares: [[{ n: 'squares' }], 1.4, 1.4, 400, 400],
+  onward: [[{ n: 'slabGreen' }, { n: 'onward', x: -0.08 }], 5.7, 3.8, 1440, 960],
   pillred: [[{ n: 'pillRed' }], 4.2, 1.44, 840, 288], pillgreen: [[{ n: 'pillGreen' }], 4.2, 1.44, 840, 288], pillgrey: [[{ n: 'pillGrey' }], 4.2, 1.44, 840, 288],
   tileon: [[{ n: 'tileOn' }], 4.5, 4.1, 720, 656],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 920, 920],
@@ -57,6 +62,6 @@ if (digits) { const files = [], ten = lineOf('0123456789'); for (let i = 0; i < 
   execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(10*240,240))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((240,240),Image.LANCZOS),(i*240,0))\no.save('img/digits.webp',quality=90,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
 for (const k in pics) { if (only.length && !only.includes(k)) continue;
   const d = await p.evaluate((a) => window.shoot(...a), pics[k]); const f = `img/${k}.png`; writeFileSync(f, Buffer.from(d.split(',')[1], 'base64'));
-  execFileSync('python3', ['-c', `from PIL import Image; i=Image.open('${f}'); i.resize((i.width//2,i.height//2),Image.LANCZOS).save('img/${k}.webp',quality=88,method=6)`]); rmSync(f);
+  execFileSync('python3', ['-c', `from PIL import Image; i=Image.open('${f}'); i.resize((i.width//2,i.height//2),Image.LANCZOS).save('img/${k}.webp',quality=${k === 'clay' ? 60 : 88},method=6)`]); rmSync(f);
 }
-await b.close();
+await b.close(); rmSync(BUNDLE);

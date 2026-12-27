@@ -7,7 +7,8 @@ const FONT = 'node_modules/@fontsource/chango/files/chango-latin-400-normal.woff
 await build({ entryPoints: ['src/game.js', 'src/pads.js'], bundle: true, minify: true, format: 'iife', target: ['chrome87'], outdir: '.', legalComments: 'none', banner: { js: '/* Includes three.js, MIT licence, https://threejs.org */' } });
 copyFileSync(FONT, 'img/font.woff2');
 const page = readFileSync('src/page.html', 'utf8');
-const fill = (f, from = page) => from.replace(/\{\{([^}]+)\}\}/g, (_, k) => f(k === 'font' ? 'img/font.woff2' : k));
+const inline = (k) => `data:image/webp;base64,${readFileSync(k).toString('base64')}`; // the loading picture travels inside the page, so it shows at once
+const fill = (f, from = page) => from.replace(/\{\{([^}]+)\}\}/g, (_, k) => (k.startsWith('inline:') ? inline(k.slice(7)) : f(k === 'font' ? 'img/font.woff2' : k)));
 writeFileSync('index.html', fill((k) => (k === 'script' ? `<script src="game.js?v=${VERSION}"></script>` : `${k}?v=${VERSION}`)));
 writeFileSync('pads.html', fill((k) => `${k}?v=${VERSION}`, readFileSync('src/pads.html', 'utf8')));
 writeFileSync('version.json', JSON.stringify({ version: VERSION }) + '\n');

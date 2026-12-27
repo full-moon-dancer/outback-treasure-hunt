@@ -1,6 +1,6 @@
 // The desert: a winding dirt road that loops back on itself without you noticing.
 import * as THREE from 'three';
-import { clay, shadowMaterial, geometry, glue, skyMesh } from './clay.js';
+import { clay, shadowMaterial, geometry, glue, skyMesh, SUN_DIR } from './clay.js';
 import { SHADOWS, LIGHT } from './baked.js';
 
 export const LOOP = 480, CHUNK = 60, ROAD = 4.7;
@@ -12,21 +12,22 @@ export const roadX = (s) => 15 * Math.sin(W * s) + 6 * Math.sin(3 * W * s + 1);
 export const roadSlope = (s) => 15 * W * Math.cos(W * s) + 18 * W * Math.cos(3 * W * s + 1);
 
 const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-const wobble = (s, k) => 0.22 * Math.sin(W * 17 * s + k) + 0.14 * Math.sin(W * 41 * s + k * 2.3);
+const wobble = (s, k) => 0.22 * Math.sin(W * 17 * s + k) + 0.14 * Math.sin(W * 41 * s + k * 2.3) + 0.075 * Math.sin(W * 97 * s + k * 5.1);
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const SAND = hex('#ff9d5c'), DIRT = hex('#c45f40'), RUT = hex('#ad4f36'), LIP = hex('#db7a50');
 
 function groundChunk(k, rows) {
-  // columns across the road: [offset, height, slope, colour, wobbles with the edge?]
-  const cols = [[-75, 0, 0, SAND], [-32, 0, 0, SAND], [-14, 0, 0, SAND], [-ROAD - 0.45, 0, 0, SAND, 1], [-ROAD - 0.2, 0.03, 0.3, SAND, 1], [-ROAD, 0.05, 0, SAND, 1], [-ROAD + 0.03, 0.05, 0, LIP, 1], [-ROAD + 0.22, 0.02, -0.35, DIRT, 1], [-ROAD + 0.5, 0, 0, DIRT, 1],
-    [-1.55, 0, 0, DIRT], [-1.25, 0, -0.1, RUT], [-0.7, 0, 0.1, RUT], [-0.4, 0, 0, DIRT], [0.4, 0, 0, DIRT], [0.7, 0, -0.1, RUT], [1.25, 0, 0.1, RUT], [1.55, 0, 0, DIRT],
-    [ROAD - 0.5, 0, 0, DIRT, 2], [ROAD - 0.22, 0.02, 0.35, DIRT, 2], [ROAD - 0.03, 0.05, 0, LIP, 2], [ROAD, 0.05, 0, SAND, 2], [ROAD + 0.2, 0.03, -0.3, SAND, 2], [ROAD + 0.45, 0, 0, SAND, 2], [14, 0, 0, SAND], [32, 0, 0, SAND], [75, 0, 0, SAND]];
+  // The road is a slab of red clay rolled out on the orange, with a fat rounded edge and two ruts pressed into it.
+  // columns across it: [offset, height, slope, colour, wobbles with the edge?, is it a rut?]
+  const cols = [[-75, 0, 0, SAND], [-32, 0, 0, SAND], [-14, 0, 0, SAND], [-ROAD - 0.16, 0, 0.15, SAND, 1], [-ROAD - 0.03, 0.02, 1.1, SAND, 1], [-ROAD, 0.05, 1.5, LIP, 1], [-ROAD + 0.14, 0.13, 0.55, LIP, 1], [-ROAD + 0.36, 0.15, -0.1, DIRT, 1], [-ROAD + 0.68, 0.07, -0.32, DIRT, 1], [-ROAD + 1.15, 0, -0.04, DIRT, 1],
+    [-1.62, 0.02, 0.1, DIRT], [-1.42, 0.02, -0.55, DIRT, 0, 0.3], [-1.28, 0, -0.2, RUT, 0, 1], [-0.68, 0, 0.2, RUT, 0, 1], [-0.54, 0.02, 0.55, DIRT, 0, 0.3], [-0.34, 0.02, -0.1, DIRT], [0.34, 0.02, 0.1, DIRT], [0.54, 0.02, -0.55, DIRT, 0, 0.3], [0.68, 0, -0.2, RUT, 0, 1], [1.28, 0, 0.2, RUT, 0, 1], [1.42, 0.02, 0.55, DIRT, 0, 0.3], [1.62, 0.02, -0.1, DIRT],
+    [ROAD - 1.15, 0, 0.04, DIRT, 2], [ROAD - 0.68, 0.07, 0.32, DIRT, 2], [ROAD - 0.36, 0.15, 0.1, DIRT, 2], [ROAD - 0.14, 0.13, -0.55, LIP, 2], [ROAD, 0.05, -1.5, LIP, 2], [ROAD + 0.03, 0.02, -1.1, SAND, 2], [ROAD + 0.16, 0, -0.15, SAND, 2], [14, 0, 0, SAND], [32, 0, 0, SAND], [75, 0, 0, SAND]];
   const n = (rows + 1) * cols.length, pos = new Float32Array(n * 3), nrm = new Int8Array(n * 4), col = new Uint8Array(n * 4), idx = [];
   let v = 0;
   for (let r = 0; r <= rows; r++) for (let c = 0; c < cols.length; c++, v++) {
-    const s = k * CHUNK + r / rows * CHUNK, [o, y, slope, color, e] = cols[c];
+    const s = k * CHUNK + r / rows * CHUNK, [o, y0, slope0, color, e, rut = 0] = cols[c], flat = Math.min(1, Math.max(0, (Math.abs(((s % LOOP) + LOOP) % LOOP - RIVER) - 9.6) / 3)), y = y0 * flat, slope = slope0 * flat; // level with the ground beside the river
     pos.set([roadX(s) + o + (e ? wobble(s, e) : 0), y, -r / rows * CHUNK], v * 3);
-    const l = Math.hypot(slope, 1); nrm.set([-slope / l * 127, 127 / l, 0, 127], v * 4);
+    const l = Math.hypot(slope, 1); nrm.set([-slope / l * 127, 127 / l, 0, 127 - 32 * rut], v * 4);
     col.set([color[0], color[1], color[2], 255], v * 4);
     if (r < rows && c < cols.length - 1) { const a = v, b = v + cols.length; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   }
@@ -34,10 +35,11 @@ function groundChunk(k, rows) {
 }
 
 // The river runs right across the road: two clay banks with water between them
+const riverMid = (o) => RIVER + 6 * Math.sin(o * 0.03) * Math.min(1, Math.abs(o) / 14), riverWide = (o) => RIVER_HALF + 1.4 * Math.sin(o * 0.06 + 1) * Math.min(1, Math.abs(o) / 10);
 function river(water) {
-  const half = [230, 185, 145, 115, 92, 75, 60, 48, 38, 30, 24, 18, 14, 11, 8, 6, ROAD + 0.01, ROAD, 3, 1.5], os = [...half.map((o) => -o), 0, ...half.slice().reverse()];
+  const half = [230, 185, 145, 115, 92, 75, 60, 52, 45, 39, 34, 29, 25, 21, 18, 15, 12.5, 10, 8, 6, ROAD + 0.01, ROAD, 3, 1.5], os = [...half.map((o) => -o), 0, ...half.slice().reverse()];
   const WET = hex('#c98350'), MUD = hex('#9c4a30'), BLUE = hex('#3f9fd8'), DEEP = hex('#2f86c6');
-  const mid = (o) => RIVER + 6 * Math.sin(o * 0.03) * Math.min(1, Math.abs(o) / 14), wide = (o) => RIVER_HALF + 1.4 * Math.sin(o * 0.06 + 1) * Math.min(1, Math.abs(o) / 10);
+  const mid = riverMid, wide = riverWide;
   const pos = [], nrm = [], col = [], idx = [], put = (s, o, y, slope, c) => { const e = Math.abs(o) < ROAD + 0.1 && Math.abs(o) > ROAD - 0.1; pos.push(roadX(s) + o + (e ? wobble(s, o < 0 ? 1 : 2) : 0), y, -(s - 420)); const l = Math.hypot(1, slope); nrm.push(0, 127 / l, slope / l * 127, 127); col.push(...c, 255); };
   const strip = (rows) => { const base = pos.length / 3; rows.forEach((row, r) => os.forEach((o, i) => { row(o); if (r && i) { const b = base + r * os.length + i, a = b - os.length; const up = pos[(b) * 3 + 2] < pos[a * 3 + 2]; idx.push(...(up ? [a - 1, a, b - 1, a, b, b - 1] : [a - 1, b - 1, a, a, b - 1, b])); } })); };
   const onRoad = (o) => Math.abs(o) <= ROAD;
@@ -45,6 +47,36 @@ function river(water) {
   else for (const g of [-1, 1]) strip([[3.6, -0.03, 0], [2.2, 0.1, -0.1], [1.1, 0.2, 0], [0.3, 0.13, 0.35], [-0.5, -0.06, 0.3]].map(([d, y, slope], r) => (o) => put(mid(o) + g * (wide(o) + d), o, y < 0 ? y : y * (onRoad(o) ? 0.45 : 1), slope * g * (onRoad(o) ? 0.5 : 1), onRoad(o) ? (r > 2 ? MUD : DIRT) : (r > 2 ? WET : SAND))));
   return { n: pos.length / 3, pos: new Float32Array(pos), nrm: new Int8Array(nrm), col: new Uint8Array(col), idx: new Uint16Array(idx) };
 }
+
+// A sausage of clay rolled under the hand and laid in the water, half sunk. at(k) says where its middle is and fat(k) how thick it is, for k from 0 to 1
+function roll(at, fat, M, N, color, dark) {
+  const n = (M + 1) * N, m = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 4), col: new Uint8Array(n * 4), idx: new Uint16Array(M * (N - 1) * 6) }, c0 = hex(color), c1 = hex(dark);
+  const point = (i, j) => { const k = Math.min(1, Math.max(0, i / M)), p = at(k), q = at(Math.min(1, k + 0.01)), o = at(Math.max(0, k - 0.01)), tx = q[0] - o[0], tz = q[1] - o[1], l = Math.hypot(tx, tz) || 1, a = -0.25 + j / (N - 1) * (Math.PI + 0.5), r = fat(k, a); return [p[0] - tz / l * Math.cos(a) * r, Math.sin(a) * r * 0.82, p[1] + tx / l * Math.cos(a) * r]; };
+  for (let i = 0, v = 0, t = 0; i <= M; i++) for (let j = 0; j < N; j++, v++) {
+    const p = point(i, j), a = point(Math.max(0, i - 0.3), j), b = point(Math.min(M, i + 0.3), j), c = point(i, j - 0.3), d = point(i, j + 0.3), u = b.map((w, k) => w - a[k]), w = d.map((e, k) => e - c[k]);
+    let g = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; const l = Math.hypot(...g) || 1; g = g.map((e) => e / l); if (g[1] < 0 && j > 0 && j < N - 1) g = g.map((e) => -e);
+    const low = Math.min(1, Math.max(0, 1.15 - p[1] / (fat(0.5, 1.5) * 0.6))); m.pos.set(p, v * 3); m.nrm.set([g[0] * 127, g[1] * 127, g[2] * 127, 127 - low * 45], v * 4); m.col.set([...c0.map((e, k) => e + (c1[k] - e) * low), 255 - low * 105], v * 4);
+    if (i && j) { m.idx.set([v - N - 1, v - 1, v - N, v - N, v - 1, v], t); t += 6; }
+  }
+  return m;
+}
+// Waves: fat rolls of pale blue clay in rows across the river, each with a darker one tucked in behind it, and one long lumpy roll along each bank
+function riverFoam() {
+  const R = rng(77), items = [];
+  for (let row = 0; row < 4; row++) for (let o = -64 + R() * 5; o < 64; o += 6.4 + R() * 3.6) {
+    const mid = riverMid(o) + ((row - 1.5) / 1.9 + (R() - 0.5) * 0.12) * (riverWide(o) - 0.6), L = 1.5 + R() * 1.5, odd = R() * 9, turn = (R() - 0.5) * 0.22, r = 0.2 + R() * 0.1, near = Math.abs(o) < 36, bend = (k) => 0.30 * Math.sin((k * 2 - 1) * 2.4 + odd);
+    for (const back of [0, 1]) { const l = L * (back ? 0.78 : 1), side = back ? -0.30 - r * 0.5 : 0; items.push({ m: roll((k) => [-Math.cos(k * Math.PI) * l + side * 0.7, bend(0.5 - 0.5 * Math.cos(k * Math.PI)) + side], (k, a) => r * (back ? 1.05 : 1) * Math.sqrt(Math.sin(k * Math.PI)) * (1 - 0.25 * Math.cos(k * Math.PI) ** 2) * (1 + 0.13 * Math.sin(k * 9 + odd) + 0.08 * Math.sin(k * 17 + a * 2 + odd)) + 0.004, near ? 11 : 7, near ? 6 : 5, back ? '#4fa3d8' : '#a3d3ea', '#2f7fbd'), x: roadX(mid) + o, y: 0.075, z: -(mid - 420), r: turn }); }
+  }
+  for (const g of [-1, 1]) items.push({ m: roll((k) => { const o = -66 + k * 132, s = riverMid(o) + g * (riverWide(o) + 0.04 + 0.07 * Math.sin(o * 1.7 + g)); return [roadX(s) + o, -(s - 420)]; }, (k, a) => { const o = -66 + k * 132; return 0.25 * (1 + 0.16 * Math.sin(o * 2.1 + g) + 0.12 * Math.sin(o * 3.3 + g * 2 + a) + 0.06 * Math.sin(o * 0.7)) * Math.min(1, (66.3 - Math.abs(o)) / 6); }, 180, 5, '#9fd0e8', '#4a92c4'), y: 0.045 });
+  return glue(items);
+}
+
+// the road's fat edge carries on over the river banks as a roll of its own
+function roadEnds() {
+  const out = []; for (const side of [-1, 1]) for (const bank of [-1, 1]) { const from = RIVER_HALF + 0.35, to = 15, m = roll((k) => { const s = RIVER + bank * mixOf(from, to, k); return [roadX(s) + side * (ROAD - 0.3) + wobble(s, side < 0 ? 1 : 2), -(s - 420)]; }, (k) => 0.36 * Math.min(1, k * 7 + 0.35, (1 - k) * 2.2 + 0.1) * (1 + 0.07 * Math.sin(k * 11 + side + bank)), 18, 7, '#cd6847', '#c86244'); for (let i = 3; i < m.nrm.length; i += 4) { m.nrm[i] = 127; m.col[i] = 255; } out.push({ m, y: -0.13 }); }
+  return out;
+}
+const mixOf = (a, b, k) => a + (b - a) * k;
 
 // a flat pad of clay pressed onto the ground, with a soft rolled edge
 function pad(seed, color, tall, edge = color) {
@@ -65,9 +97,10 @@ function patches(list, tiles) { // soft shadows for everything standing in one s
 }
 
 export function buildWorld(scene, models, shadowMap) {
-  const mats = { ground: clay({ ground: true, lump: 0.42 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, lump: 0.5, freq: 0.011, haze: 0.3 }), shade: shadowMaterial(shadowMap, 0.6) };
+  const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.014, haze: 0.3 }), foam: clay({ foam: true, round: true, lump: 0.6, freq: 0.3 }), shade: shadowMaterial(shadowMap, 0.6) };
   mats.shade.depthTest = false; // shadows lie on top of the clay pads too
-  const water = clay({ water: true, lump: 0.5 }), blue = clay({ ground: true, lump: 0.4 }), tiles = Object.keys(SHADOWS), chunks = [], pools = [], POOL = hex('#3f97cc'), FOAM = hex('#7cc3e6');
+  mats.dunes.uniforms.uTint = mats.floor.uniforms.uTint = mats.ground.uniforms.uTint; // they get wet together
+  const water = clay({ water: true, lump: 0.5 }), blue = clay({ ground: true, lump: 0.4 }), tiles = Object.keys(SHADOWS), chunks = [], pools = []; let foam = null; const POOL = hex('#3f97cc'), FOAM = hex('#7cc3e6');
   for (let k = 0; k < LOOP / CHUNK; k++) {
     const R = rng(1000 + k * 77), items = [], dark = [], pads = [], humps = [], wet = [], Q = rng(500 + k * 131);
     const put = (name, side, near, far, smin, smax, spin = 0.25) => {
@@ -103,10 +136,11 @@ export function buildWorld(scene, models, shadowMap) {
     }
     const g = new THREE.Group();
     const detail = ['', 'Far'].map((far) => { // everything twice: in full for nearby, and with fewer triangles for further away
-      const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: groundChunk(k, far ? 24 : 60) }, ...pads])), mats.ground); floor.renderOrder = -7;
-      h.add(floor, new THREE.Mesh(geometry(glue(items.filter((i) => i.n).map(({ n, c, ...i }) => { const m = models[n + far]; return { ...i, m: c ? { ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) } : m }; }))), mats.stuff)); if (humps.length) { const m = new THREE.Mesh(geometry(glue(humps.map((i) => ({ ...i, m: models['dune' + far] })))), mats.ground); m.renderOrder = -1; h.add(m); } g.add(h); return h;
+      const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: groundChunk(k, far ? 24 : 60) }, ...pads, ...(k === Math.floor(RIVER / CHUNK) ? roadEnds() : [])])), mats.floor); floor.renderOrder = -7;
+      h.add(floor, new THREE.Mesh(geometry(glue(items.filter((i) => i.n).map(({ n, c, ...i }) => { const m = models[n + far]; return { ...i, m: c ? { ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) } : m }; }))), mats.stuff)); if (humps.length) { const m = new THREE.Mesh(geometry(glue(humps.map((i) => ({ ...i, m: models['dune' + far] })))), mats.dunes); m.renderOrder = -1; h.add(m); } g.add(h); return h;
     });
     const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = -4; g.add(sh);
+    if (k === Math.floor(RIVER / CHUNK)) { foam = new THREE.Mesh(geometry(riverFoam()), mats.foam); foam.frustumCulled = false; g.add(foam); }
     if (k === Math.floor(RIVER / CHUNK)) for (const wet of [false, true]) { const r = new THREE.Mesh(geometry(river(wet)), wet ? water : mats.ground); r.renderOrder = wet ? -5 : -6; g.add(r); }
     const pool = new THREE.Mesh(geometry(glue(wet)), blue); pool.renderOrder = -5; pool.visible = false; g.add(pool);
     scene.add(g); chunks.push({ g, detail, pool });
@@ -119,22 +153,25 @@ export function buildWorld(scene, models, shadowMap) {
   const back = new THREE.Mesh(geometry(glue(far)), mats.back); back.frustumCulled = false;
   const puffs = [];
   for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3 - 0.2, h = 42 + R() * 34; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: Math.sin(a) * 270, y: h, z: -Math.cos(a) * 270, s: 1.5 + R() * 1.0, r: -a }); }
-  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, lump: 0.6, freq: 0.09, haze: 0.12, glow: 0.1 })); clouds.frustumCulled = false;
+  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, round: true, lump: 0.7, freq: 0.05, haze: 0.12, glow: 0.1 })); clouds.frustumCulled = false;
   const N = 40, pos = [], nr = [], cl = [], ix = [], rings = [30, 70, 130, 200, 320];
   rings.forEach((r, j) => { for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.sin(a) * r, -0.14, -Math.cos(a) * r); nr.push(0, 127, 0, 127); cl.push(...SAND, 255); if (j < rings.length - 1 && i < N) { const p = j * (N + 1) + i, q = p + N + 1; ix.push(p, p + 1, q, q, p + 1, q + 1); } } });
   const plain = new THREE.Mesh(geometry({ pos: new Float32Array(pos), nrm: new Int8Array(nr), col: new Uint8Array(cl), idx: new Uint16Array(ix) }), mats.ground); plain.frustumCulled = false; plain.renderOrder = -8;
-  const sky = skyMesh(); let all = false;
+  const sky = skyMesh(), sun = new THREE.Mesh(geometry(models.sun), clay({ backdrop: true, round: true, lump: 0.07, freq: 0.07, haze: 0, glow: 0.42, tint: [1.02, 1.02, 1.15] })); sun.frustumCulled = false; sun.renderOrder = -9.5; sun.scale.setScalar(37); sun.rotation.y = Math.atan2(-SUN_DIR.x, -SUN_DIR.z); let all = false;
   // Paint from the back to the front: sky, hills, far sand, near sand, then everything else.
   // The TV's chip can smooth edges before a frame is finished, and anything not yet painted
   // behind an edge then shows through as a flickering dashed line.
   back.renderOrder = clouds.renderOrder = -9;
-  scene.add(back, clouds, plain, sky);
+  scene.add(back, clouds, plain, sky, sun);
 
   return {
-    ground: mats.ground, clouds: clouds.material, pools,
+    ground: mats.ground, clouds: clouds.material, pools, sun,
     rainy(on) { for (const c of chunks) c.pool.visible = all || on; },
-    update(s, cam, time) {
-      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + 200) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < -CHUNK - 40; c.g.position.z = -(s + d); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
+    update(s, cam, time, looksBack = false) { // looksBack: the start screen looks back down the road, so that's where the land has to reach
+      const behind = looksBack ? 380 : 200, near = looksBack ? -240 : -CHUNK - 40;
+      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < near; c.g.position.z = -(s + d); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
+      const fz = foam.parent.position.z - cam.z; foam.visible = all || (looksBack ? fz > -62 && fz < 160 : fz > -100 && fz < 62); // too far away to see, or behind us
+      sun.position.copy(cam).addScaledVector(SUN_DIR, 290);
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z);
       clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
     },
