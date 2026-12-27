@@ -29,16 +29,19 @@ button:active { transform: scale(.95); }
 #both { display: none; } .pad .title .pick { width: min(40vh, 22vw); } .pad #drive { left: 3vw; } .pad .title #collect { margin: 0; left: 27vw; bottom: 4.5vh; } .pad .title #both { display: block; right: 27vw; } .pad #build { right: 3vw; }
 #wipe { position: fixed; inset: 0; background: #eeb067 var(--clay) center / cover; opacity: 0; pointer-events: none; transition: opacity .22s linear; z-index: 9; } #wipe.on { opacity: 1; pointer-events: auto; }
 #hint { position: fixed; left: 0; top: 0; display: none; pointer-events: none; z-index: 3; } #hint img { display: block; width: 19vh; height: 19vh; margin: -2vh 0 0 -7vh; animation: tap 1s ease-in-out infinite; }
+#tap { position: fixed; left: 0; top: 0; display: none; pointer-events: none; z-index: 3; } #tap.on { display: block; } #tap img { display: block; width: 21vh; height: 21vh; margin: -14vh 0 0 6vh; animation: press .7s ease-in-out infinite; } @keyframes press { 0%, 100% { transform: scale(1); } 45% { transform: scale(.84) translateY(1vh); } }
+#turn { display: none; right: 2.6vw; bottom: 4vh; width: 21vh; aspect-ratio: 1; } .turnable #turn { display: block; } .pad #turn { width: 25vh; } #turn .pd, .pad #turn .rm { display: none; } .pad #turn .pd { display: block; }
 @keyframes tap { 0%, 100% { transform: translate(3vh, 5vh); } 45% { transform: none; } }
 #price { position: fixed; left: 24%; bottom: 5vh; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4vh; padding: 2vh 6vh 2vh 4vh; font-size: 11vh; line-height: 1; background: url("{{img/pillred.webp}}") center / 100% 100%; } #price img { width: 13vh; height: 13vh; }
-#end { position: fixed; inset: 0; pointer-events: none; } #end p { position: absolute; top: 22vh; left: 0; right: 0; } #end p img { display: block; width: min(116vh, 78vw); margin: 0 auto; }
-#end div { position: absolute; top: 6vh; left: 0; right: 0; display: flex; justify-content: center; gap: 2vh; } #end div img { width: 17vh; height: 17vh; animation: sway 2.4s ease-in-out infinite; } #end div img:nth-child(2) { animation-delay: -.8s; } #end div img:nth-child(3) { animation-delay: -1.6s; }
+#end { position: fixed; inset: 0; pointer-events: none; } #end p { position: absolute; bottom: 4vh; left: 0; right: 0; } #end p img { display: block; width: min(76vh, 40vw); margin: 0 auto; } html:not(.garden) #end p, .garden #next .to1, html:not(.garden) #next .to0 { display: none; }
+#end div { position: absolute; top: 6vh; left: 0; right: 0; display: flex; justify-content: center; gap: 2vh; } 
+#won { display: none !important; } .loot #won { display: flex !important; gap: 0; left: 42vh; right: 36vh; align-items: center; height: 16vh; } #won i { flex: 0 1 18.2vh; min-width: 0; aspect-ratio: 18.2 / 16; background: url("{{img/toys.webp}}") 0 0 / 700% 200%; animation: sway 2.4s ease-in-out infinite; } #won i:nth-child(odd) { animation-delay: -1.2s; }
 @keyframes sway { 50% { transform: rotate(14deg) scale(1.08); } }
-#end button { pointer-events: auto; } .end #again { display: block; left: 5vw; } #home2 { right: 4vw; bottom: 4.5vh; width: min(40vh, 24vw); aspect-ratio: 1; }
-body:not(.shop) #price, body:not(.end) #end, .end #home { display: none; }
-#home, #halt { top: 4vh; right: 2.6vw; width: 15vh; aspect-ratio: 1; } #halt { width: 17vh; } html:not(.pad) #halt, .pad #home, .pad #me, body.title #halt, body.end #halt, body:not([class]) #halt { display: none; }
+#end button { pointer-events: auto; } .end #again, .end #next { display: block; animation: popin .5s cubic-bezier(.3, 1.6, .5, 1) both; } .end.end #again:focus, .end.end #next:focus { animation: swell .7s ease-in-out infinite alternate; } .end.end .pick { width: min(47vh, 25.5vw); } #again { left: 3vw; } #next { right: 3vw; } @keyframes popin { from { transform: translateY(60vh) scale(.6); } }
+body:not(.shop) #price, body:not(.end) #end { display: none; }
+#home, #halt { top: 4vh; right: 2.6vw; width: 15vh; aspect-ratio: 1; } #halt { width: 17vh; } html:not(.pad) #halt, .pad body:not(.end) #home, .pad #me, body.title #halt, body.end #halt, body:not([class]) #halt { display: none; }
 #pause { position: fixed; inset: 0; z-index: 5; pointer-events: none; } #pause > img { position: absolute; top: 15vh; left: 50%; height: 21vh; transform: translateX(-50%); } #pause div { position: absolute; top: 43vh; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: min(6vh, 3.4vw); } #pause button { pointer-events: auto; position: relative; } #onward { width: min(60vh, 32vw); aspect-ratio: 3 / 2; } #home3, #me3 { width: min(37vh, 20vw); aspect-ratio: 1; }
-body:not(.paused) #pause, .paused #home, .paused #me, .paused #halt, .paused #tip, .paused #hint, .paused #price { display: none !important; }
+body:not(.paused) #pause, .paused #home, .paused #me, .paused #halt, .paused #tip, .paused #hint, .paused #price, .paused #tap, .paused #turn { display: none !important; }
 /* with a controller: which button does what */
 #halt::after { content: ""; position: absolute; right: -1.6vh; bottom: -4.4vh; width: 10vh; height: 10vh; background: url("{{img/bars.webp}}") center / contain; animation: nudge 1.1s ease-in-out 7; } @keyframes nudge { 50% { transform: scale(1.35) rotate(-8deg); } }
 #tip { position: fixed; right: 2.2vw; top: 27vh; width: 40vh; opacity: 0; transform: translate(6vh, 0) scale(.7); transition: opacity .3s, transform .45s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; } #tip.on { opacity: 1; transform: none; transition-delay: .7s; } #tip img { display: block; width: 100%; } .on#tip img { animation: nod 1.4s ease-in-out infinite; } @keyframes nod { 50% { transform: rotate(-4deg) scale(1.05); } }
@@ -91,8 +94,10 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 <button id="me" aria-label="Change your clothes"><img src="{{img/me.webp}}" alt=""></button>
 <div id="price"><img src="{{img/coin.webp}}" alt=""><span id="cost"></span></div>
 <div id="hint"><img src="{{img/hand.webp}}" alt=""></div>
-<div id="end"><div><img src="{{img/leaf1.webp}}" alt=""><img src="{{img/leaf2.webp}}" alt=""><img src="{{img/leaf3.webp}}" alt=""></div><p><img src="{{img/next.webp}}" alt="Next stop: the jungle! We’re still making it."></p>
-<button id="again" class="pick"><img src="{{img/again.webp}}" alt="Again"></button><button id="home2" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button></div>
+<div id="tap"><img src="{{img/tap.webp}}" alt="Press the button"></div>
+<button id="turn" aria-label="Turn round and go back"><img class="rm" src="{{img/turn.webp}}" alt=""><img class="pd" src="{{img/turnpad.webp}}" alt=""></button>
+<div id="end"><div id="won"></div><p><img src="{{img/soon.webp}}" alt="Jungle coming soon!"></p>
+<button id="again" class="pick"><img src="{{img/again.webp}}" alt="Again"></button><button id="next" class="pick"><img class="to1" src="{{img/next1.webp}}" alt="Next: the giant garden"><img class="to0" src="{{img/next0.webp}}" alt="Next: the outback"></button></div>
 <div id="builder" data-arrow="{{img/arrow.webp}}" data-hat="{{img/rowhat.webp}}" data-hair="{{img/rowhair.webp}}" data-top="{{img/rowtop.webp}}" data-legs="{{img/rowlegs.webp}}"><div id="jarbox"><div class="jug"><img src="{{img/jarback.webp}}" alt="Coin jar"><i><b id="heap2"></b></i><img src="{{img/jarfront.webp}}" alt=""></div><span id="jar"></span></div>
 <div id="who"><button id="who0" aria-label="The collector"><img src="{{img/whocollect.webp}}" alt=""></button><button id="who1" aria-label="The driver"><img src="{{img/whodrive.webp}}" alt=""></button><button id="who2" aria-label="The ute"><i></i></button></div>
 <div id="shelf"></div><img src="{{img/tilebare.webp}}" alt="" hidden>

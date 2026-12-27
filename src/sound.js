@@ -69,4 +69,9 @@ export const zoom = () => { note(190, 0, 0.5, 0.16, 'sawtooth', 1.9); note(196, 
 export const giggle = () => [620, 740, 660, 800, 700, 900].forEach((f, i) => note(f, 0.18 + i * 0.075, 0.09, 0.14, 'triangle', 1.25));
 export const gulp = () => { note(120, 0, 0.4, 0.26, 'sawtooth', 1.8); note(300, 0.3, 0.22, 0.2, 'triangle', 0.6); note(180, 0.46, 0.25, 0.22, 'triangle', 1.7); }; // the snapping plant says hello
 export const drop = () => note(900, 0, 0.75, 0.2, 'triangle', 0.3); // falling out of the sky into a new place
+export const hop = () => note(330, 0, 0.22, 0.24, 'triangle', 2.1);
+export const pop = () => { rush(0, 0.07, 0.6, 1600, 500, 1); note(700, 0, 0.09, 0.3, 'triangle', 0.4); };
+export const toss = () => { note(380, 0, 0.35, 0.2, 'sine', 1.9); rush(0, 0.2, 0.12, 900, 2200, 1); };
+export const yum = () => { munch(); note(294, 0.5, 0.28, 0.22, 'triangle', 1.25); note(392, 0.85, 0.5, 0.24, 'triangle', 0.85); }; // mmm!
+export const skid = () => { rush(0, 0.9, 0.35, 1500, 420, 1.6); note(250, 0, 0.6, 0.12, 'sawtooth', 0.6); };
 export const boing = () => { note(210, 0, 0.32, 0.3, 'triangle', 2.4); note(330, 0.16, 0.22, 0.2, 'sine', 1.7); };

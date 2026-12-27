@@ -10,6 +10,8 @@ html, body { height: 100%; overflow: hidden; user-select: none; -webkit-user-sel
 body { font-family: Arial, sans-serif; color: #fff6e6; background: #eeb067 url("{{img/clay.webp}}") center / cover; }
 h1 { position: absolute; top: 3vh; left: 3vw; right: 21vh; height: 18vh; } h1 img { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; } h1 img:not(.on) { display: none; }
 #home { position: absolute; top: 4vh; right: 2.6vw; width: 15vh; height: 15vh; display: block; transition: transform .12s ease-out; }
+#home::after { content: ""; position: absolute; right: -1.6vh; bottom: -4.4vh; width: 10vh; height: 10vh; background: url("{{img/bars.webp}}") center / contain no-repeat; display: none; } .some #home::after { display: block; }
+.ready #home { animation: swell .7s ease-in-out infinite alternate; } .ready #home::after { background-image: url("{{img/padbutton.webp}}"); } @keyframes swell { from { transform: scale(1.02); } to { transform: scale(1.2); } }
 #home:hover { transform: scale(1.09); }
 #home img { width: 100%; height: 100%; }
 main { position: absolute; top: 23vh; left: 0; right: 0; display: flex; justify-content: center; gap: 5vw; }

@@ -4,7 +4,7 @@ import { clay, shadowMaterial, geometry, glue, MURK } from './clay.js';
 import { GARDEN_SHADOWS as SHADOWS, CLAY } from './baked.js';
 import { LOOP, CHUNK, ROAD, DINO, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, groundChunk, farGround, pad, patches } from './world.js';
 
-const { sin, cos, abs, max, floor, PI, hypot } = Math;
+const { sin, cos, abs, min, max, floor, PI, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v));
 const LAWN = hex('#8cc04c'), PATH = [LAWN, hex('#a86d47'), hex('#93593a'), hex('#c18a5c')], TONES = [[120, 178, 66], [160, 207, 92], [110, 168, 62], [172, 214, 104]];
 export const BEES = [{ at: 120, side: 1 }, { at: 475, side: -1 }, { at: 860, side: 1 }]; // where they swoop. side: where they wait
 export const GRUBS = [{ at: 370, dir: 1 }, { at: 590, dir: -1 }, { at: 950, dir: 1 }]; // where a caterpillar crosses, and which way
@@ -13,7 +13,7 @@ const reserved = (s, o) => (near(s, DINO) < 17 && abs(o) < 24) || (near(s, SHOP)
 export const dye = (m, from, to) => { // the same model, with one of its clays swapped for another colour
   const a = hex(CLAY[from]), b = hex(to), col = m.col.slice(); for (let i = 0; i < col.length; i += 4) if (abs(col[i] - a[0]) + abs(col[i + 1] - a[1]) + abs(col[i + 2] - a[2]) < 24) { col[i] = b[0]; col[i + 1] = b[1]; col[i + 2] = b[2]; } return { ...m, col };
 };
-const PINK = '#f37fb4', PURPLE = '#a67be2', BLUE = '#5ea9ee', CLOSE = 24, NEAR = 64, FAR = 150; // CLOSE: further from the path than this, the lighter copies will do. NEAR and FAR: how far off lighter copies take over
+const PINK = '#f37fb4', PURPLE = '#a67be2', BLUE = '#5ea9ee', CLOSE = 24, NEAR = 54, FAR = 150; // CLOSE: further from the path than this, the lighter copies will do. NEAR and FAR: how far off lighter copies take over
 const DYES = { bloom: ['petal', PINK, PURPLE, BLUE, '#ff9d4d'], tulip: ['tulip', '#ea4a5e', '#ffca3c', '#f58cc2', '#8f6fe0'], toadstool: ['toad', '#e2382d', '#9b62d2', '#f08a3c'], daisy: ['petalWhite', '#fbf3e8', '#ffd9ea'] };
 
 export function buildGarden(scene, models, shadowMap) {
@@ -77,16 +77,20 @@ export function buildGarden(scene, models, shadowMap) {
   }
   const puffs = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3, h = (i % 3 ? 36 : 54) + R() * 20; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 275, y: h, z: -cos(a) * 275, s: 1.5 + R() * 1.0, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.12 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
-  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); let every = false, murky = false;
+  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); let every = false, murky = false; const MELT = 0.35, busy = [null, null];
 
   return {
     root, ground: mats.ground, clouds: clouds.material, pools,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; },
-    update(s, cam, time, looksBack = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
+    update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
       const behind = looksBack ? 380 : 130, back0 = looksBack ? -240 : -CHUNK - 40, gone = looksBack ? -370 : -CHUNK - 18;
-      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < 330 && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
-        c.halves.forEach((q, j) => { const e = d + j * CHUNK / 2, use = e > FAR || e < back0 - 60 ? 2 : e > NEAR || e < back0 ? 1 : 0; q.forEach((m, i) => { m.visible = every || (i === use && e > gone + CHUNK / 2); if (!every) m.material = mats.stuff; });
-          for (const [i, at] of [[0, NEAR], [1, FAR]]) { const w = (at + 5 - e) / 10; if (every || w <= 0 || w >= 1) continue; q[i].visible = q[i + 1].visible = true; q[i].material = mats.melt[i * 2]; q[i + 1].material = mats.melt[i * 2 + 1]; mats.melt[i * 2].uniforms.uMelt.value = w; mats.melt[i * 2 + 1].uniforms.uMelt.value = -w; } }); } // one shape melts into the next, so nothing jumps
+      for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < 330 && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
+        c.halves.forEach((q, j) => { // one shape melts into the next, so nothing jumps. It takes a moment, wherever the ute is, so nothing stays half melted when they stop
+          const e = d + (turned ? 1 - j : j) * CHUNK / 2, use = e > FAR || e < back0 - 60 ? 2 : e > NEAR || e < back0 ? 1 : 0, show = e > gone + CHUNK / 2;
+          if (use !== q.use) { const p = min(use, q.use); q.melt = null; if (e > 0 && abs(use - q.use) === 1) { if (busy[p]) busy[p].melt = null; busy[p] = q; q.melt = { p, t: time }; } q.use = use; }
+          const w = q.melt ? (time - q.melt.t) / MELT : 1; if (every || !(w >= 0 && w < 1)) q.melt = null; q.forEach((m, i) => { m.visible = every || (i === use && show); if (!every) m.material = mats.stuff; });
+          if (q.melt) { const p = q.melt.p, k = clamp(use === p ? w : 1 - w, 0.01, 0.99); [0, 1].forEach((i) => { const m = q[p + i]; m.visible = show; m.material = mats.melt[p * 2 + i]; m.material.uniforms.uMelt.value = i ? -k : k; }); }
+        }); }
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z); clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
     },
     showAll(on) { every = on; if (on) chunks[0].halves[0].forEach((m, i) => { m.material = mats.melt[i]; }); if (on) back.visible = clouds.visible = true; for (const c of chunks) c.pool.visible = on; for (const c of [...chunks.map((q) => q.g), back]) c.traverse((m) => { m.frustumCulled = !on; }); },

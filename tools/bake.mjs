@@ -35,13 +35,15 @@ function makePart({ set, name, index }) {
   if (p.raw) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] }; // keep every triangle, for shapes that bend
   return thin(m, p.err, 0, p.care);
 }
+// a wide, soft sun, so the shadow of something tall is crisp at its foot and blurry at its top
+const WIDE = Array.from({ length: 10 }, (_, i) => { const a = i * 2.39996, r = 0.085 * Math.sqrt((i + 0.5) / 10), v = [L[0] + r * Math.cos(a), L[1] - r * Math.sin(a) * 0.5, L[2] + r * Math.sin(a)], l = Math.hypot(...v); return v.map((q) => q / l); });
 // one job = a quarter of one shadow tile
 const T = 256;
 function makeShadow({ name, from, to }) {
   const half = SHADOWS[name] || BIG_SHADOWS[name] || GARDEN_SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : bigShadowCasters[name] ? bigShadowCasters[name]() : (GARDEN[name] || MODELS[name]).parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
   for (let j = from; j < to; j++) for (let i = 0; i < T; i++) {
     const u = (i + 0.5) / T * 2 - 1, v = (j + 0.5) / T * 2 - 1, x = u * half, z = v * half;
-    let s = 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 8 : 5, half * 2.2, 260);
+    let s = GARDEN_SHADOWS[name] ? 1 - WIDE.reduce((q, l) => q + sunAt(f, x, 0.02, z, l, 11, half * 2.2, 260), 0) / WIDE.length : 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 8 : 5, half * 2.2, 260);
     s = Math.max(s, 0.9 * Math.exp(-Math.max(0, f(x, 0.05, z)) * (name === 'ute' ? 4 : name === 'dune' ? 1.6 : 3.4)));   // dark where it touches the ground
     img[(j - from) * T + i] = Math.round(255 * s * Math.min(1, (1 - Math.max(Math.abs(u), Math.abs(v))) * 8));
   }

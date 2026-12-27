@@ -15,9 +15,12 @@ addEventListener('keydown', (e) => { sound.wake(); const k = e.key && e.key !== 
 const connected = () => { try { return can ? [...navigator.getGamepads()].filter((p) => p && p.connected) : []; } catch (e) { problem = e.message; return []; } };
 const tick = (el, on) => { if (on && !el.classList.contains('ok')) { el.classList.add('ok'); sound.ding(together++ % 5 + 2); } };
 
-let leave = true; // the button with three lines goes back to the game
+// The way back to the game: any of the small buttons in the middle, at any time. Once a controller has passed, any button on it will do
+let leave = true, going = false;
+const done = (s) => s.left && s.right && s.pressed;
 function read() {
-  const pads = connected(), out = pads.some((p) => p.buttons[9] && p.buttons[9].pressed); if (out && !leave) $('home').click(); leave = out; peak = Math.max(peak, pads.length);
+  const pads = connected(), now = performance.now(), out = pads.some((p) => [8, 9, 16, 17].some((i) => p.buttons[i] && p.buttons[i].pressed) || panels.some((s) => s.index === p.index && s.ready && now - s.ready > 1200 && p.buttons.some((b) => b.pressed)));
+  if (out && !leave && !going) { going = true; sound.click(); $('home').click(); setTimeout(() => { going = false; }, 3000); } leave = pads.some((p) => p.buttons.some((b) => b.pressed)); peak = Math.max(peak, pads.length);
   for (const p of pads) { // a controller takes the first free place when someone uses it
     const down = p.buttons.some((b) => b.pressed), push = p.axes.slice(0, 2).some((a) => Math.abs(a) > 0.6);
     if (panels.some((s) => s.index === p.index) || !(down || push)) continue;
@@ -32,11 +35,12 @@ function read() {
     s.down = p.buttons.some((b) => b.pressed);
     if (p.timestamp !== s.stamp) { s.stamp = p.timestamp; s.reads++; }
     if (s.x < -0.6) s.left = true; if (s.x > 0.6) s.right = true; if (s.down) s.pressed = true;
-    tick(s.stickTick, s.left && s.right); tick(s.buttonTick, s.pressed);
+    if (done(s) && !s.ready) s.ready = now; tick(s.stickTick, s.left && s.right); tick(s.buttonTick, s.pressed);
     s.stick.style.transform = `translate(${s.x * 42}%, ${s.y * 42}%)`; s.el.classList.toggle('press', s.down);
     return Math.hypot(s.x, s.y) > 0.5;
   });
-  const [a, b] = panels.map((s) => s.left && s.right && s.pressed);
+  document.body.classList.toggle('some', pads.length > 0); document.body.classList.toggle('ready', panels.some((s) => s.ready && now - s.ready > 1200));
+  const [a, b] = panels.map(done);
   if (active[0] && active[1] && a && b && !bothOk) { bothOk = true; sound.hooray(); }
   return { pads, a, b };
 }

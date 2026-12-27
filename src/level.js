@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, shared, MURK } from './clay.js';
 import { BIG_SHADOWS, GARDEN_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
 import { roadX, LOOP, RIVER, DINO, SHOP, CHEST } from './world.js';
-import { GRUBS, dye } from './garden.js';
+import { BEES, GRUBS, dye } from './garden.js';
+import { saved } from './saved.js';
 import { buildCritters } from './critters.js';
 import * as sound from './sound.js';
 
@@ -30,6 +31,8 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
     for (let j = 0; j < 4; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (down - 1 - floor(i / 4) + u.getY(j)) / down);
     const m = new THREE.Mesh(g, shadowMaterial(sheet, 0.66)); m.position.y = 0.06; m.renderOrder = -4; m.frustumCulled = false; scene.add(m); return m;
   };
+  const next = (list, by) => (G.back ? list.findLast((q) => q.at < G.run + by) : list.find((q) => G.run < q.at + by)), shows = (q) => abs(q.at - G.run) < seen(), onward = () => G.f > 0 && !(G.turn > 0); // whichever is coming up, the way they're looking. onward: not on the way back for missed coins
+  const met = new Set(); // creatures they've already met on this drive, who leave them alone after that
   const X = (run) => roadX(G.s + run - G.run), Z = (run) => -(G.s + run - G.run);
 
   // ---------- the dinosaur, or in the garden the snapping plant: a head on a long bendy neck ----------
@@ -44,7 +47,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
 
   function stepBeast(dt, t) {
     const plant = G.place === 1, B = BEASTS[G.place], dino = B.root, dHead = B.head, { jaw, snack, bend } = B, other = BEASTS[1 - G.place]; other.root.visible = false; for (const m of other.shades) m.visible = false;
-    const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, seen())) : DINOS.find((q) => G.run < q.at + 34); dino.visible = !!d && d.at - G.run < seen();
+    const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, seen())) : next(DINOS, 34); dino.visible = !!d && shows(d); const keen = !title && !G.riding && onward() && !(d && met.has(d));
     B.shades.forEach((m, i) => { m.visible = dino.visible && (plant || (d.side < 0 ? i === 0 : i === 1)); }); spot.visible = dino.visible; if (!dino.visible) { bite = null; return; }
     const S = d.side, bx = X(d.at) + S * 10.6, bz = Z(d.at + 2.6), cx = X(d.at); if (!bite || bite.d !== d) { bite = { d, t: 99, how: null, lock: null }; hp.set(cx + S * 6.5, 7.2, Z(d.at - 1)); snack.visible = false; }
     dino.position.set(bx, plant ? 0 : 0.06 * sin(t * 1.7), bz); dino.rotation.y = DINO_TURN[S > 0 ? 0 : 1]; B.shades.forEach((m) => { m.position.x = bx; m.position.z = bz; });
@@ -52,15 +55,17 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
     let rate = 3, open = plant ? 0.16 + 0.14 * max(0, sin(t * 2.2)) : 0.08 + 0.05 * sin(t * 2), wag = plant ? 0.10 * sin(t * 1.6) : 0; aim.set(cx + S * (6.2 + 0.7 * sin(t * 0.9)), 7.1 + 0.35 * sin(t * 1.3), Z(d.at - 1)); eye.copy(mateAt);
     if (!title && G.riding) { // two dinosaurs: it bends down to say hello, nose to nose, and watches its friend go by
       const close = smooth((26 - (d.at - G.run)) / 14) * smooth((G.run - d.at + 24) / 6 + 1); if (tb < 2.6 && !bite.said) { bite.said = true; (plant ? sound.gulp : sound.moo)(); } eye.set(X(G.run + 3) + G.o, 4.0, Z(G.run + 3)); aim.lerp(tmp.set(cx + S * max(4.4, S * G.o + 2.6), 4.9 + 0.25 * sin(t * 5), Z(d.at - 1)), close); rate = 4.5; open += 0.3 * close * abs(sin(t * 6)); wag = 0.12 * close * sin(t * 7);
-    } else if (!title && !bite.how) {
+    } else if (!keen && !bite.how) { bite.lock = null; bite.said = false; if (!title && abs(d.at - G.run) < 30) { open += 0.12 * max(0, sin(t * 5)); wag += 0.10 * sin(t * 3); } } // an old friend
+    else if (!bite.how) {
       const reach = (o) => S * clamp(S * o, 0, 4.5);
       if (tb < 2.7 && tb > 0.72) { if (!bite.said) { bite.said = true; (plant ? sound.gulp : sound.moo)(); } aim.set(cx + reach(G.o) + S * 0.5, 5.3 + 0.2 * sin(t * 6), Z(d.at - 0.6)); rate = 4.5; open = 0.35 + 0.15 * sin(t * 7); }
       else if (tb <= 0.72) {
         if (bite.lock === null) { bite.lock = reach(G.o + G.vo * 0.12); bite.rear = 0; } bite.rear += dt; open = 0.85;
-        const off = abs(G.o - bite.lock), how = off < 1.3 ? 'hit' : off < 2.9 ? 'hat' : 'miss';
+        const off = abs(G.o - bite.lock), how = plant && G.hat ? (off < 2.9 ? 'hat' : 'miss') : off < 1.3 ? 'hit' : off < 2.9 && G.hat ? 'hat' : 'miss'; // the plant only wants the hat
         if (tb > 0.42) { aim.set(cx + bite.lock + S * 0.8, 6.4, Z(d.at - 0.2)); rate = 9; }
         else { rate = 13; if (tb > 0.14 || how === 'miss') aim.set(cx + bite.lock, how === 'miss' ? 1.9 : 4.6, Z(d.at) - 0.5); else { aim.copy(mateAt); aim.x += S * 0.5; aim.y += how === 'hat' ? 1.75 : 2.0; aim.z -= 0.7; } eye.set(aim.x, aim.y - 3, aim.z + 1.2); }
-        if (tb <= 0) chomp(d, how === 'hat' && !G.hat ? 'miss' : how);
+        if (how === 'hat' && tb < 0.26) hp.lerp(tmp.copy(mateAt).add(SIP[G.place]), smooth(1 - tb / 0.26)); // the mouth goes right to the hat and closes on it
+        if (tb < 0.09 && how === 'hat') open = 0.1; if (tb <= 0) chomp(d, how);
       }
     }
     if (bite.how) {
@@ -68,6 +73,9 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
       if (bite.how === 'hat' && b < 2.3) { // up it goes, and munch, munch, munch
         aim.set(cx + S * mix(1.5, 3.2, smooth(b)), mix(4.2, 5.4, smooth(b * 1.4)), Z(min(d.at + 5.5, G.run + 1.5 + b * 1.6))); rate = 6; eye.copy(camera.position); open = b < 0.35 ? 0.1 : 0.25 + 0.25 * sin(b * 20); wag = 0.12 * sin(b * 10);
         const k = b < 1.6 ? 1 - floor(max(0, b - 0.4) / 0.32) * 0.16 : max(0, 1 - (b - 1.6) * 5); snack.visible = k > 0.02; snack.scale.setScalar(max(k, 0.01)); const tip = -1.15 + 0.2 * sin(b * 20), len = 0.8 * k; snack.position.set(0, -0.2 - len * cos(tip), -1.75 - 0.35 * k - len * sin(tip)); snack.rotation.set(tip, 0, 0);
+      } else if (bite.how === 'fed' && b < 3.6) { // open wide... munch, munch, and a happy wriggle
+        const c = b - bite.wait; aim.set(cx + S * 4.2, 5.1 + (c > 0 ? 0.25 * sin(c * 9) : 0), Z(d.at + 0.4)); rate = 7; eye.copy(c < 0 && toss ? toss.p : mateAt); open = c < 0 ? 0.95 : c < 0.18 ? 0.06 : c < 2 ? 0.22 + 0.24 * sin(c * 20) : 0.16; wag = c > 2 ? 0.22 * sin(c * 10) : 0.06 * sin(c * 10);
+        if (c >= 0 && !bite.ate) { bite.ate = true; act.treat(hp, 3); act.party(1.2); } const k = c < 0 ? 0 : 1 - floor(max(0, c - 0.25) / 0.36) * 0.24; snack.visible = k > 0.05; snack.scale.setScalar(max(k, 0.01) * 1.05); snack.position.set(0, -0.14, -1.42); snack.rotation.set(0.1, 0, 0.1 * sin(c * 20));
       } else if (bite.how === 'miss' && b < 1.2) { aim.set(cx + bite.lock + S * 0.4 * smooth(b * 2), b < 0.45 ? 1.8 : 3.4, Z(d.at) - 0.5); rate = 8; eye.set(aim.x, b < 0.45 ? -1.5 : 1.5, aim.z + 2); wag = b > 0.45 ? 0.5 * sin(b * 24) : 0; open = 0.05 + (b > 0.45 ? 0.2 : 0); }
       else if (bite.how === 'hit' && b < 1.2) { aim.set(cx + S * 3, 5.6, Z(d.at + 2)); rate = 7; open = 0.2 + 0.2 * abs(sin(b * 14)); }
       else snack.visible = false;
@@ -81,8 +89,9 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
     bend[2].set(lx + sin(ry) * 2.2 * cos(rx), ly + max(0.5, -sin(rx) * 2.4 + 0.5), lz + cos(ry) * 2.2 * cos(rx)); if (plant) bend[1].set(lx * 0.05 + 0.35 * sin(t * 1.3), 7.2, lz * 0.05); else bend[1].set(lx * 0.12, max(6.6, mix(6.6, ly + 0.6, 0.35)), -2.9);
     const k = hp.y / LIGHT[1] * 0.6, sz = clamp(3.8 - hp.y * 0.2, 1.8, 3.6); spot.position.set(hp.x - LIGHT[0] * k, 0.07, hp.z - LIGHT[2] * k); spot.scale.set(sz, 1, sz);
   }
+  const SIP = [V(0, 1.75, -0.7), V(0, 1.75, -0.7)]; // from the collector's head to where the big head has to be, for its mouth to be on the hat
   function chomp(d, how) {
-    bite.how = how; bite.t = 0; sound.chomp();
+    met.add(d); bite.how = how; bite.t = 0; sound.chomp();
     if (how === 'hat') { BEASTS[G.place].snack.geometry = geo[G.hat]; G.hat = null; G.lost = true; G.shock = 2; act.slow(2.6, 1.9); sound.munch(); act.count('hat'); }
     else if (how === 'hit') { act.hop(5); G.shock = 1.2; act.slow(6, 0.7); act.spill(); act.count('hit'); }
     else { act.puffs(tmp.set(X(d.at) + bite.lock, 0.3, Z(d.at)), 9); sound.thud(); act.count('miss'); }
@@ -94,24 +103,24 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
   const SHUT = 2.25, WIDE = 1.75, SPLIT = 0.02, SAWING = -0.16; let cut = null; const crossed = new Set();
   function stepSharks(dt, t) {
     if (G.place) { for (const k of sharks) if (k.g.visible) { k.g.visible = k.f.visible = false; k.y = DOWN; k.vy = k.froth = k.pitch = 0; k.duck = null; } return false; }
-    const title = G.mode === 'title', r = title ? LAST[1].find((q) => inView(q.at - G.run, 100, 170)) : RIVERS.find((q) => G.run < q.at + 26), i = RIVERS.indexOf(r), near = r && r.at - G.run < 100; let inWater = false;
+    const title = G.mode === 'title', r = title ? LAST[1].find((q) => inView(q.at - G.run, 100, 170)) : next(RIVERS, 26), i = RIVERS.indexOf(r), near = r && abs(r.at - G.run) < 100, full = r && met.has(r) ? r.side || 1 : 0; /* full: they've had their fish, and that's the side it went */ let inWater = false;
     sharks.forEach((k, j) => {
       k.g.visible = !!near && j < r.sharks; k.f.visible = k.g.visible; if (!k.g.visible) { k.y = DOWN; k.vy = k.froth = k.pitch = 0; k.duck = null; return; }
-      const lo = r.sharks > 1 ? (j ? 1.7 : -5.6) : -5.2, hi = r.sharks > 1 ? (j ? 5.6 : -1.7) : 5.2, d = r.at - G.run, sawing = cut && cut.k === k;
+      const lo = r.sharks > 1 ? (j ? 1.7 : -5.6) : -5.2, hi = r.sharks > 1 ? (j ? 5.6 : -1.7) : 5.2, d = (r.at - G.run) * G.f, sawing = cut && cut.k === k;
       let to = mix(lo, hi, 0.5 + 0.5 * sin(t * 0.8 + j * 2.2)), top = 3.4; if (d < -3) to = clamp(to, lo, hi);
-      if (!title && d < 40 && d > -1) {
+      if (full) { to = full * (r.sharks > 1 && (full > 0) === (j === 0) ? 5.2 : 7.9); top = 7.5; } else if (!title && d < 40 && d > -1) {
         if (G.mode === 'collect') { to = G.plan.cut === i && j === 0 ? clamp(G.o, lo, hi) : r.sharks > 1 ? (j ? hi : lo) : G.dodge > 0 ? lo + 1 : hi - 1; }
         else { to = clamp(G.o, lo, hi); top = r.sharks > 1 ? 2.0 : 2.4; }
       }
       const v = clamp((to - k.o) * 3, -top, top); k.v += (v - k.v) * ease(5, dt); if (!sawing) k.o += k.v * dt; if (abs(k.v) > 0.7) k.dir = sign(k.v);
       // The fin glides up and down. Just before the ute gets there it arches over and dives, tail last, and only comes back up once the ute has gone by.
       // Everything moves on a soft spring, so nothing ever blinks in or out, and a trail of foam shows where it is while it's under.
-      if (!title && !k.duck && d > -2 && (d < 9 || (d - 2.6) / max(G.speed, 4) < 1.15)) { k.duck = r; k.duckT = 0; } else if (k.duck && (k.duck !== r || d < -12)) k.duck = null;
+      if (!title && !k.duck && !(full && abs(k.o - G.o) > 2.7) && d > -2 && (d < 9 || (d - 2.6) / max(G.speed, 4) < 1.15)) { k.duck = r; k.duckT = 0; } else if (k.duck && (k.duck !== r || d < -12 || (full && abs(k.o - G.o) > 3.2))) k.duck = null;
       let s = r.at, up = 0; const was = k.y;
       if (sawing) { // up through the gap, sawing back and forth
         const c = cut.t; up = smooth((c - 0.12) / 0.6) * (1 - smooth((c - 1.6) / 0.55)); k.y = mix(DOWN, SAWING + 0.05 * sin(c * 21), up); k.vy = 0; s = G.run + SPLIT; k.dir = 1; k.turn = -PI / 2; k.v = 0; k.o = G.o - 0.2 + 0.45 * up * sin(c * 10.5);
       } else {
-        const a = k.duckT; if (k.duck) k.duckT += dt; const y = k.duck ? (a < 0.18 ? -0.6 : DOWN) : -1.45 + 0.65 * sin(t * 3.2 + j * 2.6);
+        const a = k.duckT; if (k.duck) k.duckT += dt; const y = k.duck ? (a < 0.18 ? -0.6 : DOWN) : full ? -1.0 + 0.8 * abs(sin(t * 5 + j * 1.4)) : -1.45 + 0.65 * sin(t * 3.2 + j * 2.6);
         k.vy += ((y - k.y) * 42 - 13 * k.vy) * dt; k.y += k.vy * dt;
       }
       const tip = -2.75, x = X(s) + k.o; if ((was - tip) * (k.y - tip) < 0) act.drops(tmp.set(x, 0.2, Z(s)), 9, 2.4); // a splash as the tip goes in or out
@@ -121,8 +130,8 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
       const wake = sawing ? (up > 0.1 ? 1 : 0) : !k.duck ? 1 : k.duckT < 0.3 ? 1.15 : d > 4.5 ? 0.55 : 0; k.froth += (wake - k.froth) * ease(sawing ? 7 : 9, dt); const froth = k.froth;
       k.f.visible = froth > 0.02; k.f.position.set(x, 0.06, Z(s)); k.f.rotation.y = k.turn; k.f.scale.set(froth * (1 + 0.08 * sin(t * 9)), froth * (1 + 0.25 * sin(t * 7 + j)), froth * (1 + 0.05 * sin(t * 8 + 1)));
       k.drip = (k.drip || 0) - dt; if (k.drip < 0 && k.y > -2.2) { k.drip = 0.07; act.drops(tmp.set(x + (random() - 0.5) * 1.4, 0.15, Z(s) + (random() - 0.5) * 0.5), 1, 1.6, true); }
-      if (!title && !cut && !crossed.has(i) && G.run >= r.at - 0.25 && j === r.sharks - 1) { // is a fin right under us?
-        crossed.add(i); const hit = sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.riding) { // (sharks leave dinosaurs alone)
+      if (!title && !cut && !crossed.has(i) && onward() && G.run >= r.at - 0.25 && j === r.sharks - 1) { // is a fin right under us?
+        crossed.add(i); const hit = !full && G.run < r.at + 3 && sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.riding) { // (sharks leave dinosaurs alone)
           cut = { k: hit, t: 0 }; sound.saw(); act.slow(1.3, 2.4); G.shock = 2.6; act.count('cut'); } else act.count('swim');
       }
     });
@@ -140,9 +149,9 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
   const hats = HATS.map((n, i) => { const m = mesh(n, fine, stall); return { n, m, up: 0, x: (i - 1) * 1.42 }; }); let shop = null;
   const flying = mesh('hatBush', fine, scene); flying.visible = false;
   function stepShop(dt, t) {
-    const q = STALLS.find((k) => G.run < k.at + 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && q.at - G.run < seen(); if (!stall.visible) return;
+    const q = next(STALLS, 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && shows(q); if (!stall.visible) return;
     stall.position.set(X(q.at) + STALL_O, 0, Z(q.at)); sShade.position.x = stall.position.x; sShade.position.z = stall.position.z;
-    if (G.stage === 'go' && G.lost && !shop && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, G.count)); }
+    if (G.stage === 'go' && G.lost && !shop && onward() && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, saved.coins)); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
     hats.forEach((h, i) => {
       const hot = on && shop.pick === i; h.up += ((hot ? 1 : 0) - h.up) * ease(12, dt); h.m.geometry = geo[h.n]; h.m.visible = !(shop && shop.done >= 0 && shop.pick === i);
@@ -162,17 +171,18 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
   const tub = mesh('chestBase', clay({ lump: 0.45, freq: 0.5, round: true }), box); tub.geometry.computeBoundingBox(); const wide = tub.geometry.boundingBox.max.x * CHEST_K, deep = tub.geometry.boundingBox.max.z * CHEST_K; mesh('chestLid', clay({ lump: 0.45, freq: 0.5, round: true }), lid); const cShade = shade('chest', CHEST_K);
   const LEAVES = ['#46a04a', '#7dbb3c', '#2f8a6b'], what = [['flowerPink', 'flowerPurple', 'flowerBlue'].map((n) => geometry(M[n])), LEAVES.map((c) => geometry(dye(M.jungleLeaf, 'jungle', c)))]; // what bounces out: a hint of where the chest leads
   const PER = 9, blooms = what[0].map((g) => { const m = new THREE.InstancedMesh(g, clay({ lump: 0.4, freq: 0.8, glow: 0.05 }), PER); m.frustumCulled = false; scene.add(m); return m; });
-  const petals = []; let chest = { t: 0, lid: 0, vl: 0, hopT: 9 };
+  const petals = []; let calm = 9, chest = { t: 0, lid: 0, vl: 0, hopT: 9 };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V();
   function bloom(n, up) { for (let i = 0; i < n; i++) petals.push({ x: (random() - 0.5) * 2.6, y: 2.4, z: (random() - 0.5) * 1.2, vx: (random() - 0.5) * 8, vy: up + random() * 4.5, vz: (random() - 0.35) * 6, r: random() * 6, w: (random() - 0.5) * 9, k: 0.55 + random() * 0.45, t: 0 }); while (petals.length > PER * 3) petals.shift(); }
   function stepChest(dt, t) {
     const on = G.mode !== 'title' && END - G.run < seen(); box.visible = cShade.visible = on; blooms.forEach((b) => { b.visible = on && petals.length > 0; }); if (!on) return;
-    if (G.stage === 'gone') act.travel(); const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt;
+    if (G.stage === 'gone') act.travel(); const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt; calm += dt;
     if (G.stage === 'go' && G.run >= CHEST_STOP - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
     let open = 0, y = 0, tilt = 0;
     if (G.stage === 'chest') { const w = chest.t % 1.5; y = w < 0.5 ? 0.45 * sin(w / 0.5 * PI) : 0; tilt = w < 0.5 ? 0.05 * sin(w * 38) : 0; open = w < 0.5 ? 0.12 * sin(w / 0.5 * PI) : 0; }
-    if (G.stage === 'open') { open = 1.95; if (chest.t > 1.7) { G.stage = 'leap'; chest.t = 0; sound.whee(); } }
-    if (G.stage === 'leap') { open = chest.t > DIVE + 0.05 ? 0 : 1.95; if (chest.t > DIVE * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > DIVE + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(12, 5); } if (chest.t > DIVE + 1.4) { if (G.place < PLACES - 1) { G.stage = 'gone'; return; } G.stage = 'end'; document.body.classList.remove('chest'); document.body.classList.add('end'); sound.hooray(); } }
+    if (G.stage === 'open') { open = 1.95; if (chest.t > 1.5) { G.stage = 'end'; chest.t = 0; document.body.classList.remove('chest'); document.body.classList.add('end'); act.ended(); } }
+    if (G.stage === 'end') open = 1.95; // wide open, waiting: dive in to the next place, or the same place again?
+    if (G.stage === 'leap') { open = chest.t > DIVE + 0.05 ? 0 : 1.95; if (chest.t > DIVE * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > DIVE + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(12, 5); } if (chest.t > DIVE + 1.4) { G.stage = 'gone'; return; } }
     if (chest.hopT < 0.45) { y = 0.7 * sin(chest.hopT / 0.45 * PI); tilt = 0.07 * sin(chest.hopT * 40); }
     chest.vl += ((open - chest.lid) * 160 - chest.vl * 13) * dt; chest.lid = max(0, chest.lid + chest.vl * dt); lid.rotation.x = -chest.lid;
     box.position.set(x, y, z); box.rotation.z = tilt; cShade.position.x = x; cShade.position.z = z;
@@ -184,25 +194,49 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
     blooms.forEach((b, j) => { for (let i = 0; i < PER; i++) { const p = petals[i * 3 + j]; if (!p) m4.makeScale(0, 0, 0); else { const rest = p.y <= 0.17 ? 1 : 0; p.flat = (p.flat || 0) + (rest - (p.flat || 0)) * ease(8, dt); m4.compose(tmp.set(x + p.x, p.y, z + p.z), q.setFromEuler(e.set(-1.35 * p.flat, 0, p.r)), sc.setScalar(p.k * min(1, p.t * 6))); } b.setMatrixAt(i, m4); } b.instanceMatrix.needsUpdate = true; });
   }
 
-  const critters = buildCritters({ scene, M, blob, G, act, X, Z, seen, camera });
+  const critters = buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next, onward, met });
+
+  // ---------- feeding time: when something hungry is coming, the collector holds up a snack, and throws it ----------
+  const FOOD = { snag: mesh('snag', fine, scene), fish: mesh('fish', fine, scene), flower: mesh('flowerPink', fine, scene) }, SOON = 3.2; for (const k in FOOD) FOOD[k].visible = false;
+  let toss = null, held = 0, last = null; const palm = V(), was = V();
+  const meal = () => { // what's hungry, if anything
+    if (!onward() || G.stage !== 'go' || (G.mode !== 'collect' && G.mode !== 'both') || G.riding || cut || toss) return null; const pace = max(G.speed, 4);
+    const d = bite && !bite.how && !met.has(bite.d) && BEASTS[G.place].root.visible ? bite.d : null, tb = d ? (d.at + 1.3 - G.run) / pace : 9; if (tb < SOON && tb > 0.10) return { food: 'snag', long: min(0.55, max(0.12, tb * 0.7)), who: d };
+    if (G.place) { const b = critters.hungry(SOON); return b ? { food: 'flower', long: 0.5, who: b } : null; }
+    const r = RIVERS.find((q) => G.run < q.at), left = r ? (r.at - G.run) / pace : 9; return r && !met.has(r) && left < SOON + 0.4 && left > 0.35 ? { food: 'fish', long: 0.75, who: r } : null;
+  };
+  function feed() {
+    const m = meal(); if (!m) return false; act.hand(palm); toss = { ...m, t: 0, from: palm.clone(), p: palm.clone(), done: false }; met.add(m.who); sound.toss(); act.count('fed');
+    if (m.food === 'snag') { bite.how = 'fed'; bite.t = 0; bite.ate = false; bite.wait = m.long; BEASTS[G.place].snack.geometry = geo.snag; } else if (m.food === 'flower') critters.feed(m.long); else m.who.side = G.o > 0 ? -1 : 1; // the fish goes to the side they're not on
+    return true;
+  }
+  function stepFood(dt, t) {
+    const m = meal(); held += ((m ? 1 : 0) - held) * ease(14, dt); G.hold = !!m; if (m) last = m.food; for (const k in FOOD) FOOD[k].visible = false; act.hand(palm);
+    if (last && held > 0.03 && !toss) { const f = FOOD[last]; f.visible = true; f.scale.setScalar(0.72 * held); f.position.set(palm.x, palm.y + (last === 'flower' ? 0.5 : last === 'fish' ? 0.42 : 0.22) * held + 0.06 * sin(t * 9), palm.z); f.rotation.set(last === 'fish' ? 1.2 : 0, last === 'fish' ? 0 : 0.3, (last === 'fish' ? 0.35 : 0.16) * sin(t * (last === 'fish' ? 24 : 9))); }
+    if (!toss) return; const f = FOOD[toss.food], h = BEASTS[G.place].head; toss.t += dt; const k = min(1, toss.t / toss.long);
+    if (toss.food === 'snag') { aim.set(0, -0.14, -1.42); h.updateWorldMatrix(true, false); h.localToWorld(aim); } else if (toss.food === 'flower') { critters.mouth(aim); } else aim.set(X(toss.who.at) + toss.who.side * 7, 0.1, Z(toss.who.at));
+    if (!toss.done) { was.copy(toss.p); toss.p.lerpVectors(toss.from, aim, k); toss.p.y += sin(k * PI) * (toss.food === 'fish' ? 3 : 1.5); f.visible = true; f.scale.setScalar(mix(0.72, 1.05, k)); f.position.copy(toss.p); f.rotation.set(toss.t * 9, toss.food === 'fish' ? PI / 2 * -toss.who.side : 0, 0); }
+    if (k >= 1 && !toss.done) { toss.done = true; if (toss.food === 'snag') { sound.chomp(); sound.yum(); } else if (toss.food === 'fish') { sound.splash(); sound.yum(); act.drops(aim, 16, 4); act.treat(tmp.copy(aim).setY(1), 3); act.party(1.2); } else { sound.yum(); act.treat(aim, 3); act.party(1.2); } }
+    if (toss.done && toss.food === 'flower' && critters.root.visible && toss.t < 5) { f.visible = true; f.scale.setScalar(1); f.position.copy(aim); f.position.y -= 0.35; f.rotation.set(0.5, 0, 0.3 * sin(t * 6)); } else if (toss.done) toss = null; // the bee flies off with its flower
+  }
 
   // one press of the button, from the remote or a controller
   function press(pointed) {
     if (G.stage === 'shop' && shop && shop.done < 0 && shop.t > 0.5) {
-      if (pointed) { const h = hatAt(); if (h < 0) return true; shop.pick = h; } const n = min(PRICE, G.count);
+      if (pointed) { const h = hatAt(); if (h < 0) return true; shop.pick = h; } const n = min(PRICE, saved.coins);
       shop.done = 0; flying.geometry = geo[hats[shop.pick].n]; act.pay(n, tmp.set(stall.position.x, 2.4, stall.position.z)); sound.pay(n); act.price(0); return true;
     }
     if (G.stage === 'chest' && chest.t > 0.4) { G.stage = 'open'; chest.t = 0; chest.vl = 6; sound.creak(); sound.sparkle(); sound.hooray(); bloom(PER * 3, 6); act.burst(tmp.set(X(END), 2.6, Z(END)), 26, 6); act.party(2); return true; }
-    return G.stage !== 'go';
+    if (G.stage === 'open') calm = 0; return G.stage !== 'go';
   }
 
   return {
     press, skipShop() { if (shop && shop.done < 0) { shop = null; G.stage = 'go'; document.body.classList.remove('shop'); act.price(0); } }, // found a hat in the wardrobe instead
     pick(d) { if (shop && shop.done < 0) { ptr.seen = false; shop.pick = clamp(shop.pick + d, 0, 2); sound.swipe(); } },
-    fresh() { blooms.forEach((b, i) => { b.geometry = what[G.place][i]; }); critters.root.visible = G.place === 1; critters.fresh(); bite = null; cut = null; crossed.clear(); shop = null; flying.visible = BEASTS[0].snack.visible = BEASTS[1].snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
+    fresh() { blooms.forEach((b, i) => { b.geometry = what[G.place][i]; }); critters.root.visible = G.place === 1; critters.fresh(); met.clear(); toss = null; held = 0; last = null; G.hold = false; for (const k in FOOD) FOOD[k].visible = false; bite = null; cut = null; crossed.clear(); shop = null; flying.visible = BEASTS[0].snack.visible = BEASTS[1].snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
     // how fast to go, and (when the ute drives itself, or must stop) where across the road
     speed(v) {
-      if (G.stage !== 'go') return 0; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
+      if (G.stage !== 'go') return 0; if (G.f < 0) return v; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
       if (G.lost) for (const k of STALLS) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(CHEST_STOP + 0.2); return v;
     },
     edge(side) { // how far across the ute may go: wide open, but narrower beside the stall, the dinosaur and the river
@@ -210,26 +244,30 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr
       for (const k of STALLS) if (side > 0) near(k.at, 5, 5); for (const d of DINOS) if (d.side === side) near(d.at, 9, 7.2); for (const r of rivers(G)) near(r.at, 9, 7.2); return e;
     },
     drift(o) {
-      if (G.run > END - 45) return 0; if (G.lost) for (const k of STALLS) if (abs(k.at - 6 - G.run) < 16) return 3.3; if (G.mode !== 'collect') return o;
-      DINOS.forEach((d, i) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * (G.plan.hat === i ? 2 : 3.5); });
+      if (G.f < 0) return o; if (G.run > END - 45) return 0; if (G.lost) for (const k of STALLS) if (abs(k.at - 6 - G.run) < 16) return 3.3; if (G.mode !== 'collect') return o;
+      DINOS.forEach((d) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * 2; }); // near enough for it to take the hat, unless the collector feeds it
       if (G.place) return critters.drift(o); RIVERS.forEach((r, i) => { const d = r.at - G.run; if (d < 40 && d > -4) { if (d > 38) G.dodge = sharks[0].o > 0 ? -1 : 1; o = G.plan.cut === i ? sharks[0].o : r.sharks > 1 ? 0 : 3.3 * G.dodge; } }); return o;
     },
-    get lookAtStall() { return !!shop; }, get friend() { return BEASTS[G.place].root.visible && hp.z < Z(G.run - 6) ? hp : null; }, // the other dinosaur's head
+    get lookAtStall() { return !!shop; }, get friend() { return G.f > 0 && BEASTS[G.place].root.visible && hp.z < Z(G.run - 6) ? hp : null; }, // the other dinosaur's head
      get cutting() { return !!cut; },
     coinAt(run) { if (!G.place) return 0; const g = GRUBS.find((q) => run > q.at - 26 && run < q.at + 9); return g ? g.dir * 4.4 : 0; }, // near a caterpillar the coins show the way round it
-    step(dt, t) { stepBeast(dt, t); if (G.place) critters.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
-    leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'end' || G.stage === 'gone' ? 1 : -1; },
+    get hungry() { return !!meal(); }, feed, shift(z) { hp.z += z; critters.shift(z); if (toss) { toss.from.z += z; toss.p.z += z; } },
+    busy(run) { return [...DINOS, ...(G.place ? BEES : RIVERS)].some((q) => run > q.at - 42 && run < q.at + 14); }, // where the button is for feeding, not jumping
+    step(dt, t) { stepFood(dt, t); stepBeast(dt, t); if (G.place) critters.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
+    leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'gone' ? 1 : -1; },
+    get choosing() { return G.stage === 'end' && chest.t > 0.4 && calm > 0.7; }, poke() { calm = 0; }, // the two buttons are up, and nobody is just hammering the button
+    dive() { if (!this.choosing) return; G.stage = 'leap'; chest.t = 0; document.body.classList.remove('end'); document.body.classList.add('chest'); sound.whee(); },
     // where a special moment wants the camera: position and what to look at
     camera(pos, look) {
       if (shop) { pos.set(X(shop.q.at) + 5.9, 3.1, Z(shop.q.at) + 7.6); look.set(X(shop.q.at) + 6.5, 1.95, Z(shop.q.at)); return true; }
       if (cut && cut.t < SHUT + 0.15) { pos.set(X(G.run) + G.o + 8.2, 4.2, Z(G.run) + 6.2); look.set(X(G.run) + G.o - 0.3, 1.2, Z(G.run) + 0.2); return true; }
-      if (G.stage !== 'go' && G.stage !== 'shop') { const x = X(END), z = Z(END); pos.set(x + 9.6, 5, z + 16.2); look.set(x - 1.2, G.stage === 'end' ? 4.2 : 2.3, z + 3); return true; }
+      if (G.stage !== 'go' && G.stage !== 'shop') { const x = X(END), z = Z(END); if (G.stage === 'end') { pos.set(x + 11.6, 6, z + 20.6); look.set(x - 1.3, 1.5, z + 3.4); } else { pos.set(x + 9.6, 5, z + 16.2); look.set(x - 1.2, 2.3, z + 3); } return true; } // further back while they choose, so that the ute and the chest fit between the buttons
       return false;
     },
     hint(out) { // where a little hand should point, if anywhere
       if (G.stage === 'chest' && chest.t > 1) { out.set(X(END) + 0.4, 1.2, Z(END) + 1.6); return true; } if (shop && shop.done < 0 && shop.t > 2.5 && !ptr.seen) { hats[shop.pick].m.getWorldPosition(out); out.y += 0.4; return true; } return false;
     },
-    showAll(on) { critters.showAll(on); if (on) critters.root.visible = true; for (const o of [spot, ...BEASTS.flatMap((b) => [b.root, b.snack, ...b.shades]), ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, box, cShade, ...blooms]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
-    test: { sharks, critters, get bite() { return bite; }, get shop() { return shop; }, get chest() { return chest; }, petals, hats },
+    showAll(on) { critters.showAll(on); if (on) critters.root.visible = true; for (const o of [spot, ...BEASTS.flatMap((b) => [b.root, b.snack, ...b.shades]), ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, ...Object.values(FOOD), box, cShade, ...blooms]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
+    test: { sharks, critters, met, FOOD, hp, SIP, BEASTS, get toss() { return toss; }, get bite() { return bite; }, get shop() { return shop; }, get chest() { return chest; }, petals, hats },
   };
 }

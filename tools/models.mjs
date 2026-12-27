@@ -302,6 +302,7 @@ const bigHand = () => [part('skin', lumpy(blend(0.14, egg([0, -0.1, 0], [0.42, 0
   part('shirt', lumpy(drum(1, [0, -0.72, 0], 0.36, 0.22, 0.12), 0.03, 4), 0.045, 0.004, { floats: true })];
 const tile = () => [part('#86c3cc', lumpy(lumpy(box([0, 0, -0.5], [1.92, 1.68, 0.36], 0.42), 0.06, 0.9, 3), 0.02, 3), 0.06, 0.004, { floats: true })];
 const knob = () => [part('orange', lumpy(drum(2, [0, 0, 0], 1, 0.3, 0.26), 0.035, 1.6), 0.05, 0.004, { floats: true }), part('cream', lumpy(wedge([[-0.3, -0.48], [0.5, 0], [-0.3, 0.48]], 0.32, 0.15), 0.013, 2.4), 0.032, 0.0015, { floats: true })];
+const turnKnob = () => { const y = 0.3; return [part('orange', lumpy(drum(2, [0, 0, 0], 1, 0.3, 0.26), 0.035, 1.6, 4), 0.05, 0.004, { floats: true }), part('cream', lumpy(join(path([[0.37, -0.50, y], ...Array.from({ length: 11 }, (_, i) => [0.03 + 0.34 * Math.cos(i / 10 * Math.PI), 0.12 + 0.36 * Math.sin(i / 10 * Math.PI), y]), [-0.31, -0.06, y]], 0.125, 0.06), wedge([[-0.62, -0.08], [0.0, -0.08], [-0.31, -0.52]], y, 0.12)), 0.014, 3), 0.032, 0.002, { floats: true })]; }; // turn round and go back
 const tick = () => [part('cream', lumpy(path([[-0.85, 0.02, 0.2], [-0.25, -0.62, 0.2], [0.95, 0.72, 0.2]], [0.23, 0.26, 0.21], 0.06), 0.025, 3), 0.045, 0.004, { floats: true })];
 const bars = () => [part('dark', lumpy(drum(2, [0, 0, 0], 0.62, 0.16, 0.13), 0.03, 2.4), 0.04, 0.003, { floats: true }), ...[-0.23, 0, 0.23].map((y, i) => part('cream', lumpy(limb([-0.3, y + 0.015, 0.2], [0.3, y - 0.015, 0.2], 0.078), 0.014, 5, i), 0.024, 0.002, { floats: true }))]; // the controller's button with three lines
 const squares = () => [part('dark', lumpy(drum(2, [0, 0, 0], 0.62, 0.16, 0.13), 0.03, 2.4, 3), 0.04, 0.003, { floats: true }), part('cream', lumpy(box([0.09, 0.1, 0.16], [0.22, 0.17, 0.05], 0.05), 0.014, 5), 0.024, 0.002, { floats: true }), part('dark', lumpy(box([-0.09, -0.08, 0.21], [0.26, 0.21, 0.05], 0.05), 0.012, 5), 0.024, 0.002, { floats: true }), part('cream', lumpy(box([-0.09, -0.08, 0.26], [0.21, 0.16, 0.05], 0.05), 0.014, 5, 2), 0.024, 0.002, { floats: true })]; // and the one with two squares
@@ -376,8 +377,9 @@ export const MODELS = {
   puff: { parts: puff, evenSun: true }, foam: { parts: foam, evenSun: true }, splat: { parts: splat, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true }, stand: { parts: stand, evenSun: true },
 };
 export const ICONS = {
-  tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
+  tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, turnKnob: { parts: turnKnob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
   slabDrive: labelled('#1fa39b', 'Drive'), slabBuild: labelled('#f2a42b', 'Build'), slabCollect: labelled('#e2543a', 'Collect'), slabTogether: labelled('#8d63c9 ', 'Together', 0.73),
+  slabNextGreen: labelled('#55ab45', 'Next'), slabNextPurple: labelled('#8d63c9', 'Next'),
   slabAgain: labelled('#1fa39b', 'Again', 0.86, () => again().map((p) => ({ ...p, shape: grown(p.shape, 0.92, [0, 0.42, 0]) }))),
   ...Object.fromEntries(LETTERS.map((ch) => ['g' + ch.charCodeAt(0), { parts: glyph(ch), light: [0.45, 0.62, 0.72], o: { reach: 0.6 } }])),
   pillRed: { parts: pill('#a83e24'), evenSun: true }, pillGreen: { parts: pill('#4ba53f'), evenSun: true }, pillGrey: { parts: pill('#a08a7c'), evenSun: true }, tileOn: { parts: () => [part('#fff3df', lumpy(box([0, 0, -0.6], [2.08, 1.84, 0.3], 0.3), 0.04, 1.4, 5), 0.06, 0.003, { floats: true })], evenSun: true },

@@ -11,7 +11,7 @@ import * as sound from './sound.js';
 const $ = (id) => document.getElementById(id), { sin, cos, PI, min, max, exp, abs } = Math, ease = (r, dt) => 1 - exp(-r * dt);
 const ROWS = ['hat', 'hair', 'top', 'legs'], TABLE = { hat: HATS, hair: STYLES, top: TOPS, legs: LEGS };
 
-export function makeBuilder({ kit, near, blob, shadowMap, ute, paint, toys, onDone, onCoins }) {
+export function makeBuilder({ kit, near, blob, shadowMap, ute, paint, toys, onDone, onCoins, worn }) { // worn: the presents that are on the ute at the moment
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(17, 16 / 9, 1, 200), page = $('builder');
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: 1.78 }, uDent: shared.uDent }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `uniform float a; uniform sampler2D uDent; varying vec2 p; void main(){ vec2 q = vec2(p.x * a, p.y); vec4 t = texture2D(uDent, q * 0.42 + 0.2), s = texture2D(uDent, q * vec2(0.10, 0.25) + 0.6); // rolled flat and patted down by hand, paler where the light falls
@@ -51,7 +51,7 @@ export function makeBuilder({ kit, near, blob, shadowMap, ute, paint, toys, onDo
   function fresh() { // bring every button up to date
     const list = S.who === 2 ? PAINTS : COSTUMES, w = wanted(), gifts = S.who === 2 && S.box; $('tabpaint').classList.toggle('on', !S.box); $('tabtoys').classList.toggle('on', S.box);
     tiles.forEach((b, i) => { b.classList.toggle('toy', gifts); b.classList.toggle('shut', gifts && !saved.won.includes(TOYS[i].id));
-      if (gifts) { const { id } = TOYS[i], won = saved.won.includes(id), n = won ? i : 12; b.firstChild.style.backgroundPosition = `${(n % 7) * 100 / 6}% ${Math.floor(n / 7) * 100}%, center`; b.classList.toggle('on', won && saved.toys.includes(id)); b.lastChild.textContent = ''; delete b.lastChild.dataset.n; b.setAttribute('aria-label', won ? id : 'a present still to win'); return; }
+      if (gifts) { const { id } = TOYS[i], won = saved.won.includes(id), n = won ? i : 12; b.firstChild.style.backgroundPosition = `${(n % 7) * 100 / 6}% ${Math.floor(n / 7) * 100}%, center`; b.classList.toggle('on', won && worn().includes(id)); b.lastChild.textContent = ''; delete b.lastChild.dataset.n; b.setAttribute('aria-label', won ? id : 'a present still to win'); return; }
       const t = list[i], n = i + (S.who === 2 ? 12 : 0), on = S.who === 2 ? S.ute === t.id : ROWS.every((k) => k === 'hair' || S.look[k] === t.wear[k]); b.firstChild.style.backgroundPosition = `${(n % 6) * 20}% ${Math.floor(n / 6) * 100 / 3}%`; b.classList.toggle('on', on); if (owns(t)) { b.lastChild.textContent = ''; delete b.lastChild.dataset.n; } else putNumber(b.lastChild, t.price); b.setAttribute('aria-label', t.id); });
     if (S.look) { const top = TOPS[S.look.top], own = CLAY[Object.keys(top.dye)[0]]; [SKINS[S.look.skin], HAIRS[S.look.tint], DYES[S.look.dye] || own].forEach((c, i) => brew[i](c)); }
     $('buy').style.display = w ? '' : 'none'; if (w) { putNumber($('cost2'), w.price); $('buy').classList.toggle('poor', saved.coins < w.price); } putNumber($('jar'), saved.coins); $('heap2').style.transform = `translateY(${(100 - 96 * min(1, saved.coins / JAR) ** 0.9).toFixed(1)}%)`;
@@ -63,7 +63,7 @@ export function makeBuilder({ kit, near, blob, shadowMap, ute, paint, toys, onDo
   }
   const BEHIND = ['dog', 'flag', 'balloons', 'pinwheel', 'rockets', 'flowers'];
   function take(i) { // a whole costume, or a coat of paint, or a present to put on or take off
-    if (S.who === 2 && S.box) { const { id } = TOYS[i]; if (!saved.won.includes(id)) { sound.thud(); const b = tiles[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } const at = saved.toys.indexOf(id); if (at < 0) saved.toys.push(id); else saved.toys.splice(at, 1); toys.show(saved.toys); S.back = BEHIND.includes(id); if (at < 0) { toys.pop(id); sound.boing(); } else sound.swipe(); keepNow(); S.pop = 0; fresh(); return; }
+    if (S.who === 2 && S.box) { const { id } = TOYS[i]; if (!saved.won.includes(id)) { sound.thud(); const b = tiles[i]; b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); return; } const at = worn().indexOf(id); for (const l of new Set([saved.toys, worn()])) { const j = l.indexOf(id); if (at < 0 && j < 0) l.push(id); else if (at >= 0 && j >= 0) l.splice(j, 1); } toys.show(worn()); S.back = BEHIND.includes(id); if (at < 0) { toys.pop(id); sound.boing(); } else sound.swipe(); keepNow(); S.pop = 0; fresh(); return; }
     if (S.who === 2) { const p = PAINTS[i]; if (S.ute === p.id && !owns(p)) return buy(); S.ute = p.id; } else { const c = COSTUMES[i]; if (!owns(c) && ROWS.every((k) => k === 'hair' || S.look[k] === c.wear[k])) return buy(); Object.assign(S.look, c.wear, { dye: i ? 0 : S.look.dye }); }
     S.air = 0; sound.squelch(); changed();
   }

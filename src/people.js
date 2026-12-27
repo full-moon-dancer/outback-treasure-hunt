@@ -47,12 +47,28 @@ const code = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
 const shadeOf = (h, k) => rgb(h).map((v) => Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k));
 
 export function makeKit(M) { // hands out models, with some of their clay swapped for other colours
-  const base = {}, cache = new Map(), g0 = (n) => base[n] || (base[n] = geometry(M[n]));
+  const base = {}, cache = new Map(), g0 = (n) => base[n] || (base[n] = geometry(M[n])), below = {}, N = 56, W = 0.76, cell = (v) => Math.floor((v / W + 1) * N / 2);
+  const underside = (hat) => { // how low each bit of a hat comes down, looking up at it from underneath
+    if (below[hat]) return below[hat]; const { pos, idx } = M[hat], f = below[hat] = new Float32Array(N * N).fill(9);
+    for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], d = (p, q) => Math.hypot(pos[p] - pos[q], pos[p + 2] - pos[q + 2]), n = Math.min(24, Math.ceil(Math.max(d(a, b), d(b, c), d(c, a)) / (W / N)));
+      for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const u = i / n, v = j / n, w = 1 - u - v, x = cell(pos[a] * w + pos[b] * u + pos[c] * v), z = cell(pos[a + 2] * w + pos[b + 2] * u + pos[c + 2] * v); if (x >= 0 && z >= 0 && x < N && z < N) f[z * N + x] = Math.min(f[z * N + x], pos[a + 1] * w + pos[b + 1] * u + pos[c + 1] * v); } }
+    return f;
+  };
+  const SNUG = { hatCap: [0.455, 0.47, 0.34], hatPirate: [0.44, 0.44, 0.28] }; // hats with no brim: how low the edge is, how wide the hat is there, and how tightly hair is squeezed inside
+  const squash = (name, hat) => { // under a hat with no brim, hair is squeezed in where the hat sits, and what sticks out beside it stays round but low
+    const id = `${name}<${hat}`; if (base[id]) return base[id]; const m = M[name.slice(0, -3)], pos = m.pos.slice(), [low, rim, tight] = SNUG[hat], wide = name === 'hairBunHat' ? 1 : name === 'hairMohawkHat' ? 0.56 : rim; // a bun goes right up inside
+    for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1], r = Math.hypot(pos[i], pos[i + 2]); if (y <= low) continue; if (r < wide) { const k = Math.min(1, tight / r); pos[i] *= k; pos[i + 2] *= k; pos[i + 1] = Math.min(y, low + 0.05); } else pos[i + 1] = low + 0.09 * Math.tanh((y - low) / 0.09); }
+    return (base[id] = geometry({ ...m, pos }));
+  };
+  const tuck = (name, hat) => { if (SNUG[hat]) return squash(name, hat); // hair pressed down so that it stays under this hat, and never pokes up through the brim
+    const id = `${name}<${hat}`; if (base[id]) return base[id]; const f = underside(hat), pos = M[name].pos.slice(); for (let i = 0; i < pos.length; i += 3) { const x = cell(pos[i] * 1.015), z = cell(pos[i + 2] * 1.015); if (x < 0 || z < 0 || x >= N || z >= N) continue; let y = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (x + a >= 0 && z + b >= 0 && x + a < N && z + b < N) y = Math.min(y, f[(z + b) * N + x + a]); pos[i + 1] = Math.min(pos[i + 1], y - 0.012); }
+    return (base[id] = geometry({ ...M[name], pos }));
+  };
   return {
-    get(name, swap) { // swap: { clay name: [r, g, b] }
+    get(name, swap, hat) { // swap: { clay name: [r, g, b] }. hat: for hair, the hat it has to fit under
       const keys = swap ? Object.keys(swap) : []; if (!keys.length) return g0(name);
-      const id = name + JSON.stringify(swap); let g = cache.get(id); if (g) return g;
-      const a = g0(name), to = new Map(keys.map((k) => [code(rgb(CLAY[k])), swap[k]])), col = new Uint8Array(M[name].col);
+      const id = name + JSON.stringify(swap) + (hat || ''); let g = cache.get(id); if (g) return g;
+      const a = hat ? tuck(name, hat) : g0(name), to = new Map(keys.map((k) => [code(rgb(CLAY[k])), swap[k]])), col = new Uint8Array(M[SNUG[hat] ? name.slice(0, -3) : name].col);
       for (let i = 0; i < col.length; i += 4) { const c = to.get((col[i] << 16) | (col[i + 1] << 8) | col[i + 2]); if (c) { col[i] = c[0]; col[i + 1] = c[1]; col[i + 2] = c[2]; } }
       g = new THREE.BufferGeometry(); g.setAttribute('position', a.attributes.position); g.setAttribute('nrm', a.attributes.nrm); g.setAttribute('col', new THREE.BufferAttribute(col, 4, true)); g.setIndex(a.index); g.boundingSphere = a.boundingSphere;
       cache.set(id, g); return g; // only the colours are new, so even every combination is small
@@ -76,15 +92,15 @@ export function makePerson(kit, mat, { seated = false } = {}) {
       const [sleeve, glove] = top.arm, has = (k) => sw[k] || rgb(CLAY[k]); arms.forEach((a) => { a.geometry = kit.get('arm', { shirt: has(sleeve), skin: glove ? has(glove) : skin }); });
       face.geometry = kit.get('face', { skin, cheek: skin.map((v, i) => Math.round(v * [0.98, 0.76, 0.83][i])) });
       me.kind = top.back || null; tail.visible = !!top.back && !seated; if (tail.visible) { tail.geometry = kit.get('back' + top.back[0].toUpperCase() + top.back.slice(1), top.back === 'cape' ? {} : sw); back.position.set(...BACKS[top.back]); }
-      me.setHat(bare ? null : hatOf(kit, look), (HATS[look.hat] || {}).over);
+      me.setHat(bare ? null : hatOf(kit, look), (HATS[look.hat] || {}).over, (HATS[look.hat] || {}).m);
     },
     air(k, t) { // hold the hat up in the air, to look at the hair underneath
       if (!hat.visible) return; const up = k > 0.02; hat.position.y = 0.66 * k + (up ? 0.025 * Math.sin(t * 3) * k : 0); hat.rotation.set(0.10 * k, 0, 0.10 * k * Math.sin(t * 2.1)); if (up === me.up) return; me.up = up;
-      const m = STYLES[me.look.hair], over = up ? null : (HATS[me.look.hat] || {}).over; hair.visible = !!m && over !== 'all'; if (hair.visible) hair.geometry = kit.get(over === 'top' ? m + 'Hat' : m, { hair: rgb(HAIRS[me.look.tint]) });
+      const m = STYLES[me.look.hair], over = up ? null : (HATS[me.look.hat] || {}).over; hair.visible = !!m && over !== 'all'; if (hair.visible) hair.geometry = kit.get(over === 'top' ? m + 'Hat' : m, { hair: rgb(HAIRS[me.look.tint]) }, over === 'top' && HATS[me.look.hat].m);
     },
-    setHat(g, over) {
-      me.up = false;       hat.visible = !!g; if (g) hat.geometry = g; const m = STYLES[me.look.hair], cover = g ? over : null; hair.visible = !!m && cover !== 'all';
-      if (hair.visible) hair.geometry = kit.get(cover === 'top' ? m + 'Hat' : m, { hair: rgb(HAIRS[me.look.tint]) });
+    setHat(g, over, name) { // name: which hat it is, so the hair can be tucked under it
+      me.up = false; hat.visible = !!g; if (g) hat.geometry = g; const m = STYLES[me.look.hair], cover = g ? over : null; hair.visible = !!m && cover !== 'all';
+      if (hair.visible) hair.geometry = kit.get(cover === 'top' ? m + 'Hat' : m, { hair: rgb(HAIRS[me.look.tint]) }, cover === 'top' && name);
       if (seated && g && me.open) { hat.scale.y = 1; hat.position.y = 0; } else if (seated && g) { const top = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), k = top.max.y > 0.76 ? 0.31 / (top.max.y - 0.45) : 1; hat.scale.y = k; hat.position.y = 0.45 * (1 - k); } // mind the roof
     },
     sway(t, speed) { // tails wag, capes flap
@@ -96,7 +112,7 @@ export function makePerson(kit, mat, { seated = false } = {}) {
 
 // what the coin jar has in it: twelve presents for the ute, won in this order
 export const TOYS = ['surf', 'dog', 'flag', 'cat', 'pinwheel', 'balloons', 'duck', 'flowers', 'horns', 'rockets', 'teddy', 'sunnies'].map((id) => ({ id }));
-export const JAR = 100; // how many coins fill it
+export const JAR = 100, FILL = 20; // JAR: the most coins they can save up to spend. FILL: how many it takes to win a present while driving
 
 // ---------- the ute's paint ----------
 export const PAINTS = [
