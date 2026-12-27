@@ -4,18 +4,19 @@ import { clay, shadowMaterial, shared } from './clay.js';
 import { HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, COSTUMES, PAINTS, makePerson } from './people.js';
 import { CLAY } from './baked.js';
 import { saved, keepNow } from './saved.js';
+import { putNumber } from './numbers.js';
 import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id), { sin, cos, PI, min, max, exp, abs } = Math, ease = (r, dt) => 1 - exp(-r * dt);
 const ROWS = ['hat', 'hair', 'top', 'legs'], TABLE = { hat: HATS, hair: STYLES, top: TOPS, legs: LEGS };
 
-export function makeBuilder({ kit, blob, ute, paint, onDone, onCoins }) {
+export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(17, 16 / 9, 1, 200), page = $('builder');
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: 1.78 } }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `uniform float a; varying vec2 p; void main(){ float d = length((p - vec2(-0.49, 0.05)) * vec2(a, 1.15)); vec3 c = mix(vec3(1.0, 0.90, 0.66), vec3(0.95, 0.66, 0.40), smoothstep(0.1, 1.5, d)); c = mix(c, vec3(0.86, 0.50, 0.33), smoothstep(-0.55, -1.25, p.y) * 0.8);
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 160.0; gl_FragColor = vec4(c, 1.0); }` })); wall.renderOrder = -10; wall.frustumCulled = false; scene.add(wall);
-  const mat = clay({ lump: 0.4, freq: 1.1 }), me = makePerson(kit, mat), stand = new THREE.Mesh(kit.get('stand'), clay({ lump: 0.4, freq: 0.7 })); scene.add(me.root, stand);
-  const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const shade = new THREE.Mesh(flat, shadowMaterial(blob, 0.8)); shade.position.y = 0.012; shade.renderOrder = 6; scene.add(shade);
+  const mat = clay({ lump: 0.4, freq: 1.1 }), me = makePerson(near, mat), stand = new THREE.Mesh(kit.get('stand'), clay({ lump: 0.4, freq: 0.7 })); scene.add(me.root, stand);
+  const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const shade = new THREE.Mesh(flat, shadowMaterial(blob, 0.8)); shade.position.y = 0.012; shade.renderOrder = -4; stand.renderOrder = -8; scene.add(shade);
   const DOWN = new THREE.Vector3(0, -1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Vector3();
   const S = { on: false, who: 0, t: 0, pop: 9, party: 0, home: null, look: null, before: null, ute: 'teal', turn: 0 };
 
@@ -24,6 +25,10 @@ export function makeBuilder({ kit, blob, ute, paint, onDone, onCoins }) {
   const arrows = ROWS.flatMap((k, i) => [-1, 1].map((d) => { const b = el(`<button class="arr r${i} ${d < 0 ? 'l' : ''}" aria-label="${d < 0 ? 'previous' : 'next'} ${k}"><img src="${page.dataset.arrow}" alt=""></button>`, page); b.onclick = () => flip(k, d); return b; }));
   const tiles = Array.from({ length: 12 }, (_, i) => { const b = el('<button class="tile"><i></i><span></span></button>', $('shelf')); b.onclick = () => take(i); return b; });
   const pots = ['skin', 'tint', 'dye'].map((k) => { const b = $('pot-' + k); b.onclick = () => dip(k); return b; });
+  const brew = pots.map((b) => { // the pots are coloured once, when they change, so the TV has nothing extra to do for every picture
+    const c = b.querySelector('canvas'), g = c.getContext('2d'), pic = new Image(); let colour = '#fff'; const draw = () => { if (!pic.naturalWidth) return; const [w, h] = [c.width, c.height]; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.drawImage(pic, 0, 0, w, h); g.globalCompositeOperation = 'multiply'; g.fillStyle = colour; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; g.drawImage(pic, 0, 0, w, h); };
+    pic.onload = draw; pic.src = c.dataset.pot; return (to) => { if (to !== colour) { colour = to; draw(); } };
+  });
   const tabs = [0, 1, 2].map((i) => { const b = $('who' + i); b.onclick = () => { if (S.who !== i) { settle(); show(i); sound.click(); } }; return b; });
   $('done').onclick = () => { settle(); store(); onDone(); }; $('buy').onclick = buy;
 
@@ -39,9 +44,9 @@ export function makeBuilder({ kit, blob, ute, paint, onDone, onCoins }) {
   }
   function fresh() { // bring every button up to date
     const list = S.who === 2 ? PAINTS : COSTUMES, w = wanted();
-    tiles.forEach((b, i) => { const t = list[i], n = i + (S.who === 2 ? 12 : 0), on = S.who === 2 ? S.ute === t.id : ROWS.every((k) => k === 'hair' || S.look[k] === t.wear[k]); b.firstChild.style.backgroundPosition = `${(n % 6) * 20}% ${Math.floor(n / 6) * 100 / 3}%`; b.classList.toggle('on', on); b.lastChild.textContent = owns(t) ? '' : t.price; b.setAttribute('aria-label', t.id); });
-    if (S.look) { const top = TOPS[S.look.top], own = CLAY[Object.keys(top.dye)[0]]; [SKINS[S.look.skin], HAIRS[S.look.tint], DYES[S.look.dye] || own].forEach((c, i) => pots[i].style.setProperty('--c', c)); }
-    $('buy').style.display = w ? '' : 'none'; if (w) { $('cost2').textContent = w.price; $('buy').classList.toggle('poor', saved.coins < w.price); } $('jar').textContent = saved.coins;
+    tiles.forEach((b, i) => { const t = list[i], n = i + (S.who === 2 ? 12 : 0), on = S.who === 2 ? S.ute === t.id : ROWS.every((k) => k === 'hair' || S.look[k] === t.wear[k]); b.firstChild.style.backgroundPosition = `${(n % 6) * 20}% ${Math.floor(n / 6) * 100 / 3}%`; b.classList.toggle('on', on); if (owns(t)) { b.lastChild.textContent = ''; delete b.lastChild.dataset.n; } else putNumber(b.lastChild, t.price); b.setAttribute('aria-label', t.id); });
+    if (S.look) { const top = TOPS[S.look.top], own = CLAY[Object.keys(top.dye)[0]]; [SKINS[S.look.skin], HAIRS[S.look.tint], DYES[S.look.dye] || own].forEach((c, i) => brew[i](c)); }
+    $('buy').style.display = w ? '' : 'none'; if (w) { putNumber($('cost2'), w.price); $('buy').classList.toggle('poor', saved.coins < w.price); } putNumber($('jar'), saved.coins);
   }
   const changed = () => { if (S.look) me.wear(S.look); else paint.set(S.ute); S.pop = 0; fresh(); };
   function flip(k, d) { // one piece at a time
@@ -61,7 +66,7 @@ export function makeBuilder({ kit, blob, ute, paint, onDone, onCoins }) {
   }
 
   return {
-    S, scene, camera,
+    S, scene, camera, redress() { if (S.look) me.wear(S.look); },
     open(who = 0) { S.on = true; S.t = 0; S.home = ute.parent; scene.add(ute); ute.position.set(0, 0, 0); ute.rotation.set(0, 0, 0); ute.scale.set(1, 1, 1); for (const h of ute.children) { h.position.z = 0; h.rotation.x = 0; } document.body.classList.add('build'); show(who); },
     close() { S.on = false; S.home.add(ute); ute.visible = true; document.body.classList.remove('build'); },
     step(dt) {
@@ -75,7 +80,8 @@ export function makeBuilder({ kit, blob, ute, paint, onDone, onCoins }) {
       const r = car ? 3.75 : 0.86; stand.scale.set(r, car ? 1.6 : 1, r); shade.scale.set(car ? 4.6 : 1.35, 1, car ? 7.6 : 1.35); shade.position.y = car ? 0.03 : 0.014;
       // stand the camera so the turntable sits on the left, next to the shelf
       const a = car ? PI + 0.8 + 0.55 * sin(t * 0.45) : 0.35, right = 43.5 / 100 * size, up = car ? 0.3 : 0.12, rx = cos(a), rz = car ? sin(a) : -sin(a), bx = car ? -sin(a) : sin(a), bz = cos(a), mid = car ? 1.75 : 1.3;
-      camera.aspect = innerWidth / H; camera.fov = 2 * Math.atan(size / 2 * (H / (100 * u)) / D) * 180 / PI; camera.near = 1; camera.updateProjectionMatrix(); wall.material.uniforms.a.value = camera.aspect;
+      camera.aspect = innerWidth / H; camera.fov = 2 * Math.atan(size / 2 * (H / (100 * u)) / D) * 180 / PI; camera.near = D * 0.7; camera.far = D * 1.5; camera.updateProjectionMatrix(); // a snug range keeps touching surfaces from flickering
+      wall.material.uniforms.a.value = camera.aspect;
       look.set(rx * right, mid, rz * right); camera.position.set(look.x + bx * D * cos(up), mid + sin(up) * D, look.z + bz * D * cos(up)); camera.lookAt(look);
     },
   };

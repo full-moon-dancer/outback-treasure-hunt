@@ -7,6 +7,7 @@ import { buildLevel, DINOS, RIVERS, STALLS, END } from './level.js';
 import { makeKit, makePerson, splitUte, utePaint, hatOf, HATS } from './people.js';
 import { saved, keep, keepNow } from './saved.js';
 import { makeBuilder } from './builder.js';
+import { putNumber } from './numbers.js';
 import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,7 +39,7 @@ async function start() {
       : fetch(asset('models.bin')).then((r) => { if (!r.ok) throw new Error('models ' + r.status); return r.arrayBuffer(); }),
     sheet('shadows.png'), sheet('shadows2.png'),
   ]);
-  const M = unpack(bin), geo = {}; for (const k of ['coin', 'puff', 'bead']) geo[k] = geometry(M[k]);
+  const M = unpack(bin), geo = {}; for (const k of ['coin', 'coinFar', 'puff', 'bead']) geo[k] = geometry(M[k]);
   const kit = makeKit(M); for (const k of ['hatBush', 'hatCap', 'hatPink']) geo[k] = kit.get(k);
   const world = buildWorld(scene, M, shadowMap);
 
@@ -56,19 +57,19 @@ async function start() {
   const uteShade = (() => {
     const g = new THREE.PlaneGeometry(SHADOWS.ute * 2, SHADOWS.ute * 2); g.rotateX(-PI / 2);
     const u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, u.getX(i) / 4, 0.5 + u.getY(i) / 2);
-    const m = new THREE.Mesh(g, shadowMaterial(shadowMap, 0.66)); m.position.y = 0.055; m.renderOrder = 7; m.material.polygonOffsetFactor = -5; m.frustumCulled = false; scene.add(m); return m;
+    const m = new THREE.Mesh(g, shadowMaterial(shadowMap, 0.66)); m.position.y = 0.055; m.renderOrder = -3; m.material.polygonOffsetFactor = -5; m.frustumCulled = false; scene.add(m); return m;
   })();
   for (const o of [ute]) o.traverse((m) => { m.frustumCulled = false; });
 
   // ---------- coins, dust and gold crumbs ----------
   const COINS = 10, SPARE = 12, DUST = 56, GOLD = 40, DROPS = 56;
   const many = (g, mat, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
-  const coinMesh = many(geo.coin, clay({ lump: 0.2, freq: 0.8, glow: 0.07 }), COINS + SPARE);
+  const coinMesh = many(geo.coin, clay({ lump: 0.2, freq: 0.8, glow: 0.07 }), COINS + SPARE), coinFar = many(geo.coinFar, coinMesh.material, COINS + SPARE);
   const dustMesh = many(geo.puff, dustMaterial([0.86, 0.40, 0.22], 0.62), DUST); dustMesh.renderOrder = 8;
   const goldMesh = many(geo.bead, clay({ tint: [1, 0.62, 0.05], lump: 0.4, glow: 0.25 }), GOLD);
   const blob = (() => { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = hypot((i % n) - 15.5, floor(i / n) - 15.5) / 15.5; d[i * 4] = 255 * clamp(1 - r, 0, 1) ** 1.3 * 1.0; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2);
-  const coinShade = many(flat, shadowMaterial(blob, 0.7), COINS + SPARE); coinShade.position.y = 0.07; coinShade.renderOrder = 7;
+  const coinShade = many(flat, shadowMaterial(blob, 0.7), COINS + SPARE); coinShade.position.y = 0.07; coinShade.renderOrder = -3;
   const dropMesh = many(geo.bead, clay({ tint: [0.42, 0.78, 1], lump: 0.3, glow: 0.3 }), DROPS);
   const coins = [], dust = [], gold = [], drops = [];
   for (let i = 0; i < DROPS; i++) drops.push({ t: 9, life: 1 }); for (let i = 0; i < DUST; i++) dust.push({ t: 9, life: 1 }); for (let i = 0; i < GOLD; i++) gold.push({ t: 9, life: 1 });
@@ -99,14 +100,14 @@ async function start() {
     G.camYaw = roadSlope(G.s); for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0);
     setCount(saved.coins, true); freshCoins(34); stats.fresh(); ptr.x = 0; ptr.seen = false; hover = null; ute.visible = true;
   }
-  const setCount = (n, quiet) => { G.count = saved.coins = n; if (!quiet) keep(); $('count').textContent = n; const c = $('counter'); c.classList.remove('bump'); void c.offsetWidth; if (n && !quiet) c.classList.add('bump'); };
+  const setCount = (n, quiet) => { G.count = saved.coins = n; if (!quiet) keep(); putNumber($('count'), n); const c = $('counter'); c.classList.remove('bump'); void c.offsetWidth; if (n && !quiet) c.classList.add('bump'); };
 
   // things the level can ask for
   const act = {
     mateHead(v, exact) { head.updateWorldMatrix(true, false); v.set(0, exact ? 0 : 0.3, 0).applyMatrix4(head.matrixWorld); },
     slow(v, t) { G.slowV = v; G.slowT = t; }, hop(v) { G.vy = v; G.y = max(G.y, 0.01); },
     party(t) { G.party = t; }, count(k) { G.tally[k] = (G.tally[k] || 0) + 1; },
-    price(n) { $('price').style.display = n ? '' : 'none'; $('cost').textContent = n; },
+    price(n) { $('price').style.display = n ? '' : 'none'; putNumber($('cost'), n); },
     spill() { // a few coins fly out and land up ahead, ready to be picked up again
       const n = min(5, G.count); if (!n) { sound.oops(); return; } let k = 0; act.mateHead(p3);
       for (const c of coins) { if (k >= n) break; if (!c.extra || c.s !== AWAY || c.pay >= 0) continue; Object.assign(c, { s: G.s + 14 + k * 5, o: clamp(G.o * 0.5 + (k % 2 ? 1 : -1) * (0.6 + random() * 2.4), -4, 4), y: 1.35, drop: 0, wait: k * 0.05, from: p3.clone() }); k++; }
@@ -181,42 +182,48 @@ async function start() {
   addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- frame rate, and drawing smaller if the TV needs it ----------
-  const SIZES = [360, 450, 540, 630, 720, 810, 900, 1080];
-  const forced = +(new URLSearchParams(location.search).get('q')) || 0;
+  const SIZES = [720, 810, 900, 1080], SCREENS = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165];
+  const forced = +(new URLSearchParams(location.search).get('q')) || 0; let studio = false; // studio: the dressing-up screen is open
   const stats = {
-    size: 6, top: SIZES.length - 1, good: 0, retry: 2, n: 0, t0: 0, low: 0, skip: 2, slow: 0, fps: 0,
-    fresh() { this.low = 0; this.skip = 2; this.slow = 0; },
-    tick(now) {
-      if (!this.t0) { this.t0 = now; return; } this.n++; const d = now - this.t0; if (d < 1000) return;
-      this.fps = this.n * 1000 / d; this.n = 0; this.t0 = now;
-      if (this.skip > 0) this.skip--;
-      else {
-        if (!this.low || this.fps < this.low) this.low = this.fps;
-        if (!forced) {
-          // two slow seconds in a row: draw smaller. A smooth stretch: draw sharper again, even in the middle of a drive.
-          if (this.fps < 50) { this.good = 0; if (++this.slow >= 2 && this.size > 0) { this.size--; this.top = this.size; this.slow = 0; this.skip = 1; resize(); } }
-          else {
-            this.slow = 0; this.good = this.fps > 57 ? this.good + 1 : 0;
-            if (this.good > 25 && this.size === this.top && this.top < SIZES.length - 1 && this.retry > 0) { this.retry--; this.top++; }
-            if (this.size < this.top && this.good >= (G.mode === 'title' ? 1 : 4)) { this.size++; this.good = 0; this.skip = 1; resize(); }
-          }
-        }
-      }
-      $('stats').textContent = `${Math.round(this.fps)} fps${this.low ? ` · lowest ${Math.round(this.low)}` : ''} · ${canvas.height}p · v${VERSION}`;
+    size: SIZES.length - 1, good: 0, need: 4, wait: 30, hold: 0, slow: 0, sum: 0, trial: null, n: 0, t0: 0, last: 0, low: 0, skip: 2, fps: 0, hz: 60, work: 0, gaps: [],
+    fresh() { this.low = 0; this.skip = 2; this.slow = this.sum = 0; if (this.trial) { this.size = this.trial.from; this.trial = null; resize(); } },
+    to(size) { this.size = size; this.slow = this.sum = this.good = 0; this.skip = 1; resize(); },
+    tick(now, work = 0) {
+      if (!this.t0) { this.t0 = this.last = now; return; } this.gaps.push(now - this.last); this.last = now; this.work += work; this.n++; const d = now - this.t0; if (d < 1000) return;
+      this.fps = this.n * 1000 / d; const each = this.work / this.n, g = this.gaps.sort((a, b) => a - b), beat = 1000 / g[floor(g.length * 0.25)], near = SCREENS.find((h) => abs(h - beat) < h * 0.03); this.hz = near || Math.round(beat); // how often the screen itself changes
+      this.n = 0; this.t0 = now; this.work = 0; this.gaps.length = 0;
+      if (this.skip > 0) this.skip--; else { if (!this.low || this.fps < this.low) this.low = this.fps; if (!forced && !studio) this.judge(this.fps); }
+      $('stats').textContent = `${Math.round(this.fps)} fps${this.low ? ` · lowest ${Math.round(this.low)}` : ''} · ${canvas.height}p · screen ${this.hz} · work ${each.toFixed(1)} · v${VERSION}`;
+    },
+    judge(fps) { // two slow seconds: try a smaller picture, but only keep it if it really does run faster
+      this.hold--; const top = this.hz >= 48 && this.hz < 60 ? this.hz : 60; // some TVs show 50 pictures a second, and then 50 is full speed
+      if (this.trial) {
+        const q = this.trial; q.sum += fps; if (++q.n < 2) return; this.trial = null;
+        if (q.sum / 2 > q.before + 2.5) { this.need = min(90, this.need * 4); this.good = 0; } else { this.hold = this.wait; this.wait = min(600, this.wait * 4); this.to(q.from); }
+      } else if (fps < top * 0.9) { this.good = 0; this.sum += fps; if (++this.slow >= 2 && this.size > 0 && this.hold <= 0) { this.trial = { from: this.size, before: this.sum / this.slow, n: 0, sum: 0 }; this.to(max(0, this.size - (this.size === SIZES.length - 1 ? 2 : 1))); } }
+      else { this.slow = this.sum = 0; if (fps > top * 0.95 && ++this.good >= this.need && this.size < SIZES.length - 1) this.to(this.size + 1); }
     },
   };
   function resize() {
-    const a = innerWidth / innerHeight, h = forced || min(SIZES[stats.size], Math.round(innerHeight * (devicePixelRatio || 1)));
+    const a = innerWidth / innerHeight, full = Math.round(innerHeight * (devicePixelRatio || 1)), h = forced || min(studio ? 1440 : SIZES[stats.size], full);
     renderer.setSize(Math.round(h * a), h, false); camera.aspect = a; camera.fov = a < 1.4 ? 62 : 46; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
-  document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); stats.n = 0; stats.t0 = 0; stats.skip = 2; });
+  document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); stats.n = 0; stats.t0 = 0; stats.work = 0; stats.gaps.length = 0; stats.skip = 2; });
 
-  const builder = makeBuilder({ kit, blob, ute, paint, onCoins: () => setCount(saved.coins, true), onDone: () => choose(() => {
-    const was = builder.S.hatWas, l = saved.looks[0]; builder.close(); dress(); const now = l.hat + l.dye; // a new hat from the wardrobe counts, even if the dinosaur ate the last one
+  let closeUp = null; const near = { get: (n, swap) => (closeUp || kit).get(n, swap) }; // people: smoother models, once they have arrived
+  const builder = makeBuilder({ kit, near, blob, ute, paint, onCoins: () => setCount(saved.coins, true), onDone: () => choose(() => {
+    const was = builder.S.hatWas, l = saved.looks[0]; builder.close(); studio = false; if (easel) { easel.dispose(); easel = null; } stats.fresh(); resize(); dress(); const now = l.hat + l.dye; // a new hat from the wardrobe counts, even if the dinosaur ate the last one
     if (G.mode === 'title' || !G.lost ? G.hat === 'mine' || !G.hat || now !== was : now !== was) { G.hat = geo.mine ? 'mine' : null; G.lost = false; level.skipShop(); } setCount(saved.coins, true); ptr.seen = false; keys.l = keys.r = 0; last = performance.now();
   }) });
-  const opened = builder.open; builder.open = (w) => { builder.S.hatWas = saved.looks[0].hat + saved.looks[0].dye; sound.motor(false, 0); opened(w); };
+  // The dressing-up screen is painted into its own picture, which keeps four samples of every dot until everything is finished,
+  // and is then copied to the screen. Painting straight to the screen lets the TV smooth edges halfway through, which made the ute's edges flash white.
+  let easel = null; const copy = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { map: { value: null } }, vertexShader: 'varying vec2 p; void main(){ p = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D map; varying vec2 p; void main(){ gl_FragColor = vec4(texture2D(map, p).rgb, 1.0); }' })); copy.frustumCulled = false;
+  builder.paint = () => {
+    const w = canvas.width, h = canvas.height; if (!easel) { easel = new THREE.WebGLRenderTarget(w, h, { samples: 4, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); renderer.properties.get(easel).__useRenderToTexture = false; } else if (easel.width !== w || easel.height !== h) easel.setSize(w, h);
+    renderer.setRenderTarget(easel); renderer.render(builder.scene, builder.camera); renderer.setRenderTarget(null); copy.material.uniforms.map.value = easel.texture; renderer.render(copy, builder.camera);
+  };
+  const opened = builder.open; builder.open = (w) => { builder.S.hatWas = saved.looks[0].hat + saved.looks[0].dye; sound.motor(false, 0); opened(w); studio = true; stats.fresh(); resize(); };
   const level = buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act });
 
   // ---------- one tick of the game ----------
@@ -286,7 +293,7 @@ async function start() {
 
     // ---------- coins ----------
     hover = (G.mode === 'collect' || G.mode === 'both') && ptr.seen && G.stage === 'go' ? nearest() : null;
-    let shown = 0; // only things you can see are drawn
+    let shown = 0, close = 0, distant = 0; // only things you can see are drawn
     coins.forEach((c) => {
       let cx = roadX(c.s) + c.o, cy = c.y + 0.12 * sin(t * 2.6 + c.i), cz = -c.s, sz = 1, spin = 0.55 * sin(t * 2.1 + c.i * 0.8);
       if (c.pay >= 0) { // on its way to the hat seller
@@ -307,10 +314,10 @@ async function start() {
         G.grab = max(G.grab, 0.1); G.target = c;
         if (c.fly >= 1) { c.fly = -1; c.dur = 0; banked(c, hand); sz = 0; }
       }
-      if (sz < 0.01) return; const i = shown++; put(coinMesh, i, cx, cy, cz, sz, sz, sz, 0, -G.camYaw + spin, 0);
+      if (sz < 0.01) return; const i = shown++; if (c.fly < 0 && c.s - G.s > 24) put(coinFar, distant++, cx, cy, cz, sz, sz, sz, 0, -G.camYaw + spin, 0); else put(coinMesh, close++, cx, cy, cz, sz, sz, sz, 0, -G.camYaw + spin, 0);
       const k = cy / LIGHT[1]; put(coinShade, i, cx - LIGHT[0] * k, 0, cz - LIGHT[2] * k, 1.5 * sz, 1, 1.15 * sz);
     });
-    coinMesh.count = coinShade.count = shown; coinMesh.instanceMatrix.needsUpdate = coinShade.instanceMatrix.needsUpdate = true;
+    coinShade.count = shown; coinMesh.count = close; coinFar.count = distant; coinFar.instanceMatrix.needsUpdate = coinMesh.instanceMatrix.needsUpdate = coinShade.instanceMatrix.needsUpdate = true;
 
     // ---------- dust, only on the dirt road ----------
     G.puffT -= dt;
@@ -355,12 +362,14 @@ async function start() {
   }
 
   // ---------- go ----------
-  world.showAll(true); step(0.016); level.showAll(true); for (const m of [coinMesh, coinShade, dustMesh, goldMesh, dropMesh]) m.count = 1; renderer.compile(scene, camera); renderer.render(scene, camera); builder.open(0); builder.step(0.016); ute.visible = true; renderer.compile(builder.scene, builder.camera); renderer.render(builder.scene, builder.camera); builder.close(); step(0.016); world.showAll(false); level.fresh(); // warm everything up so nothing hitches later
+  world.showAll(true); step(0.016); level.showAll(true); for (const m of [coinMesh, coinFar, coinShade, dustMesh, goldMesh, dropMesh]) m.count = 1; renderer.compile(scene, camera); renderer.render(scene, camera); opened(0); builder.step(0.016); ute.visible = true; renderer.compile(builder.scene, builder.camera); builder.paint(); builder.close(); easel.dispose(); easel = null; step(0.016); world.showAll(false); level.fresh(); // warm everything up so nothing hitches later
   document.body.className = 'title'; $('loading').remove();
-  let last = performance.now();
+  let last = performance.now(), spent = 0;
+  if (!window.ASSETS) fetch(asset('people.bin')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => { closeUp = makeKit(unpack(b)); builder.redress(); }).catch(() => { /* the lighter models still work */ });
   function frame(now) {
     requestAnimationFrame(frame); const dt = clamp((now - last) / 1000, 0.001, 0.05); last = now;
-    if (builder.S.on) { readPad(dt); builder.step(dt); renderer.render(builder.scene, builder.camera); } else { step(dt); renderer.render(scene, camera); } stats.tick(now);
+    const from = performance.now(); stats.tick(now, spent); // before drawing, because changing the picture size wipes it
+    if (builder.S.on) { readPad(dt); builder.step(dt); builder.paint(); } else { step(dt); renderer.render(scene, camera); } spent = performance.now() - from;
   }
   requestAnimationFrame(frame);
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chrome = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);

@@ -16,12 +16,12 @@ const wobble = (s, k) => 0.22 * Math.sin(W * 17 * s + k) + 0.14 * Math.sin(W * 4
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const SAND = hex('#ff9d5c'), DIRT = hex('#c45f40'), RUT = hex('#ad4f36'), LIP = hex('#db7a50');
 
-function groundChunk(k) {
+function groundChunk(k, rows) {
   // columns across the road: [offset, height, slope, colour, wobbles with the edge?]
   const cols = [[-75, 0, 0, SAND], [-32, 0, 0, SAND], [-14, 0, 0, SAND], [-ROAD - 0.45, 0, 0, SAND, 1], [-ROAD - 0.2, 0.03, 0.3, SAND, 1], [-ROAD, 0.05, 0, SAND, 1], [-ROAD + 0.03, 0.05, 0, LIP, 1], [-ROAD + 0.22, 0.02, -0.35, DIRT, 1], [-ROAD + 0.5, 0, 0, DIRT, 1],
     [-1.55, 0, 0, DIRT], [-1.25, 0, -0.1, RUT], [-0.7, 0, 0.1, RUT], [-0.4, 0, 0, DIRT], [0.4, 0, 0, DIRT], [0.7, 0, -0.1, RUT], [1.25, 0, 0.1, RUT], [1.55, 0, 0, DIRT],
     [ROAD - 0.5, 0, 0, DIRT, 2], [ROAD - 0.22, 0.02, 0.35, DIRT, 2], [ROAD - 0.03, 0.05, 0, LIP, 2], [ROAD, 0.05, 0, SAND, 2], [ROAD + 0.2, 0.03, -0.3, SAND, 2], [ROAD + 0.45, 0, 0, SAND, 2], [14, 0, 0, SAND], [32, 0, 0, SAND], [75, 0, 0, SAND]];
-  const rows = 24, n = (rows + 1) * cols.length, pos = new Float32Array(n * 3), nrm = new Int8Array(n * 4), col = new Uint8Array(n * 4), idx = [];
+  const n = (rows + 1) * cols.length, pos = new Float32Array(n * 3), nrm = new Int8Array(n * 4), col = new Uint8Array(n * 4), idx = [];
   let v = 0;
   for (let r = 0; r <= rows; r++) for (let c = 0; c < cols.length; c++, v++) {
     const s = k * CHUNK + r / rows * CHUNK, [o, y, slope, color, e] = cols[c];
@@ -66,7 +66,7 @@ export function buildWorld(scene, models, shadowMap) {
         const d = R() * CHUNK, s = k * CHUNK + d, o = side * (near + (far - near) * Math.pow(R(), 1.4)), size = smin + (smax - smin) * R();
         const x = roadX(s) + o, z = -d, room = (name.startsWith('gum') ? 5.5 : 1.6) * size;
         if (reserved(s, o) || Math.abs(o) - Math.abs(roadSlope(s)) * 2 < near - 0.5 || items.some((i) => Math.hypot(i.x - x, i.z - z) < room + i.room)) continue;
-        items.push({ m: models[name], x, z, s: size, r: (R() - 0.5) * spin * 2, tint: 0.94 + R() * 0.1, room: room * 0.6 });
+        items.push({ n: name, x, z, s: size, r: (R() - 0.5) * spin * 2, tint: 0.94 + R() * 0.1, room: room * 0.6 });
         if (SHADOWS[name]) dark.push({ name, x, z, s: size });
         return;
       }
@@ -78,15 +78,16 @@ export function buildWorld(scene, models, shadowMap) {
     put('mound', side(), 9, 24, 0.9, 1.3);
     for (let i = 0; i < 26; i++) { // little stones along the edge make it feel fast
       const d = R() * CHUNK, s = k * CHUNK + d, sd = side(), o = sd * (ROAD + 0.5 + R() * R() * 5), q = 0.12 + R() * 0.24, c = R() < 0.5 ? [205, 98, 62] : [240, 188, 138]; if (Math.abs(s - RIVER) < 13) continue;
-      const m = { ...models.crumb, col: models.crumb.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) };
-      items.push({ m, x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
+      items.push({ n: 'crumb', c, x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
     const g = new THREE.Group();
-    const floor = new THREE.Mesh(geometry(groundChunk(k)), mats.ground); floor.renderOrder = -7;
-    g.add(floor, new THREE.Mesh(geometry(glue(items)), mats.stuff));
-    const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = 6; g.add(sh);
+    const detail = ['', 'Far'].map((far) => { // everything twice: in full for nearby, and with fewer triangles for further away
+      const h = new THREE.Group(), floor = new THREE.Mesh(geometry(groundChunk(k, far ? 24 : 60)), mats.ground); floor.renderOrder = -7;
+      h.add(floor, new THREE.Mesh(geometry(glue(items.map(({ n, c, ...i }) => { const m = models[n + far]; return { ...i, m: c ? { ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) } : m }; }))), mats.stuff)); g.add(h); return h;
+    });
+    const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = -4; g.add(sh);
     if (k === Math.floor(RIVER / CHUNK)) for (const wet of [false, true]) { const r = new THREE.Mesh(geometry(river(wet)), wet ? clay({ water: true, lump: 0.5 }) : mats.ground); r.renderOrder = wet ? -5 : -6; g.add(r); }
-    scene.add(g); chunks.push(g);
+    scene.add(g); chunks.push({ g, detail });
   }
 
   // far away: sand to the horizon, round red hills, clay clouds
@@ -100,7 +101,7 @@ export function buildWorld(scene, models, shadowMap) {
   const N = 40, pos = [], nr = [], cl = [], ix = [], rings = [30, 70, 130, 200, 320];
   rings.forEach((r, j) => { for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.sin(a) * r, -0.14, -Math.cos(a) * r); nr.push(0, 127, 0, 127); cl.push(...SAND, 255); if (j < rings.length - 1 && i < N) { const p = j * (N + 1) + i, q = p + N + 1; ix.push(p, p + 1, q, q, p + 1, q + 1); } } });
   const plain = new THREE.Mesh(geometry({ pos: new Float32Array(pos), nrm: new Int8Array(nr), col: new Uint8Array(cl), idx: new Uint16Array(ix) }), mats.ground); plain.frustumCulled = false; plain.renderOrder = -8;
-  const sky = skyMesh();
+  const sky = skyMesh(); let all = false;
   // Paint from the back to the front: sky, hills, far sand, near sand, then everything else.
   // The TV's chip can smooth edges before a frame is finished, and anything not yet painted
   // behind an edge then shows through as a flickering dashed line.
@@ -109,10 +110,10 @@ export function buildWorld(scene, models, shadowMap) {
 
   return {
     update(s, cam, time) {
-      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + 200) / LOOP) * LOOP; chunks[k].position.z = -(s + d); }
+      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + 200) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < -CHUNK - 40; c.g.position.z = -(s + d); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z);
       clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
     },
-    showAll(on) { for (const c of chunks) c.traverse((m) => { m.frustumCulled = !on; }); },
+    showAll(on) { all = on; for (const c of chunks) c.g.traverse((m) => { m.frustumCulled = !on; }); },
   };
 }

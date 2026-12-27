@@ -44,7 +44,8 @@ export function makeLumpTexture() {
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
 uniform vec3 uTint; uniform float uFreq; uniform float uHaze;
-varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
+invariant gl_Position; // so pieces drawn in different ways still meet exactly, with no pinholes between them
+centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef PAINT
 varying vec3 vO; varying vec3 vM;
 #endif
@@ -86,7 +87,7 @@ void main() {
 }`;
 const FRAG = /* glsl */`
 uniform sampler2D uTex; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime;
-varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
+centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef PAINT // patterns pressed into the ute's panels: 1 rainbow, 2 flames, 3 spots, 4 gold
 uniform float uKind; varying vec3 vO; varying vec3 vM;
 vec3 seam; // the soft groove where two colours of clay meet, and which way it leans
@@ -116,7 +117,7 @@ vec3 pattern(vec3 plain) {
 }
 #endif
 void main() {
-  vec3 base = max(vC, 0.0);
+  vec3 base = clamp(vC, 0.0, 1.2), lit = clamp(vS, 0.0, 1.0); // (and centroid, above) at the edge of a triangle the chip would otherwise guess past its end, which made white specks
   #ifdef PAINT
     base = pattern(base) * seam.x;
   #endif
@@ -136,18 +137,18 @@ void main() {
   #endif
   vec3 N = normalize(vN + b * uLump);
   vec3 V = normalize(vV);
-  float sun = clamp(dot(N, uL) * 0.82 + 0.18, 0.0, 1.0) * vS.y;
-  vec3 c = base * (uSunC * sun + mix(uGndC, uSkyC, N.y * 0.5 + 0.5) * vS.x + uGlow);
+  float sun = clamp(dot(N, uL) * 0.82 + 0.18, 0.0, 1.0) * lit.y;
+  vec3 c = base * (uSunC * sun + mix(uGndC, uSkyC, N.y * 0.5 + 0.5) * lit.x + uGlow);
   float f = 1.0 - max(dot(N, V), 0.0);
   #ifndef GROUND
-    c += uRimC * (f * f * f * 0.34 * vS.x * clamp(dot(N, uSunDir) + 0.35, 0.0, 1.0));
+    c += uRimC * (f * f * f * 0.34 * lit.x * clamp(dot(N, uSunDir) + 0.35, 0.0, 1.0));
     float h = max(dot(N, normalize(uL + V)), 0.0); h *= h; h *= h; h *= h; h *= h;
-    c += uSunC * (h * 0.10 * vS.y);
+    c += uSunC * (h * 0.10 * lit.y);
     #ifdef PAINT // gold shines
-      if (uKind > 3.5) { float g = max(dot(N, normalize(uL + V)), 0.0); g *= g; g *= g; c = c * 0.92 + vec3(1.0, 0.72, 0.25) * (0.22 * g * vS.y + 0.16 * smoothstep(0.35, 0.95, N.y) + 0.30 * f * f * vS.x); }
+      if (uKind > 3.5) { float g = max(dot(N, normalize(uL + V)), 0.0); g *= g; g *= g; c = c * 0.92 + vec3(1.0, 0.72, 0.25) * (0.22 * g * lit.y + 0.16 * smoothstep(0.35, 0.95, N.y) + 0.30 * f * f * lit.x); }
     #endif
   #endif
-  c = mix(c, uFogC, clamp(vS.z, 0.0, 1.0));
+  c = mix(c, uFogC, lit.z);
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
@@ -172,10 +173,12 @@ export function dustMaterial(tint, strength = 0.8) {
   return m;
 }
 
-// soft dark patches laid on the ground
+// soft dark patches laid on the ground. They count as solid, so they can be painted straight after the ground and before
+// whatever stands on them (see the note about painting order in world.js)
 export function shadowMaterial(map, strength = 0.62) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, // the picture itself must stay solid, or the page shows through
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     uniforms: { map: { value: map }, k: { value: strength } },
     vertexShader: /* glsl */`varying vec3 vT; void main(){ mat4 m = modelMatrix;
       #ifdef USE_INSTANCING

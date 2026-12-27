@@ -22,7 +22,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const shade = (name, k = 1) => { // a soft shadow from the second sheet
     const h = BIG_SHADOWS[name] * k, g = new THREE.PlaneGeometry(h * 2, h * 2), i = Object.keys(BIG_SHADOWS).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2);
     for (let j = 0; j < 4; j++) u.setXY(j, (i + u.getX(j)) / 4, u.getY(j));
-    const m = new THREE.Mesh(g, shadowMaterial(bigShadow, 0.66)); m.position.y = 0.06; m.renderOrder = 6; m.frustumCulled = false; scene.add(m); return m;
+    const m = new THREE.Mesh(g, shadowMaterial(bigShadow, 0.66)); m.position.y = 0.06; m.renderOrder = -4; m.frustumCulled = false; scene.add(m); return m;
   };
   const X = (run) => roadX(G.s + run - G.run), Z = (run) => -(G.s + run - G.run);
 
@@ -33,7 +33,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const jaw = mesh('dinoJaw', fine, dHead); jaw.position.set(0, -0.08, 0);
   const snack = mesh('hatBush', fine, dHead); snack.visible = false;
   const dShade = [shade('dinoLeft'), shade('dinoRight')];
-  const spotGeo = new THREE.PlaneGeometry(1, 1); spotGeo.rotateX(-PI / 2); const spot = new THREE.Mesh(spotGeo, shadowMaterial(blob, 0.85)); spot.renderOrder = 7; spot.frustumCulled = false; scene.add(spot);
+  const spotGeo = new THREE.PlaneGeometry(1, 1); spotGeo.rotateX(-PI / 2); const spot = new THREE.Mesh(spotGeo, shadowMaterial(blob, 0.85)); spot.renderOrder = -3; spot.frustumCulled = false; scene.add(spot);
   const hp = V(), aim = V(), eye = V(), tmp = V(), mateAt = V(); let bite = null; // hp: where the head is; eye: what it looks at
 
   function stepDino(dt, t) {
@@ -81,7 +81,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
 
   // ---------- the sharks ----------
   const sharkSkin = clay({ lump: 0.4, freq: 0.6 }), sharks = [0, 1].map(() => { const g = new THREE.Group(); mesh('shark', sharkSkin, g); scene.add(g); return { g, o: 4, dir: 1, y: -3, v: 0, dip: 0 }; });
-  const SHUT = 1.95; let cut = null; const crossed = new Set();
+  const SHUT = 1.95, WIDE = 1.75, SPLIT = 0.02; let cut = null; const crossed = new Set();
   function stepSharks(dt, t) {
     const title = G.mode === 'title', r = RIVERS.find((q) => G.run < q.at + 26), i = RIVERS.indexOf(r), near = r && r.at - G.run < 100; let inWater = false;
     sharks.forEach((k, j) => {
@@ -94,9 +94,10 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
       }
       const v = clamp((to - k.o) * 3, -top, top); k.v += (v - k.v) * ease(5, dt); if (!sawing) k.o += k.v * dt; if (abs(k.v) > 0.3) k.dir = sign(k.v);
       k.dip = max(0, k.dip - dt); let y = -0.95 + 0.75 * sin(t * 4.2 + j * 2.6), s = r.at;
-      if (k.dip > 0) y = -3.2; if (sawing) { y = -0.45 + 0.55 * sin(cut.t * 24); s = G.run - 0.35; k.o += (G.o - k.dir * 0.55 - k.o) * ease(9, dt); }
-      k.y += (y - k.y) * ease(sawing ? 30 : 9, dt);
-      k.g.position.set(X(s) + k.o, k.y, Z(s)); const ry = k.dir > 0 ? -PI / 2 : PI / 2; k.turn = (k.turn ?? ry) + (ry - (k.turn ?? ry)) * ease(8, dt); k.g.rotation.set(0, k.turn + 0.12 * sin(t * 7 + j), 0.08 * sin(t * 3.1));
+      const under = !title && d < 7 && d > -5 && abs(k.o - G.o) < 3.2; if (k.dip > 0 || under) y = -3.4; // dive under the ute, never through it
+      if (sawing) { const c = cut.t, up = smooth((c - 0.2) / 0.2) * (1 - smooth((c - 1.5) / 0.22)); y = mix(-3.4, -0.52 + 0.26 * sin(c * 21), up); s = G.run + SPLIT; k.dir = 1; k.v = 0; k.o = G.o - 0.2 + 0.45 * sin(c * 10.5); } // up through the gap, sawing back and forth
+      k.y = sawing ? y : k.y + (y - k.y) * ease(under ? 18 : 9, dt);
+      k.g.position.set(X(s) + k.o, k.y, Z(s)); const ry = k.dir > 0 ? -PI / 2 : PI / 2; k.turn = sawing ? ry : (k.turn ?? ry) + (ry - (k.turn ?? ry)) * ease(8, dt); k.g.rotation.set(0, k.turn + (sawing ? 0 : 0.12 * sin(t * 7 + j)), sawing ? 0 : 0.08 * sin(t * 3.1));
       k.drip = (k.drip || 0) - dt; if (k.drip < 0 && k.y > -1.3) { k.drip = 0.07; act.drops(tmp.set(k.g.position.x + (random() - 0.5) * 1.4, 0.15, k.g.position.z + (random() - 0.5) * 0.5), 1, 1.6, true); }
       if (!title && !cut && !crossed.has(i) && G.run >= r.at - 0.25 && j === r.sharks - 1) { // is a fin right under us?
         crossed.add(i); const hit = sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit) { cut = { k: hit, t: 0 }; sound.saw(); act.slow(1.3, 2.1); G.shock = 2.3; act.count('cut'); } else act.count('swim');
@@ -105,7 +106,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     if (r && abs(r.at - G.run) < 10) { inWater = true; }
     if (cut) { // sawn in two, then squished back together
       const a = cut.t; cut.t += dt; const b = cut.t; for (const m of [0.5, 1.0, 1.5]) if (a < m && b >= m) sound.saw(); if (a < 0.7 && b >= 0.7) act.spill(); if (a < SHUT && b >= SHUT) sound.squelch();
-      G.gap = b < SHUT ? 1.5 * smooth((b - 0.25) / 0.4) + 0.04 * sin(b * 40) : 1.5 * (1 - smooth((b - SHUT) / 0.16)) - 0.14 * sin(clamp((b - SHUT - 0.16) / 0.3, 0, 1) * PI);
+      G.gap = b < SHUT ? WIDE * smooth((b - 0.02) / 0.3) + 0.03 * sin(b * 40) : WIDE * (1 - smooth((b - SHUT) / 0.16)) - 0.14 * sin(clamp((b - SHUT - 0.16) / 0.3, 0, 1) * PI);
       if (a < SHUT + 0.16 && b >= SHUT + 0.16) { cut.k.dip = 2.5; act.hop(3.6); act.drops(tmp.set(X(G.run) + G.o, 0.3, Z(G.run)), 14, 4); } if (b > SHUT + 0.6) { cut = null; G.gap = 0; }
     }
     return inWater;
@@ -137,7 +138,8 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const box = new THREE.Group(), lid = new THREE.Group(); scene.add(box); box.scale.setScalar(CHEST_K); box.add(lid); lid.position.set(0, 1.4, -1);
   mesh('chestBase', clay({ lump: 0.45, freq: 0.7 }), box); mesh('chestLid', clay({ lump: 0.45, freq: 0.7 }), lid); const cShade = shade('chest', CHEST_K);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: blob }, k: { value: 0 } },
-    vertexShader: 'varying vec2 vT; void main(){ vT = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform sampler2D map; uniform float k; varying vec2 vT; void main(){ gl_FragColor = vec4(vec3(1.0, 0.8, 0.4) * texture2D(map, vT).r * k, 1.0); }' }));
+    vertexShader: 'varying vec3 vT; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vT = vec3(uv, w.y); gl_Position = projectionMatrix * viewMatrix * w; }', // it fades out before it reaches the ground, which would cut it off in a straight line
+    fragmentShader: 'uniform sampler2D map; uniform float k; varying vec3 vT; void main(){ gl_FragColor = vec4(vec3(1.0, 0.8, 0.4) * texture2D(map, vT.xy).r * k * smoothstep(0.1, 1.5, vT.z), 1.0); }' }));
   glow.renderOrder = 9; glow.frustumCulled = false; scene.add(glow);
   const PER = 9, blooms = ['flowerPink', 'flowerPurple', 'flowerBlue'].map((n) => { geo[n] = geometry(M[n]); const m = new THREE.InstancedMesh(geo[n], clay({ lump: 0.4, freq: 0.8, glow: 0.05 }), PER); m.frustumCulled = false; scene.add(m); return m; });
   const petals = []; let chest = { t: 0, lid: 0, vl: 0, hopT: 9 };

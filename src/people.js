@@ -67,7 +67,7 @@ export const hatOf = (kit, look) => { const h = HATS[look.hat]; return h && h.m 
 export function makePerson(kit, mat, { seated = false } = {}) {
   const root = new THREE.Group(), chest = new THREE.Group(), head = new THREE.Group(), back = new THREE.Group(), mesh = (p) => { const m = new THREE.Mesh(kit.get('face'), mat); m.frustumCulled = false; p.add(m); return m; };
   const legs = mesh(root); root.add(chest); const body = mesh(chest); chest.add(head, back); head.position.y = 0.98; const face = mesh(head), hair = mesh(head), hat = mesh(head), tail = mesh(back);
-  const arms = [-1, 1].map((s) => { const a = mesh(chest); a.position.set(s * 0.27, 0.9, 0); return a; }); legs.visible = !seated;
+  const arms = [-1, 1].map((s) => { const a = mesh(chest); a.position.set(s * 0.27, 0.9, 0); return a; }); legs.visible = !seated; hair.scale.set(1.015, 1, 1.015); // hair sits just clear of the head, so no skin shows through it
   const me = {
     root, chest, head, legs, arms, back, hat, look: null, kind: null,
     wear(look, bare) { // bare: the hat is gone, for now

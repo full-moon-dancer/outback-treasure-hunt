@@ -1,5 +1,6 @@
 // Every clay model in the game. Forward is -Z, right is +X, one unit is a metre.
 import { WEAR, wardrobe, BACKS } from './wardrobe.mjs';
+import { readFileSync } from 'fs';
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, mirrorX, squash, noise } from './sdf.mjs';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -161,6 +162,10 @@ const turned = () => {
   const rows = [...[0.02, 0.09, 0.13, 0.17, 0.215, 0.26, 0.31, 0.36, 0.405].map((r) => [r, 0.071, 0, 1, B]), [0.436, 0.071, -0.3, 1, D], [0.445, 0.082, -1, 0.35, D], [0.446, 0.084, -1, 0.35, A], [0.452, 0.112, -1, 0.45, A], [0.474, 0.129, -0.5, 1, A], [0.51, 0.132, 0, 1, A], [0.548, 0.13, 0.15, 1, A], [0.58, 0.112, 0.75, 1, A], [0.597, 0.078, 1, 0.3, A], [0.602, 0.02, 1, 0, A]];
   return pottery({ rows: bothSides(rows), axis: 2, K: 40, wob: 0.008, amp: 0.004 });
 };
+const coinFar = () => { const A = c3('gold'), B = c3('goldDeep'); return [ // the same coin with far fewer triangles, for further down the road
+  { ...part('gold', coinBody), made: () => pottery({ rows: bothSides([[0.02, 0.071, 0, 1, B], [0.42, 0.071, 0, 1, B], [0.446, 0.084, -1, 0.5, A], [0.48, 0.129, -0.4, 1, A], [0.55, 0.129, 0.2, 1, A], [0.602, 0.03, 1, 0.1, A]]), axis: 2, K: 22 }) },
+  ...[1, -1].map((s) => part('gold', only(limb([0, -0.19, s * 0.055], [0, 0.19, s * 0.055], 0.105), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.035, 0.016, { care: 2 })),
+]; };
 const coin = () => [
   { ...part('gold', coinBody), made: turned },
   ...[1, -1].map((s) => part('gold', only(lumpy(limb([0, -0.19, s * 0.055], [0, 0.19, s * 0.055], 0.105), 0.006, 5), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.021, 0.0025, { care: 4 })),
@@ -242,14 +247,14 @@ const shark = () => [
 // ---------- the treasure chest ---------- the front (with the latch) faces +Z
 const planks = (x, y, z) => { const t = Math.abs(((y * 2.6 + 0.25) % 1 + 1) % 1 - 0.5) > 0.42 ? 1 : 0; return c3('wood').map((v, i) => v + (c3('woodDark')[i] - v) * t); };
 const chestBase = () => [
-  part(planks, lumpy(carve(box([0, 0.7, 0], [1.55, 0.7, 1.0], 0.1), 0.05, box([0, 1.2, 0], [1.36, 1.0, 0.82], 0.08)), 0.02, 2.5), 0.07, 0.01),
-  part('gold', lumpy(join(...mir(0.95).map((x) => carve(box([x, 0.7, 0], [0.15, 0.74, 1.05], 0.05), 0.02, box([x, 1.2, 0], [0.4, 1.02, 0.84], 0.05))), carve(box([0, 1.33, 0], [1.6, 0.1, 1.05], 0.05), 0.02, box([0, 1.3, 0], [1.38, 0.4, 0.84], 0.05)), box([0, 1.12, 1.05], [0.26, 0.24, 0.07], 0.05)), 0.014, 3), 0.06, 0.009),
-  part('dark', join(ball([0, 1.16, 1.12], 0.07), limb([0, 1.14, 1.12], [0, 1.02, 1.12], 0.04)), 0.03, 0.006),
+  part(planks, lumpy(carve(box([0, 0.7, 0], [1.55, 0.7, 1.0], 0.1), 0.05, box([0, 1.2, 0], [1.36, 1.0, 0.82], 0.08)), 0.018, 2.5), 0.05, 0.005),
+  part('gold', lumpy(join(...mir(0.95).map((x) => carve(box([x, 0.7, 0], [0.15, 0.74, 1.07], 0.068), 0.03, box([x, 1.2, 0], [0.4, 1.02, 0.84], 0.05))), carve(box([0, 1.33, 0], [1.63, 0.105, 1.09], 0.075), 0.03, box([0, 1.3, 0], [1.38, 0.4, 0.84], 0.05)), box([0, 1.12, 1.08], [0.26, 0.24, 0.08], 0.075)), 0.008, 2.4), 0.032, 0.0025),
+  part('dark', join(ball([0, 1.16, 1.15], 0.07), limb([0, 1.14, 1.15], [0, 1.02, 1.15], 0.04)), 0.02, 0.002),
 ];
 const chestLid = () => [ // hinge along the back edge, at the origin; the lid reaches towards +Z
   part((x, y, z) => { const a = Math.atan2(y, z - 1.0) * 1.9, t = Math.abs((a % 1 + 1) % 1 - 0.5) > 0.42 ? 1 : 0; return c3('wood').map((v, i) => v + (c3('woodDark')[i] - v) * t); },
-    lumpy(carve(only(drum(0, [0, 0, 1.0], 1.0, 1.55, 0.1), box([0, 1, 1.0], [2, 1.0, 2], 0.02)), 0.04, drum(0, [0, 0, 1.0], 0.82, 1.36, 0.05)), 0.02, 2.5), 0.07, 0.01),
-  part('gold', lumpy(only(carve(join(...mir(0.95).map((x) => drum(0, [x, 0, 1.0], 1.06, 0.15, 0.04)), ...mir(1.52).map((x) => drum(0, [x, 0, 1.0], 1.04, 0.07, 0.04))), 0.02, drum(0, [0, 0, 1.0], 0.84, 3, 0.02)), box([0, 1.02, 1.0], [2, 1.0, 2], 0.02)), 0.014, 3), 0.06, 0.009),
+    lumpy(carve(only(drum(0, [0, 0, 1.0], 1.0, 1.55, 0.1), box([0, 1, 1.0], [2, 1.0, 2], 0.02)), 0.04, drum(0, [0, 0, 1.0], 0.82, 1.36, 0.05)), 0.016, 2.5), 0.05, 0.005),
+  part('gold', lumpy(blend(0.02, only(carve(join(...mir(0.95).map((x) => drum(0, [x, 0, 1.0], 1.07, 0.15, 0.065)), ...mir(1.52).map((x) => drum(0, [x, 0, 1.0], 1.06, 0.095, 0.065))), 0.03, drum(0, [0, 0, 1.0], 0.84, 3, 0.02)), box([0, 1.05, 1.0], [2, 1.0, 2], 0.03)), ...mir(1.52).flatMap((x) => [-0.95, 0.95].map((z) => ball([x, 0.09, 1 + z], 0.095)))), 0.008, 2.4), 0.032, 0.0025),
 ];
 
 // ---------- the hat stall ---------- the counter faces +Z
@@ -258,9 +263,9 @@ const stall = () => [
   part('cream', lumpy(box([0, 1.29, 0], [2.25, 0.08, 0.62], 0.06), 0.012, 3), 0.06, 0.01),
   ...['red', 'cream'].map((c, j) => part(c, lumpy(join(...[0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => i % 2 !== j).map((i) => { const x = (i - 4) * 0.52; return blend(0.05, turn(box([x, 3.35, -0.1], [0.262, 0.085, 1.05], 0.045), 0, 0.42, [0, 3.35, -0.1]), drum(2, [x, 2.87, 0.88], 0.264, 0.085, 0.05)); })), 0.008, 2.5), 0.055, 0.011, { care: 2.5 })),
 ];
-const flower = (petal) => () => [
-  part(petal, lumpy(blend(0.07, ...[0, 1, 2, 3, 4].map((i) => egg([Math.cos(i * 1.2566) * 0.42, Math.sin(i * 1.2566) * 0.42, 0], [0.33, 0.33, 0.15]))), 0.016, 3), 0.06, 0.011, { floats: true, care: 2.5 }),
-  part('yellow', lumpy(egg([0, 0, 0.05], [0.25, 0.25, 0.18]), 0.012, 3), 0.055, 0.009, { floats: true }),
+const flower = (petal, err = 0.007) => () => [
+  part(petal, lumpy(blend(0.07, ...[0, 1, 2, 3, 4].map((i) => egg([Math.cos(i * 1.2566) * 0.42, Math.sin(i * 1.2566) * 0.42, 0], [0.33, 0.33, 0.15]))), 0.016, 3), 0.04, err, { floats: true, care: 2.5 }),
+  part('yellow', lumpy(egg([0, 0, 0.05], [0.25, 0.25, 0.18]), 0.012, 3), 0.032, err, { floats: true }),
 ];
 
 // ---------- pictures for the buttons ----------
@@ -272,7 +277,7 @@ const bigWheel = () => [
 const bigHand = () => [part('skin', lumpy(blend(0.14, egg([0, -0.1, 0], [0.42, 0.44, 0.24]), limb([-0.26, 0.15, 0], [-0.36, 0.72, 0.02], 0.13, 0.12), limb([-0.06, 0.2, 0], [-0.08, 0.86, 0.02], 0.135, 0.125), limb([0.16, 0.18, 0], [0.22, 0.76, 0.02], 0.13, 0.12), limb([0.3, -0.1, 0.05], [0.68, 0.22, 0.14], 0.14, 0.125)), 0.02, 3.5), 0.045, 0.004, { floats: true }),
   part('shirt', lumpy(drum(1, [0, -0.72, 0], 0.36, 0.22, 0.12), 0.03, 4), 0.045, 0.004, { floats: true })];
 const tile = () => [part('#86c3cc', lumpy(lumpy(box([0, 0, -0.5], [1.92, 1.68, 0.36], 0.42), 0.06, 0.9, 3), 0.02, 3), 0.06, 0.004, { floats: true })];
-const knob = () => [part('orange', lumpy(drum(2, [0, 0, 0], 1, 0.3, 0.26), 0.035, 1.6), 0.05, 0.004, { floats: true }), part('cream', lumpy(blend(0.1, ...Array.from({ length: 6 }, (_, i) => limb([-0.3, -0.5 + i * 0.2, 0.32], [0.5, 0, 0.32], 0.15, 0.13))), 0.015, 3), 0.04, 0.003, { floats: true })];
+const knob = () => [part('orange', lumpy(drum(2, [0, 0, 0], 1, 0.3, 0.26), 0.035, 1.6), 0.05, 0.004, { floats: true }), part('cream', lumpy(wedge([[-0.3, -0.48], [0.5, 0], [-0.3, 0.48]], 0.32, 0.15), 0.013, 2.4), 0.032, 0.0015, { floats: true })];
 const tick = () => [part('cream', lumpy(path([[-0.85, 0.02, 0.2], [-0.25, -0.62, 0.2], [0.95, 0.72, 0.2]], [0.23, 0.26, 0.21], 0.06), 0.025, 3), 0.045, 0.004, { floats: true })];
 const stand = () => [{ ...part('red', drum(1, [0, -0.06, 0], 1, 0.06, 0.03)), made: () => pottery({ rows: [[0.01, 0, 0, 1, c3('cream')], [0.4, 0, 0, 1, c3('cream')], [0.78, 0, 0, 1, c3('cream')], [0.8, 0.004, -0.4, 1, c3('cream')], [0.81, 0.012, -0.5, 1, c3('red')], [0.86, 0.022, 0, 1, c3('red')], [0.95, 0.018, 0.4, 1, c3('red')], [0.995, -0.01, 1, 0.5, c3('red')], [1.0, -0.06, 1, 0, c3('red')], [0.97, -0.12, 1, -0.3, c3('red')]], K: 72, wob: 0.006, amp: 0.004 }) }]; // the turntable
 const house = () => [part('cream', lumpy(join(box([0, -0.35, 0.2], [0.85, 0.65, 0.25], 0.14)), 0.03, 3), 0.05, 0.004, { floats: true }),
@@ -289,9 +294,27 @@ const padStick = () => [part('hub', lumpy(carve(drum(2, [0, 0, 0], 0.32, 0.14, 0
 const padButton = () => [part('gold', lumpy(egg([0, 0, 0], [0.3, 0.3, 0.2]), 0.016, 4), 0.034, 0.003, { floats: true })];
 
 // an arrow going round: play again
-const again = () => { const pts = []; for (let i = 0; i <= 14; i++) { const a = 1.25 + i / 14 * 4.55; pts.push([Math.cos(a) * 0.8, Math.sin(a) * 0.8, 0.2]); }
-  const tip = [0.98, 0.42], l = [0.12, -0.32], q = [1.28, -0.62]; const arrow = []; for (let i = 0; i <= 8; i++) { const k = i / 8; arrow.push(limb([tip[0], tip[1], 0.2], [l[0] + (q[0] - l[0]) * k, l[1] + (q[1] - l[1]) * k, 0.2], 0.1)); }
-  return [part('cream', lumpy(blend(0.05, path(pts, 0.18, 0.05), ...arrow), 0.02, 3), 0.045, 0.004, { floats: true })]; };
+// a rounded triangle, and part of a ring, both exact so their edges come out clean
+function wedge(p, z, r) { const E = p.map((a, i) => { const b = p[(i + 1) % 3]; return [a, [b[0] - a[0], b[1] - a[1]]]; }), turned = Math.sign(E[0][1][0] * E[1][1][1] - E[0][1][1] * E[1][1][0]);
+  return { b: [Math.min(...p.map((v) => v[0])) - r, Math.min(...p.map((v) => v[1])) - r, z - r, Math.max(...p.map((v) => v[0])) + r, Math.max(...p.map((v) => v[1])) + r, z + r], f: (x, y, w) => { let d = 1e9, inside = true; for (const [a, e] of E) { const u = x - a[0], v = y - a[1], t = Math.min(1, Math.max(0, (u * e[0] + v * e[1]) / (e[0] ** 2 + e[1] ** 2))); d = Math.min(d, Math.hypot(u - e[0] * t, v - e[1] * t)); if ((e[0] * v - e[1] * u) * turned < 0) inside = false; } return Math.hypot(inside ? 0 : d, w - z) - r; } }; }
+function arc(R, r, z, from, to) { const mid = (from + to) / 2, half = (to - from) / 2, ends = [from, to].map((a) => [Math.cos(a) * R, Math.sin(a) * R]);
+  return { b: [-R - r, -R - r, z - r, R + r, R + r, z + r], f: (x, y, w) => { let a = Math.atan2(y, x) - mid; a -= Math.round(a / 6.283185307) * 6.283185307; return (Math.abs(a) < half ? Math.hypot(Math.hypot(x, y) - R, w - z) : Math.min(...ends.map((e) => Math.hypot(x - e[0], y - e[1], w - z)))) - r; } }; }
+const again = () => [part('cream', lumpy(blend(0.08, arc(0.8, 0.185, 0.2, 1.25, 5.75), wedge([[1.0, 0.4], [0.14, -0.3], [1.26, -0.58]], 0.2, 0.12)), 0.014, 2.2), 0.03, 0.0015, { floats: true })];
+
+// ---------- clay letters ----------
+let glyphs; const G = () => (glyphs ||= JSON.parse(readFileSync('tools/.cache/glyphs.json')));
+export const lineOf = (t) => G().lines[t];
+// one letter, one metre tall for a full line of writing; thick is how far it stands out, grow makes it fatter
+const letter = (ch, thick, grow = 0, z = 0, round = 0.05) => { const g = G().chars[ch], { nx, ny, N, d } = g, at = (i, j) => d[Math.min(ny - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))] / 1000;
+  const flat = (x, y) => { const u = (x - g.x0) * N, v = (g.top - y) * N - 0, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, out = Math.hypot(Math.max(0, -u, u - nx + 1), Math.max(0, -v, v - ny + 1)) / N; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b + out - grow; };
+  return { b: [g.x0 - grow, g.top - ny / N - grow, z - thick, g.x0 + nx / N + grow, g.top + grow, z + thick + 0.05], f: (x, y, w) => { const e = flat(x, y), dome = 0.035 * (1 - (1 - Math.min(1, Math.max(0, -e / 0.1))) ** 2), a = e + round, h = Math.abs(w - z) - thick + round - (w > z ? dome : 0); return Math.hypot(Math.max(a, 0), Math.max(h, 0)) + Math.min(Math.max(a, h), 0) - round; } }; };
+const jig = (i, k) => noise(i * 7.31 + k, 3.7, k * 2.9); // every letter sits a little crooked, as if put down by hand
+const word = (t, k, y, z) => { const l = lineOf(t); return [...t].flatMap((ch, i) => (ch === ' ' ? [] : [part('#fff3df', grown(lumpy(turn(move(letter(ch, 0.1), [0, 0.03 * jig(i, 2), 0]), 2, 0.07 * jig(i, 1), [0.35, 0.3, 0]), 0.007, 5, i), k, [(l.x[i] - l.w / 2) * k, y, z]), 0.02 * k, 0.0011, { floats: true, start: 0.015 })])); };
+const grown = (a, k, t) => ({ f: (x, y, z) => a.f((x - t[0]) / k, (y - t[1]) / k, (z - t[2]) / k) * k, b: a.b.map((v, i) => v * k + t[i % 3]) });
+const glyph = (ch) => () => [part('#fff3df', lumpy(letter(ch, 0.1, 0, 0.1), 0.007, 5, ch.charCodeAt(0)), 0.018, 0.001, { floats: true, start: 0.015 }), part('#9c3a20', lumpy(letter(ch, 0.1, 0.05, -0.08, 0.05), 0.006, 4, 3), 0.022, 0.0014, { floats: true, start: 0.015 })];
+const pill = (color) => () => [part(color, lumpy({ f: (x, y, z) => (Math.hypot(Math.max(Math.abs(x) - 1.33, 0), y, (z + 0.3) * 2) - 0.62) * 0.7, b: [-1.95, -0.62, -0.62, 1.95, 0.62, 0.02] }, 0.022, 1.8, color.length), 0.035, 0.0015, { floats: true })];
+const labelled = (color, t, k = 0.86, more) => { const parts = () => [...slab(color)(), ...word(t, k, -1.32, 0.05), ...(more ? more() : [])]; return { parts, light: [0.45, 0.62, 0.72], o: { reach: 0.6 } }; };
+
 
 const at = (parts, t) => parts.map((p) => move(p.shape, t));
 
@@ -313,7 +336,7 @@ export const MODELS = {
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
   shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
-  coin: { parts: coin, near: () => [], evenSun: true },
+  coin: { parts: coin, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true },
   gum1: { parts: gum1, floor: true }, gum2: { parts: gum2, floor: true }, gum3: { parts: gum3, floor: true },
   spinifex: { parts: spinifex, floor: true, o: { reach: 0.6 } },
   rock1: { parts: rock(1, 'rock'), floor: true }, rock2: { parts: rock(2, 'rockRed'), floor: true },
@@ -324,8 +347,12 @@ export const MODELS = {
 };
 export const ICONS = {
   tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
+  slabDrive: labelled('#1fa39b', 'Drive'), slabBuild: labelled('#f2a42b', 'Build'), slabCollect: labelled('#e2543a', 'Collect'), slabTogether: labelled('#8d63c9 ', 'Together', 0.73),
+  slabAgain: labelled('#1fa39b', 'Again', 0.86, () => again().map((p) => ({ ...p, shape: grown(p.shape, 0.92, [0, 0.42, 0]) }))),
+  ...Object.fromEntries([...new Set('OutbackTreasureHuntNextstop:theflowerplace!We’restillmakingit.0123456789')].map((ch) => ['g' + ch.charCodeAt(0), { parts: glyph(ch), light: [0.45, 0.62, 0.72], o: { reach: 0.6 } }])),
+  pillRed: { parts: pill('#a83e24'), evenSun: true }, pillGreen: { parts: pill('#4ba53f'), evenSun: true }, pillGrey: { parts: pill('#a08a7c'), evenSun: true }, tileOn: { parts: () => [part('#fff3df', lumpy(box([0, 0, -0.6], [2.08, 1.84, 0.3], 0.3), 0.04, 1.4, 5), 0.06, 0.003, { floats: true })], evenSun: true },
   slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') }, slabPurple: { parts: slab('#8d63c9 ') },
-  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink') }, flowerPurple: { parts: flower('purple') }, flowerBlue: { parts: flower('blue') }, again: { parts: again }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
+  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink', 0.0008) }, flowerPurple: { parts: flower('purple', 0.0008) }, flowerBlue: { parts: flower('blue', 0.0008) }, again: { parts: again }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
 };
 // soft shadows on the ground: name -> [half width, half length] of the patch
 export const SHADOWS = { ute: 5.2, gum1: 11, gum2: 11, gum3: 8, spinifex: 1.7, rock1: 1.9, rock2: 1.9, mound: 3.4 };
@@ -334,3 +361,7 @@ export const BIG_SHADOWS = { dinoRight: 12, dinoLeft: 12, stall: 6, chest: 4 };
 export const bigShadowCasters = { dinoRight: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[0])), dinoLeft: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[1])), stall: () => stall().map((p) => p.shape), chest: () => [...chestBase().map((p) => p.shape), box([0, 1.7, 0], [1.55, 0.4, 0.9], 0.3)] };
 const shadowPerson = () => [drum(1, [0, 1.52, 0], 0.56, 0.05, 0.04), ball([0, 1.3, 0], 0.33), limb([0, 0.5, 0], [0, 0.9, 0], 0.3, 0.22), ...mir(0.14).map((x) => limb([x, 0.1, 0], [x, 0.4, 0], 0.14)), limb([0.25, 0.9, 0], [0.6, 1.15, -0.3], 0.09), limb([-0.25, 0.9, 0], [-0.65, 0.65, 0], 0.09)].map((s) => move(s, TRAY_SPOT));
 export const uteShadowCasters = () => [...ute().map((p) => p.shape), ...shadowPerson(), ...wheelAt.flatMap((w) => at(wheel(), w))];
+
+// Lighter copies of the scenery, for the far end of the road, and smoother copies of the people, for the dressing-up screen.
+for (const [n, k] of Object.entries({ gum1: 2.6, gum2: 2.6, gum3: 2.6, spinifex: 1.7, rock1: 5, rock2: 5, mound: 4, crumb: 3 })) MODELS[n + 'Far'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * k, care: 2 })) };
+export const CLOSE = Object.fromEntries(['legs', 'body', 'face', 'arm', 'hatBush', 'hatCap', 'hatPink', ...Object.keys(dressing.models)].map((n) => [n, { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * 0.2, res: p.res * (['bodyOveralls', 'bodyCow'].includes(n) ? 0.42 : 0.6) })) }]));
