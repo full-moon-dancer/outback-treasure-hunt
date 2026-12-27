@@ -1,4 +1,5 @@
 // Every clay model in the game. Forward is -Z, right is +X, one unit is a metre.
+import { WEAR, wardrobe, BACKS } from './wardrobe.mjs';
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, mirrorX, squash, noise } from './sdf.mjs';
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -7,6 +8,7 @@ export const C = {
   seat: '#8a5a3c', shirt: '#dd2f26', navy: '#2c2f5c', skin: '#f3b48e', cheek: '#ee8a76', hair: '#5d3520', hat: '#a96a35', band: '#4a2c1c',
   yellow: '#f4bd1e', gold: '#f7bb1c', goldDeep: '#d98f0c', black: '#1d1820', bark: '#f0dcc0', barkPink: '#d9a583', leaf: '#7f9f4c', leafCool: '#8aa86a',
   dino: '#6fae45', dinoDark: '#4f8f38', dinoBelly: '#a9cf6d', shark: '#74808f', wood: '#9a5a2c', woodDark: '#7c4522', pink: '#f27fb2', purple: '#9b6bd3', blue: '#4b9be0', tongue: '#ec7f8c', spin: '#cdb552', spinTip: '#e6d58a', rock: '#efb888', rockRed: '#cf6a43', mound: '#c9592f', hill: '#e0704a', hillFar: '#df7f58', cloud: '#fbe0cc', orange: '#f58a1f',
+  cape: '#ff9a1c', tray: '#c3c3d1', ...WEAR,
 };
 const c3 = (c) => (typeof c === 'string' ? hex(C[c] || c) : c);
 const part = (color, shape, res = 0.04, err = 0.006, o = {}) => ({ color: c3(color), shape, res, err, ...o });
@@ -57,12 +59,11 @@ function ute() {
     drum(0, [0, 0.52, 1.28], 0.12, 0.85),
     ...mir(0.93).map((x) => lumpy(box([x, 0.6, 2.05], [0.24, 0.34, 0.04], 0.03), 0.01, 4, x)));
   const dx = 0.44; // the driver sits on the right
-  const driverHead = [dx, 1.93, -0.52];
   return [
     part('teal', lumpy(cab, 0.012, 3.5), 0.045, 0.009),
     part('teal', lumpy(nose, 0.012, 3.5, 4), 0.045, 0.009),
     part('teal', lumpy(doors, 0.006, 4, 2), 0.035, 0.007),
-    part('alloy', lumpy(tray, 0.009, 4, 7), 0.036, 0.009, BACK),
+    part('tray', lumpy(tray, 0.009, 4, 7), 0.036, 0.009, BACK),
     part('alloy', lumpy(rack, 0.008, 5, 9), 0.034, 0.009, BACK),
     part('alloy', lumpy(bar, 0.008, 5, 1), 0.034, 0.009),
     part('dark', lumpy(snorkel, 0.008, 5), 0.034, 0.006),
@@ -78,24 +79,17 @@ function ute() {
     part('red', lumpy(join(...mir(0.86).map((x) => box([x, 0.87, 2.73], [0.17, 0.11, 0.06], 0.05))), 0.006, 6), 0.03, 0.005, BACK),
     part('cream', lumpy(box([0, 0.87, 2.73], [0.33, 0.11, 0.04], 0.04), 0.006, 6), 0.03, 0.005, BACK),
     part('seat', join(...mir(dx).map((x) => join(box([x, 1.27, -0.22], [0.3, 0.26, 0.08], 0.07), box([x, 1.06, -0.5], [0.3, 0.1, 0.3], 0.08)))), 0.045, 0.01),
-    // driver: always faces the road (-Z), hands on the wheel
+    // the steering wheel; the driver is a separate character
     part('dark', turn(ring(2, [dx, 1.56, -0.96], 0.2, 0.032), 0, -0.35, [dx, 1.56, -0.96]), 0.028, 0.005),
-    part('yellow', lumpy(blend(0.08, egg([dx, 1.42, -0.5], [0.29, 0.36, 0.22]), ...mir(1).map((s) => limb([dx + s * 0.24, 1.58, -0.5], [dx + s * 0.22, 1.5, -0.78], 0.085))), 0.01, 5), 0.035, 0.006),
-    part('skin', lumpy(blend(0.03, egg(driverHead, [0.28, 0.27, 0.26]), ball([dx, 1.9, -0.79], 0.045), ...mir(1).map((s) => ball([dx + s * 0.29, 1.9, -0.5], 0.075)), ...mir(1).map((s) => ball([dx + s * 0.19, 1.55, -0.92], 0.08))), 0.006, 5), 0.03, 0.005),
-    part('hair', lumpy(only(egg([dx, 1.94, -0.49], [0.3, 0.27, 0.285]), box([dx, 1.84, -0.24], [0.5, 0.13, 0.24], 0.03)), 0.015, 9), 0.03, 0.006),
-    part('yellow', lumpy(blend(0.06, only(egg([dx, 1.97, -0.5], [0.315, 0.25, 0.3]), box([dx, 2.2, -0.5], [0.5, 0.22, 0.5], 0.03)), drum(1, [dx, 1.99, -0.5], 0.36, 0.035, 0.03)), 0.012, 5), 0.032, 0.006),
-    part('red', only(egg([dx, 1.97, -0.5], [0.332, 0.262, 0.317]), box([dx, 2.055, -0.5], [0.5, 0.032, 0.5], 0.02)), 0.026, 0.005),
-    part('black', join(...mir(0.1).map((x) => ball([dx + x, 1.97, -0.765], 0.032))), 0.018, 0.004),
-    part('cheek', join(...mir(0.16).map((x) => egg([dx + x, 1.86, -0.735], [0.05, 0.04, 0.025]))), 0.018, 0.004),
   ];
 }
 
 // Things turned like pottery on a wheel, so every edge is a clean circle.
 // rows: [radius, height, which way it faces: outwards, up, colour]; colours can also change around the wheel, in sharp-edged slices
-function pottery({ rows, axis = 1, K = 32, slices = 1, paint, at = [0, 0, 0], stretch = [1, 1], wob = 0, amp = 0 }) {
+function pottery({ rows, axis = 1, K = 32, slices = 1, paint, at = [0, 0, 0], stretch = [1, 1], wob = 0, amp = 0, wave }) {
   const P = [], N = [], C = [], I = [], o = [[1, 2, 0], [0, 2, 1], [0, 1, 2]][axis], per = Math.round(K / slices), flip = axis === 1 ? 1 : 0;
   for (let s = 0; s < slices; s++) rows.forEach(([r, h, n, u, c], j) => { for (let i = 0; i <= per; i++) {
-    const a = (s + i / per) / slices * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), l = Math.hypot(n, u), q = 1 + wob * noise(x * 1.7 + 3, y * 1.7, 5), p = [0, 0, 0], g = [0, 0, 0];
+    const a = (s + i / per) / slices * Math.PI * 2, x = Math.cos(a), y = Math.sin(a), l = Math.hypot(n, u), q = 1 + wob * noise(x * 1.7 + 3, y * 1.7, 5) + (wave ? wave[0] * Math.min(1, j / 3) * Math.cos(a * wave[1]) : 0), p = [0, 0, 0], g = [0, 0, 0];
     p[o[0]] = x * r * q * stretch[0]; p[o[1]] = y * r * q * stretch[1]; p[o[2]] = h; const d = amp * noise(p[0] * 5, p[1] * 5, p[2] * 5 + 3); g[o[0]] = x * n / l; g[o[1]] = y * n / l; g[o[2]] = u / l;
     P.push(...p.map((v, k) => v + g[k] * d + at[k])); N.push(...g); C.push(...(paint ? paint(s) : c));
     if (j < rows.length - 1 && i < per) { const b = P.length / 3 - 1, t = b + per + 1; I.push(...(flip ? [b, b + 1, t, b + 1, t + 1, t] : [b, t, b + 1, b + 1, t, t + 1])); }
@@ -125,7 +119,6 @@ const head = () => { // pivot at the neck
   const h = [0, 0.3, 0];
   return [
     part('skin', lumpy(blend(0.03, egg(h, [0.34, 0.32, 0.32]), ball([0, 0.27, -0.335], 0.055), ...mir(0.34).map((x) => ball([x, 0.27, 0.01], 0.075))), 0.009, 4.5), 0.03, 0.005),
-    part('hair', lumpy(blend(0.05, only(egg([0, 0.34, 0.025], [0.37, 0.34, 0.355]), join(turn(box([0, 0.42, 0.45], [0.6, 0.62, 0.5], 0.05), 0, 0.35, [0, 0.3, 0]), box([0, 0.75, 0], [0.6, 0.27, 0.6], 0.05))), limb([0.02, 0.64, 0], [0.09, 0.74, -0.05], 0.06, 0.025), limb([-0.04, 0.64, 0.03], [-0.12, 0.72, 0.03], 0.05, 0.022)), 0.022, 9), 0.032, 0.006),
     part('black', join(...mir(0.125).map((x) => egg([x, 0.33, -0.31], [0.04, 0.05, 0.03]))), 0.016, 0.003),
     part('cream', join(...mir(0.125).map((x) => ball([x + 0.014, 0.35, -0.338], 0.011))), 0.008, 0.002),
     part('cheek', join(...mir(0.21).map((x) => egg([x, 0.22, -0.265], [0.06, 0.045, 0.03]))), 0.018, 0.004),
@@ -133,10 +126,10 @@ const head = () => { // pivot at the neck
   ];
 };
 const hatBush = () => {
-  const wob = (x, z) => 0.035 * noise(x * 3.1 + 4, z * 3.1, 2.2);
-  const brim = egg([0, 0, 0], [0.62, 0.045, 0.6]);
+  const y0 = (x, z) => 0.52 + 0.035 * noise(x * 3.1 + 4, z * 3.1, 2.2) + 0.16 * x * x, th = 0.027;
+  const brim = { f: (x, y, z) => (Math.hypot(Math.max((Math.hypot(x / 0.62, z / 0.6) - 1) * 0.6 + th, 0), y - y0(x, z)) - th) * 0.85, b: [-0.66, 0.4, -0.64, 0.66, 0.72, 0.64] };
   return [
-    part('hat', lumpy(blend(0.07, { f: (x, y, z) => brim.f(x, y - 0.52 - wob(x, z) - 0.05 * x * x / 0.3, z), b: [-0.64, 0.4, -0.62, 0.64, 0.72, 0.62] },
+    part('hat', lumpy(blend(0.07, brim,
       carve(egg([0, 0.56, 0], [0.31, 0.29, 0.33]), 0.1, limb([0, 0.96, -0.3], [0, 0.96, 0.3], 0.13))), 0.01, 5), 0.032, 0.005),
     part('band', lumpy(only(egg([0, 0.565, 0], [0.33, 0.3, 0.35]), box([0, 0.61, 0], [0.5, 0.04, 0.5], 0.03)), 0.006, 6), 0.026, 0.005),
   ];
@@ -278,6 +271,10 @@ const bigWheel = () => [
 ];
 const bigHand = () => [part('skin', lumpy(blend(0.14, egg([0, -0.1, 0], [0.42, 0.44, 0.24]), limb([-0.26, 0.15, 0], [-0.36, 0.72, 0.02], 0.13, 0.12), limb([-0.06, 0.2, 0], [-0.08, 0.86, 0.02], 0.135, 0.125), limb([0.16, 0.18, 0], [0.22, 0.76, 0.02], 0.13, 0.12), limb([0.3, -0.1, 0.05], [0.68, 0.22, 0.14], 0.14, 0.125)), 0.02, 3.5), 0.045, 0.004, { floats: true }),
   part('shirt', lumpy(drum(1, [0, -0.72, 0], 0.36, 0.22, 0.12), 0.03, 4), 0.045, 0.004, { floats: true })];
+const tile = () => [part('#86c3cc', lumpy(lumpy(box([0, 0, -0.5], [1.92, 1.68, 0.36], 0.42), 0.06, 0.9, 3), 0.02, 3), 0.06, 0.004, { floats: true })];
+const knob = () => [part('orange', lumpy(drum(2, [0, 0, 0], 1, 0.3, 0.26), 0.035, 1.6), 0.05, 0.004, { floats: true }), part('cream', lumpy(blend(0.1, ...Array.from({ length: 6 }, (_, i) => limb([-0.3, -0.5 + i * 0.2, 0.32], [0.5, 0, 0.32], 0.15, 0.13))), 0.015, 3), 0.04, 0.003, { floats: true })];
+const tick = () => [part('cream', lumpy(path([[-0.85, 0.02, 0.2], [-0.25, -0.62, 0.2], [0.95, 0.72, 0.2]], [0.23, 0.26, 0.21], 0.06), 0.025, 3), 0.045, 0.004, { floats: true })];
+const stand = () => [{ ...part('red', drum(1, [0, -0.06, 0], 1, 0.06, 0.03)), made: () => pottery({ rows: [[0.01, 0, 0, 1, c3('cream')], [0.4, 0, 0, 1, c3('cream')], [0.78, 0, 0, 1, c3('cream')], [0.8, 0.004, -0.4, 1, c3('cream')], [0.81, 0.012, -0.5, 1, c3('red')], [0.86, 0.022, 0, 1, c3('red')], [0.95, 0.018, 0.4, 1, c3('red')], [0.995, -0.01, 1, 0.5, c3('red')], [1.0, -0.06, 1, 0, c3('red')], [0.97, -0.12, 1, -0.3, c3('red')]], K: 72, wob: 0.006, amp: 0.004 }) }]; // the turntable
 const house = () => [part('cream', lumpy(join(box([0, -0.35, 0.2], [0.85, 0.65, 0.25], 0.14)), 0.03, 3), 0.05, 0.004, { floats: true }),
   part('red', lumpy(blend(0.1, limb([-1.15, 0.2, 0.25], [0, 1.1, 0.25], 0.2), limb([1.15, 0.2, 0.25], [0, 1.1, 0.25], 0.2), only(turn(box([0, 0.3, 0.2], [0.72, 0.72, 0.2], 0.05), 2, Math.PI / 4, [0, 0.3, 0.2]), box([0, 1, 0.2], [2, 0.8, 0.5], 0.02))), 0.03, 3), 0.05, 0.004, { floats: true }),
   part('teal', lumpy(box([0, -0.62, 0.42], [0.26, 0.4, 0.14], 0.1), 0.02, 4), 0.045, 0.004, { floats: true })];
@@ -300,16 +297,19 @@ const at = (parts, t) => parts.map((p) => move(p.shape, t));
 
 const uteNear = () => [...shadowPerson().filter((_, i) => i !== 3 && i !== 4), ...wheelAt.flatMap((w) => at(wheel(), w))];
 
+export { BACKS };
+const dressing = wardrobe({ part, mir, pottery, c3 });
 // name -> how to make it, and what else is around it to cast soft shading on it
 export const MODELS = {
   uteFront: { parts: () => ute().filter((p) => p.half !== 'back'), near: () => [...uteNear(), ...ute().filter((p) => p.half === 'back').map((p) => p.shape)], sink: 0 },
   uteBack: { parts: () => ute().filter((p) => p.half === 'back'), near: () => [...uteNear(), ...ute().filter((p) => p.half !== 'back').map((p) => p.shape)], sink: 0 },
   wheel: { parts: wheel, near: () => [], lift: 0.52, evenSun: true, extra: () => [box([0.0, 0.75, 0], [0.2, 0.0, 0.0], 0)] },
-  legs: { parts: legs, near: () => body().map((p) => p.shape), floor: true },
-  body: { parts: body, near: () => [...legs().map((p) => p.shape), ball([0, 1.28, 0], 0.33), drum(1, [0, 1.52, 0], 0.56, 0.05, 0.04)], floor: true },
-  head: { parts: head, near: () => [move(body()[0].shape, [0, -0.98, 0])] }, // baked without the hat, so it looks right either way
+  legs: { parts: legs, near: () => body().map((p) => p.shape), floor: true, evenSun: true },
+  body: { parts: body, near: () => [...legs().map((p) => p.shape), ball([0, 1.28, 0], 0.33)], floor: true, evenSun: true },
+  face: { parts: head, near: () => dressing.neck, evenSun: true },
   arm: { parts: arm, near: () => [], evenSun: true },
-  hatBush: { parts: hatBush, near: () => [egg([0, 0.3, 0], [0.34, 0.32, 0.32])] }, hatCap: { parts: hatCap }, hatPink: { parts: hatPink },
+  hatBush: { parts: hatBush, near: () => [egg([0, 0.3, 0], [0.34, 0.32, 0.32])], evenSun: true }, hatCap: { parts: hatCap, evenSun: true }, hatPink: { parts: hatPink, evenSun: true },
+  ...dressing.models,
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
   shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
@@ -320,9 +320,10 @@ export const MODELS = {
   mound: { parts: mound, floor: true },
   hill1: { parts: hill(1, 38, 24, 22), floor: true }, hill2: { parts: hill(2, 52, 15, 24), floor: true },
   cloud1: { parts: cloud(1) }, cloud2: { parts: cloud(2) },
-  puff: { parts: puff, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true },
+  puff: { parts: puff, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true }, stand: { parts: stand, evenSun: true },
 };
 export const ICONS = {
+  tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
   slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') }, slabPurple: { parts: slab('#8d63c9 ') },
   bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink') }, flowerPurple: { parts: flower('purple') }, flowerBlue: { parts: flower('blue') }, again: { parts: again }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
 };

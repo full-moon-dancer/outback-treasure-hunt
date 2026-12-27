@@ -74,7 +74,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   }
   function chomp(d, how) {
     bite.how = how; bite.t = 0; sound.chomp();
-    if (how === 'hat') { snack.geometry = geo[G.hat]; G.hat = null; G.shock = 2; act.slow(2.6, 1.9); sound.munch(); act.count('hat'); }
+    if (how === 'hat') { snack.geometry = geo[G.hat]; G.hat = null; G.lost = true; G.shock = 2; act.slow(2.6, 1.9); sound.munch(); act.count('hat'); }
     else if (how === 'hit') { act.hop(5); G.shock = 1.2; act.slow(6, 0.7); act.spill(); act.count('hit'); }
     else { act.puffs(tmp.set(X(d.at) + bite.lock, 0.3, Z(d.at)), 9); sound.thud(); act.count('miss'); }
   }
@@ -118,7 +118,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   function stepShop(dt, t) {
     const q = STALLS.find((k) => G.run < k.at + 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && q.at - G.run < 120; if (!stall.visible) return;
     stall.position.set(X(q.at) + STALL_O, 0, Z(q.at)); sShade.position.x = stall.position.x; sShade.position.z = stall.position.z;
-    if (G.stage === 'go' && !G.hat && !shop && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, G.count)); }
+    if (G.stage === 'go' && G.lost && !shop && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, G.count)); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
     hats.forEach((h, i) => {
       const hot = on && shop.pick === i, k = hot ? 2.35 : 1.8; h.k += (k - h.k) * ease(12, dt); h.m.visible = !(shop && shop.done >= 0 && shop.pick === i);
@@ -127,7 +127,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     if (shop && shop.done >= 0) { // the hat flies over, and lands on the collector's head
       const a = shop.done; shop.done += dt; const k = clamp((shop.done - 0.35) / 0.7, 0, 1); act.mateHead(mateAt, true); const h = hats[shop.pick];
       if (k < 1) { flying.visible = true; tmp.set(stall.position.x + h.x, 1.3, stall.position.z + 0.35).lerp(mateAt, smooth(k)); tmp.y += sin(k * PI) * 2.6; flying.position.copy(tmp); flying.scale.setScalar(mix(2.2, 1, k)); flying.rotation.set(0, PI + smooth(k) * PI * 5, 0); }
-      else if (!G.hat) { G.hat = h.n; flying.visible = false; act.party(1.4); sound.ding(6); }
+      else { flying.visible = false; if (!G.hat) { G.hat = h.n; G.lost = false; act.party(1.4); sound.ding(6); } }
       if (shop.done > 1.9) { shop = null; G.stage = 'go'; document.body.classList.remove('shop'); }
     }
   }
@@ -170,15 +170,16 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   }
 
   return {
-    press, pick(d) { if (shop && shop.done < 0) { ptr.seen = false; shop.pick = clamp(shop.pick + d, 0, 2); sound.swipe(); } },
+    press, skipShop() { if (shop && shop.done < 0) { shop = null; G.stage = 'go'; document.body.classList.remove('shop'); act.price(0); } }, // found a hat in the wardrobe instead
+    pick(d) { if (shop && shop.done < 0) { ptr.seen = false; shop.pick = clamp(shop.pick + d, 0, 2); sound.swipe(); } },
     fresh() { bite = null; cut = null; crossed.clear(); shop = null; flying.visible = snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.dip = 0; k.y = -3; } G.gap = 0; },
     // how fast to go, and (when the ute drives itself, or must stop) where across the road
     speed(v) {
       if (G.stage !== 'go') return 0; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
-      if (!G.hat) for (const k of STALLS) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(CHEST_STOP + 0.2); return v;
+      if (G.lost) for (const k of STALLS) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(CHEST_STOP + 0.2); return v;
     },
     drift(o) {
-      if (G.run > END - 45) return 0; if (!G.hat) for (const k of STALLS) if (abs(k.at - 6 - G.run) < 16) return 1.2; if (G.mode !== 'collect') return o;
+      if (G.run > END - 45) return 0; if (G.lost) for (const k of STALLS) if (abs(k.at - 6 - G.run) < 16) return 1.2; if (G.mode !== 'collect') return o;
       DINOS.forEach((d, i) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * (G.plan.hat === i ? 2 : 3.5); });
       RIVERS.forEach((r, i) => { const d = r.at - G.run; if (d < 40 && d > -4) { if (d > 38) G.dodge = sharks[0].o > 0 ? -1 : 1; o = G.plan.cut === i ? sharks[0].o : r.sharks > 1 ? 0 : 3.3 * G.dodge; } }); return o;
     },

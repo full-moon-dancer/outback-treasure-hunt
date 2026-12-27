@@ -9,7 +9,21 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 const p = await b.newPage(); p.on('pageerror', (e) => console.log(e.message));
 await p.route('http://localhost/**', (r) => { const f = new URL(r.request().url()).pathname.slice(1); r.fulfill({ body: readFileSync(f === 'tools/icons.js' ? 'tools/icons.bundle.js' : f), contentType: f.endsWith('html') ? 'text/html' : f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' }); });
 await p.goto('http://localhost/tools/icons.html'); await p.waitForFunction(() => window.shoot);
+// the shelf of costumes and paint jobs: one big picture with 6 by 4 little ones on it
+const TILE = [{ n: 'tile' }], cells = [
+  ...['plain', 'dino', 'astro', 'pirate', 'hero', 'cow', 'fire', 'roo', 'cat', 'shark', 'knight', 'wizard'].map((c) => [...TILE, { person: { c }, k: c === 'wizard' ? 1.24 : c === 'roo' || c === 'astro' || c === 'shark' || c === 'knight' ? 1.33 : 1.42, y: -1.46, z: 0.9, ry: 0.28 }]),
+  ...['teal', 'red', 'yellow', 'green', 'blue', 'purple', 'pink', 'white', 'flames', 'spots', 'rainbow', 'gold'].map((ute) => [...TILE, { ute, k: 0.5, x: 0.12, y: -0.62, z: 1.6, ry: 2.35, rx: 0.2 }])];
 const pics = {
+  build: [[{ n: 'slabGold' }, { person: { c: 'pirate', wave: 1 }, k: 1.12, x: -0.85, y: -0.46, z: 0.5, ry: 0.35 }, { person: { c: 'dino' }, k: 1.12, x: 0.85, y: -0.46, z: 0.5, ry: -0.3 }], 5.7, 3.8, 1440, 960],
+  me: [[{ person: { c: 'dino' }, y: -1.36, ry: 0.3 }], 1.26, 1.26, 640, 640],
+  whocollect: [[{ n: 'slabRed' }, { n: 'coin', x: -0.75, y: 0.05, z: 0.35, k: 1.45, ry: 0.3, rz: 0.12 }, { n: 'bigHand', x: 1.05, y: -0.12, z: 0.4, k: 1.15, rz: 0.42 }], 5.7, 3.8, 960, 640],
+  whodrive: [[{ n: 'slabTeal' }, { n: 'bigWheel', y: 0.06, k: 1.3, rx: -0.25, rz: -0.22 }], 5.7, 3.8, 960, 640],
+  arrow: [[{ n: 'knob' }], 2.2, 2.2, 480, 480],
+  done: [[{ n: 'slabGreen' }, { n: 'tick', k: 1.2 }], 5.7, 3.8, 1440, 960],
+  potface: [[{ white: [['face', [0, 0, 0]]], y: -0.29 }], 0.94, 0.94, 480, 480],
+  pothead: [[{ person: { w: { hat: 'none', hair: 'bald' }, headOnly: 1 }, y: -1.34 }], 1.32, 1.32, 480, 480],
+  pothair: [[{ white: [['hairPigs', [0, 0, 0]]], y: -0.36, holdout: 1 }], 1.32, 1.32, 480, 480],
+  potshirt: [[{ white: [['body', [0, 0, 0]], ['arm', [-0.27, 0.9, 0], -0.75], ['arm', [0.27, 0.9, 0], 0.75]], y: -0.68 }], 1.62, 1.62, 480, 480],
   drive: [[{ n: 'slabTeal' }, { n: 'bigWheel', y: 0.42, k: 1.02, rx: -0.25, rz: -0.22 }], 5.7, 3.8, 1440, 960],
   collect: [[{ n: 'slabRed' }, { n: 'coin', x: -0.52, y: 0.62, z: 0.35, k: 1.25, ry: 0.3, rz: 0.12 }, { n: 'bigHand', x: 0.98, y: 0.3, z: 0.4, k: 0.98, rz: 0.42 }], 5.7, 3.8, 1440, 960],
   coin: [[{ n: 'coin', ry: 0.38, rx: 0.1 }], 1.36, 1.36, 640, 640],
@@ -26,7 +40,10 @@ const pics = {
   flower3: [[{ n: 'flowerBlue', ry: 0.1, rx: -0.2, rz: 0.2 }], 1.7, 1.7, 480, 480],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 920, 920],
 };
-for (const k in pics) {
+const only = process.argv.slice(2), sheet = !only.length || only.includes('shelf');
+if (sheet) { const files = []; for (let i = 0; i < cells.length; i++) { const f = `img/shelf-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [cells[i], 4.1, 3.6, 656, 576])).split(',')[1], 'base64')); files.push(f); }
+  execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(6*328,4*288))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((328,288),Image.LANCZOS),(i%6*328,i//6*288))\no.save('img/shelf.webp',quality=86,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
+for (const k in pics) { if (only.length && !only.includes(k)) continue;
   const d = await p.evaluate((a) => window.shoot(...a), pics[k]); const f = `img/${k}.png`; writeFileSync(f, Buffer.from(d.split(',')[1], 'base64'));
   execFileSync('python3', ['-c', `from PIL import Image; i=Image.open('${f}'); i.resize((i.width//2,i.height//2),Image.LANCZOS).save('img/${k}.webp',quality=88,method=6)`]); rmSync(f);
 }

@@ -1,0 +1,107 @@
+// The people: what they can wear, and how the clay pieces snap together. The driver, the collector and
+// the dressing-up screen all use the same person.
+import * as THREE from 'three';
+import { clay, geometry } from './clay.js';
+import { BACKS, CLAY } from './baked.js';
+
+export const SKINS = ['#f3b48e', '#fbd3b6', '#dc9c70', '#bb7a4b', '#8d5836', '#633f29'];
+export const HAIRS = ['#5d3520', '#2b2226', '#ecbd55', '#cf6a2f', '#9a6533', '#e9e2d8', '#f27fb2', '#5a8fe0', '#8d5fd0'];
+export const DYES = [null, '#ea3a2c', '#f58a1f', '#f7c325', '#5fb04a', '#1fa39b', '#3f86dd', '#8a5fd0', '#f27fb2', '#3a3446', '#f4eee4'];
+
+// One line per piece. m: the model. paint: clay to swap for another colour. dye: which clay the paint pot changes, and how dark.
+// over: how much hair the hat hides (top or all). arm: sleeve and glove colours.
+export const HATS = {
+  none: {}, bush: { m: 'hatBush', over: 'top', dye: { hat: 1, band: 0.45 } }, cap: { m: 'hatCap', over: 'top' }, pink: { m: 'hatPink', over: 'top', dye: { pink: 1 } },
+  dino: { m: 'hatDino', over: 'all', dye: { dino: 1, dinoDark: 0.7 } }, astro: { m: 'hatAstro', over: 'all', dye: { suitWhite: 1 } }, pirate: { m: 'hatPirate', over: 'top', dye: { pirate: 1 } },
+  hero: { m: 'hatHero', dye: { heroTrim: 1 } }, cow: { m: 'hatCow', over: 'top', dye: { cowHat: 1 } }, roo: { m: 'hatRoo', over: 'all', dye: { roo: 1, rooLight: 1.5 } }, fire: { m: 'hatFire', over: 'top', dye: { helmet: 1 } },
+  cat: { m: 'hatCat', over: 'all', dye: { cat: 1 } }, shark: { m: 'hatShark', over: 'all', dye: { sharkSkin: 1 } }, knight: { m: 'hatKnight', over: 'all', dye: { stripe: 1 } }, wizard: { m: 'hatWizard', over: 'top', dye: { robe: 1 } },
+};
+export const STYLES = { short: 'hairShort', long: 'hairLong', curly: 'hairCurly', pigs: 'hairPigs', spiky: 'hairSpiky', bun: 'hairBun', bald: null };
+export const TOPS = {
+  tee: { m: 'body', arm: ['shirt'], dye: { shirt: 1 } }, stripes: { m: 'bodyStripes', arm: ['shirt'], dye: { shirt: 1 } }, overalls: { m: 'bodyOveralls', arm: ['shirt'], dye: { shirt: 1 } },
+  dino: { m: 'bodyDino', back: 'dino', arm: ['dino', 'dino'], dye: { dino: 1, dinoBelly: 1.5 } }, astro: { m: 'bodyAstro', back: 'pack', arm: ['suitWhite', 'button'], dye: { suitWhite: 1 } },
+  pirate: { m: 'bodyPirate', arm: ['stripe'], dye: { stripe: 1 } }, hero: { m: 'bodyHero', back: 'cape', arm: ['hero', 'heroTrim'], dye: { hero: 1 } },
+  cow: { m: 'bodyCow', arm: ['denim'], dye: { denim: 1 } }, roo: { m: 'bodyRoo', back: 'roo', arm: ['roo', 'roo'], dye: { roo: 1, rooLight: 1.5 } },
+  fire: { m: 'bodyFire', arm: ['fire', 'leather'], dye: { fire: 1 } }, cat: { m: 'bodyCat', back: 'cat', arm: ['cat', 'cat'], dye: { cat: 1 } },
+  shark: { m: 'bodyShark', back: 'shark', arm: ['sharkSkin', 'sharkSkin'], dye: { sharkSkin: 1 } }, knight: { m: 'bodyKnight', arm: ['steel', 'steelDark'], dye: { button: 1 } }, wizard: { m: 'bodyWizard', arm: ['robe'], dye: { robe: 1 } },
+};
+export const LEGS = {
+  pants: { m: 'legs' }, shorts: { m: 'legsShorts', bare: true }, skirt: { m: 'legsSkirt', bare: true, dye: { skirt: 1 } },
+  dino: { m: 'legsPaws', dye: { dino: 1 } }, astro: { m: 'legsBoots', paint: { navy: 'suitWhite', boot: 'panel', cuff: 'button' }, dye: { navy: 1 } }, pirate: { m: 'legsBoots', paint: { navy: 'pirate', boot: 'boot', cuff: 'leather' } },
+  hero: { m: 'legsBoots', paint: { navy: 'hero', boot: 'heroTrim', cuff: 'heroTrim' }, dye: { navy: 1 } }, cow: { m: 'legsBoots', paint: { navy: 'denim' }, dye: {} }, roo: { m: 'legsPaws', paint: { dino: 'roo' }, dye: { dino: 1 } },
+  fire: { m: 'legsBoots', paint: { navy: 'fire', boot: 'pirate', cuff: 'fireBand' }, dye: { navy: 1 } }, cat: { m: 'legsPaws', paint: { dino: 'cat' }, dye: { dino: 1 } }, shark: { m: 'legsPaws', paint: { dino: 'sharkSkin' }, dye: { dino: 1 } },
+  knight: { m: 'legsBoots', paint: { navy: 'steel', boot: 'steelDark', cuff: 'steel' } }, wizard: { m: 'legsRobe', dye: { robe: 1 } },
+};
+// whole costumes, in the order they appear on the shelf; a price means it has to be bought once
+export const COSTUMES = [
+  { id: 'plain', wear: { hat: 'bush', top: 'tee', legs: 'pants' } }, { id: 'dino' }, { id: 'astro' }, { id: 'pirate' }, { id: 'hero' }, { id: 'cow' },
+  { id: 'fire' }, { id: 'roo' }, { id: 'cat' }, { id: 'shark', price: 30 }, { id: 'knight', price: 40 }, { id: 'wizard', price: 50 },
+].map((c) => ({ ...c, wear: c.wear || { hat: c.id, top: c.id, legs: c.id } }));
+export const FIRST = [ // who you are until you change it: the collector, then the driver
+  { hat: 'bush', hair: 'short', top: 'tee', legs: 'pants', skin: 0, tint: 0, dye: 0 },
+  { hat: 'bush', hair: 'short', top: 'tee', legs: 'pants', skin: 0, tint: 0, dye: 3 },
+];
+
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const code = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
+const shadeOf = (h, k) => rgb(h).map((v) => Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k));
+
+export function makeKit(M) { // hands out models, with some of their clay swapped for other colours
+  const base = {}, cache = new Map(), g0 = (n) => base[n] || (base[n] = geometry(M[n]));
+  return {
+    get(name, swap) { // swap: { clay name: [r, g, b] }
+      const keys = swap ? Object.keys(swap) : []; if (!keys.length) return g0(name);
+      const id = name + JSON.stringify(swap); let g = cache.get(id); if (g) return g;
+      const a = g0(name), to = new Map(keys.map((k) => [code(rgb(CLAY[k])), swap[k]])), col = new Uint8Array(M[name].col);
+      for (let i = 0; i < col.length; i += 4) { const c = to.get((col[i] << 16) | (col[i + 1] << 8) | col[i + 2]); if (c) { col[i] = c[0]; col[i + 1] = c[1]; col[i + 2] = c[2]; } }
+      g = new THREE.BufferGeometry(); g.setAttribute('position', a.attributes.position); g.setAttribute('nrm', a.attributes.nrm); g.setAttribute('col', new THREE.BufferAttribute(col, 4, true)); g.setIndex(a.index); g.boundingSphere = a.boundingSphere;
+      cache.set(id, g); return g; // only the colours are new, so even every combination is small
+    },
+  };
+}
+const swaps = (piece, dye) => { // the piece's own colours first, then the paint pot
+  const s = {}; for (const k in piece.paint || {}) s[k] = rgb(CLAY[piece.paint[k]]); if (dye) for (const k in piece.dye || {}) s[k] = shadeOf(dye, piece.dye[k]); return s;
+};
+export const hatOf = (kit, look) => { const h = HATS[look.hat]; return h && h.m ? kit.get(h.m, swaps(h, DYES[look.dye])) : null; };
+
+export function makePerson(kit, mat, { seated = false } = {}) {
+  const root = new THREE.Group(), chest = new THREE.Group(), head = new THREE.Group(), back = new THREE.Group(), mesh = (p) => { const m = new THREE.Mesh(kit.get('face'), mat); m.frustumCulled = false; p.add(m); return m; };
+  const legs = mesh(root); root.add(chest); const body = mesh(chest); chest.add(head, back); head.position.y = 0.98; const face = mesh(head), hair = mesh(head), hat = mesh(head), tail = mesh(back);
+  const arms = [-1, 1].map((s) => { const a = mesh(chest); a.position.set(s * 0.27, 0.9, 0); return a; }); legs.visible = !seated;
+  const me = {
+    root, chest, head, legs, arms, back, hat, look: null, kind: null,
+    wear(look, bare) { // bare: the hat is gone, for now
+      me.look = look; const top = TOPS[look.top] || TOPS.tee, leg = LEGS[look.legs] || LEGS.pants, dye = DYES[look.dye], sw = swaps(top, dye), skin = rgb(SKINS[look.skin]);
+      body.geometry = kit.get(top.m, sw); legs.geometry = kit.get(leg.m, leg.bare ? { ...swaps(leg, dye), skin } : swaps(leg, dye));
+      const [sleeve, glove] = top.arm, has = (k) => sw[k] || rgb(CLAY[k]); arms.forEach((a) => { a.geometry = kit.get('arm', { shirt: has(sleeve), skin: glove ? has(glove) : skin }); });
+      face.geometry = kit.get('face', { skin, cheek: skin.map((v, i) => Math.round(v * [0.98, 0.76, 0.83][i])) });
+      me.kind = top.back || null; tail.visible = !!top.back && !seated; if (tail.visible) { tail.geometry = kit.get('back' + top.back[0].toUpperCase() + top.back.slice(1), top.back === 'cape' ? {} : sw); back.position.set(...BACKS[top.back]); }
+      me.setHat(bare ? null : hatOf(kit, look), (HATS[look.hat] || {}).over);
+    },
+    setHat(g, over) {
+      hat.visible = !!g; if (g) hat.geometry = g; const m = STYLES[me.look.hair], cover = g ? over : null; hair.visible = !!m && cover !== 'all';
+      if (hair.visible) hair.geometry = kit.get(cover === 'top' ? m + 'Hat' : m, { hair: rgb(HAIRS[me.look.tint]) });
+      if (seated && g) { const top = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), k = top.max.y > 0.76 ? 0.31 / (top.max.y - 0.45) : 1; hat.scale.y = k; hat.position.y = 0.45 * (1 - k); } // mind the roof
+    },
+    sway(t, speed) { // tails wag, capes flap
+      if (!tail.visible) return; if (me.kind === 'cape') back.rotation.set(-0.02 - speed * 0.022 - 0.05 * Math.sin(t * 9), 0, 0.03 * Math.sin(t * 5)); else if (me.kind !== 'pack') back.rotation.set(0.05 * Math.sin(t * 7), 0.28 * Math.sin(t * 5), 0); else back.rotation.set(0, 0, 0);
+    },
+  };
+  return me;
+}
+
+// ---------- the ute's paint ----------
+export const PAINTS = [
+  { id: 'teal', c: '#189a93' }, { id: 'red', c: '#e23a2c' }, { id: 'yellow', c: '#f6b91d' }, { id: 'green', c: '#5aa83f' }, { id: 'blue', c: '#3a7fd8' }, { id: 'purple', c: '#8a5fd0' }, { id: 'pink', c: '#f07db0' }, { id: 'white', c: '#efe8dc' },
+  { id: 'flames', c: '#33293f', kind: 2 }, { id: 'spots', c: '#7cb944', kind: 3 }, { id: 'rainbow', c: '#ffffff', kind: 1, price: 30 }, { id: 'gold', c: '#f7b91a', kind: 4, price: 60 },
+];
+export function splitUte(kit, M) { // the painted panels are drawn on their own, so they can have patterns
+  const cut = (name, clayName) => { const g = kit.get(name), want = code(rgb(CLAY[clayName])), c = M[name].col, a = [], b = [], ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 4; (code([c[v], c[v + 1], c[v + 2]]) === want ? a : b).push(ix[i], ix[i + 1], ix[i + 2]); }
+    return [a, b].map((list) => { const h = new THREE.BufferGeometry(); for (const k of ['position', 'nrm', 'col']) h.setAttribute(k, g.attributes[k]); h.setIndex(list); return h; }); };
+  const [panels, front] = cut('uteFront', 'teal'), [tray, back] = cut('uteBack', 'tray'); return { panels, front, tray, back };
+}
+export function utePaint() { // two materials, for the body and the tray, and a way to change them
+  const mats = ['teal', 'tray'].map((n) => { const m = clay({ lump: 0.42, freq: 0.62, paint: true }); m.userData.own = rgb(CLAY[n]).map((v) => v / 255); return m; });
+  const set = (id) => { const p = PAINTS.find((q) => q.id === id) || PAINTS[0], c = rgb(p.c).map((v) => v / 255); mats.forEach((m, i) => { const plain = i === 1 && !p.kind, to = plain ? m.userData.own : c; m.uniforms.uTint.value.set(...to.map((v, k) => (v / m.userData.own[k]) ** 2)); m.uniforms.uKind.value = plain ? 0 : p.kind || 0; }); };
+  set('teal'); return { mats, set };
+}

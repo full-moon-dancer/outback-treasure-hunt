@@ -5,7 +5,7 @@ import { Worker, isMainThread, parentPort } from 'worker_threads';
 import { cpus } from 'os';
 import { deflateSync } from 'zlib';
 import { mesh, shade, thin, scene, sunAt } from './sdf.mjs';
-import { MODELS, ICONS, SHADOWS, BIG_SHADOWS, bigShadowCasters, DINO_TURN, WHEELS, TRAY_SPOT, uteShadowCasters } from './models.mjs';
+import { MODELS, ICONS, SHADOWS, BIG_SHADOWS, bigShadowCasters, DINO_TURN, WHEELS, TRAY_SPOT, uteShadowCasters, C, BACKS } from './models.mjs';
 
 const L = (() => { const v = [0.62, 0.72, 0.36], l = Math.hypot(...v); return v.map((x) => x / l); })();
 
@@ -95,5 +95,5 @@ if (!isMainThread) {
   const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T);
   big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), j * W + k * T); });
   writeFileSync('shadows2.png', png(W, T, sheet2));
-  writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\nexport const BIG_SHADOWS = ${JSON.stringify(BIG_SHADOWS)};\nexport const DINO_TURN = ${JSON.stringify(DINO_TURN)};\n`);
+  writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\nexport const BIG_SHADOWS = ${JSON.stringify(BIG_SHADOWS)};\nexport const DINO_TURN = ${JSON.stringify(DINO_TURN)};\nexport const BACKS = ${JSON.stringify(BACKS)};\nexport const CLAY = ${JSON.stringify(C)};\n`);
 }

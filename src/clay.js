@@ -45,6 +45,9 @@ const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
 uniform vec3 uTint; uniform float uFreq; uniform float uHaze;
 varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
+#ifdef PAINT
+varying vec3 vO; varying vec3 vM;
+#endif
 #ifdef NECK
 uniform vec3 uP[4];
 #endif
@@ -76,13 +79,47 @@ void main() {
   #else
     vUv = vec2(position.x + position.z * 0.71, position.y + position.z * 0.53 - position.x * 0.31) * uFreq;
   #endif
+  #ifdef PAINT
+    vO = position; vM = nrm.xyz;
+  #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = /* glsl */`
 uniform sampler2D uTex; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime;
 varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
+#ifdef PAINT // patterns pressed into the ute's panels: 1 rainbow, 2 flames, 3 spots, 4 gold
+uniform float uKind; varying vec3 vO; varying vec3 vM;
+vec3 seam; // the soft groove where two colours of clay meet, and which way it leans
+float lick(float v, float h, float n, float seed) { // how far a row of flames reaches, at height v
+  float a = v * n + seed + 0.10 * sin(h * 5.0 + seed), i = floor(a), f = abs(fract(a) - 0.5) * 2.0, l = 0.62 + 0.38 * sin(i * 2.4 + seed * 1.7);
+  return l * pow(1.0 - f, 1.5);
+}
+vec3 pattern(vec3 plain) {
+  vec3 n = abs(normalize(vM)); vec3 p = vO; seam = vec3(1.0, 0.0, 0.0);
+  if (uKind < 0.5 || uKind > 3.5) return plain;
+  if (uKind < 1.5) {
+    float u = (n.z > 0.75 ? 2.3 - 1.05 * length(vec2(p.x * 0.72, p.y - 0.2)) : 2.52 - p.y + abs(p.x) * 0.9 - 0.9) + 0.022 * sin(p.z * 3.1) + 0.015 * sin(p.x * 5.0 + p.z * 1.3);
+    float a = u * 4.1, i = floor(a), f = fract(a), w = max(fwidth(a), 0.001); i = mod(i, 6.0);
+    vec3 c0 = i < 0.5 ? vec3(0.80, 0.045, 0.03) : i < 1.5 ? vec3(0.92, 0.27, 0.02) : i < 2.5 ? vec3(0.95, 0.58, 0.03) : i < 3.5 ? vec3(0.12, 0.42, 0.07) : i < 4.5 ? vec3(0.05, 0.25, 0.72) : vec3(0.29, 0.12, 0.62);
+    float e = min(f, 1.0 - f); seam = vec3(mix(0.62, 1.0, smoothstep(0.0, 0.10 + w, e)), (f < 0.5 ? 1.0 : -1.0) * (1.0 - smoothstep(0.0, 0.16, e)), 0.0); return c0;
+  }
+  if (uKind < 2.5) {
+    float side = step(0.6, n.z), top = step(0.72, n.y); float v = mix(mix(p.y, p.x, top), p.x, side);
+    float from = p.z < 0.08 ? -2.8 : 0.08, len = p.z < 0.08 ? 2.75 : 2.5; float h = mix((p.z - from) / len, (p.y - 0.95) / (p.z < 0.08 ? 1.35 : 0.62), side);
+    float k1 = 0.30 + 0.62 * lick(v, h * 3.0, 3.6, 0.3) - h, k2 = 0.16 + 0.60 * lick(v, h * 3.0, 3.6, 0.3) - h * 1.12, k3 = 0.02 + 0.55 * lick(v, h * 3.0, 3.6, 0.3) - h * 1.25;
+    float w1 = fwidth(k1), w2 = fwidth(k2), w3 = fwidth(k3); vec3 c = mix(plain, vec3(0.83, 0.09, 0.02), smoothstep(-w1, w1, k1)); c = mix(c, vec3(0.97, 0.36, 0.02), smoothstep(-w2, w2, k2)); c = mix(c, vec3(1.0, 0.72, 0.09), smoothstep(-w3, w3, k3));
+    seam = vec3(mix(0.7, 1.0, smoothstep(0.0, 0.035 + w1, abs(k1))), 0.0, 0.0); return c;
+  }
+  vec3 q = vec3(p.x * 0.8 + p.z * 0.6, p.y * 0.94 + p.x * 0.34, p.z * 0.8 - p.x * 0.6) * 2.55, cell = floor(q), r = fract(sin(vec3(dot(cell, vec3(12.7, 31.1, 7.4)), dot(cell, vec3(26.9, 18.3, 24.6)), dot(cell, vec3(11.3, 27.2, 12.4)))) * 437.5453);
+  float d = length(fract(q) - 0.5 - (r - 0.5) * 0.22) - 0.30 - 0.09 * r.x, w = max(fwidth(d), 0.001); seam = vec3(mix(0.72, 1.0, smoothstep(0.0, 0.05 + w, abs(d))), 0.0, 0.0);
+  return mix(plain, vec3(0.075, 0.27, 0.045), smoothstep(w, -w, d));
+}
+#endif
 void main() {
   vec3 base = max(vC, 0.0);
+  #ifdef PAINT
+    base = pattern(base) * seam.x;
+  #endif
   #ifdef GROUND
     vec4 t1 = texture2D(uTex, vUv), t2 = texture2D(uTex, vUv * 4.0);
     vec3 b = (t1.xyz - 0.5) * 0.9 + (t2.xyz - 0.5) * 0.8;
@@ -106,12 +143,15 @@ void main() {
     c += uRimC * (f * f * f * 0.34 * vS.x * clamp(dot(N, uSunDir) + 0.35, 0.0, 1.0));
     float h = max(dot(N, normalize(uL + V)), 0.0); h *= h; h *= h; h *= h; h *= h;
     c += uSunC * (h * 0.10 * vS.y);
+    #ifdef PAINT // gold shines
+      if (uKind > 3.5) { float g = max(dot(N, normalize(uL + V)), 0.0); g *= g; g *= g; c = c * 0.92 + vec3(1.0, 0.72, 0.25) * (0.22 * g * vS.y + 0.16 * smoothstep(0.35, 0.95, N.y) + 0.30 * f * f * vS.x); }
+    #endif
   #endif
   c = mix(c, uFogC, clamp(vS.z, 0.0, 1.0));
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, backdrop = false, haze = 0.3 } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, backdrop = false, haze = 0.3 } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -119,6 +159,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (ground || water) m.defines.GROUND = 1;
   if (water) m.defines.WATER = 1;
   if (neck) { m.defines.NECK = 1; m.uniforms.uP = { value: neck }; }
+  if (paint) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; }
   if (backdrop) m.defines.BACKDROP = 1;
   return m;
 }
