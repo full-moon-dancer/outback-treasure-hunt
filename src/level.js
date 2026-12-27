@@ -149,8 +149,14 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
 
   // ---------- the hat stall ----------
   const stall = new THREE.Group(); scene.add(stall); mesh('stall', clay({ lump: 0.45, freq: 0.4, round: true }), stall).scale.setScalar(STALL_K); const sShade = shade('stall', STALL_K);
-  const bush = geo.hatBush; bush.computeBoundingBox(); const REST = 0.91 + bush.boundingBox.min.y; // the top of the counter
-  const hats = HAT_MODELS.slice(0, 3).map((n, i) => { const m = mesh(n, fine, stall); return { n, m, up: 0, x: (i - 1) * 1.42 }; }); let shop = null, stocked = null;
+  const TABLE = 1.382, LEAN = -0.16, sizes = new WeakMap(), BRIMS = ['hatBush', 'hatCow'], sizeUp = (g, brim) => { // how low the lowest bit of a hat is, tipped towards you as it is on the table, and how high its middle is
+    if (sizes.has(g)) return sizes.get(g); const p = g.attributes.position, c = cos(LEAN), d = sin(LEAN); let low = 9, top = -9, wide = 0;
+    for (const i of new Set(g.index.array)) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); top = max(top, y); wide = max(wide, abs(x), abs(z)); if (brim && Math.hypot(x, z) < 0.62) continue; /* what's under a wide brim goes on a head, so it's hidden */ for (const a of [PI - 0.2, PI, PI + 0.2]) low = min(low, y * c - (z * cos(a) - x * sin(a)) * d); }
+    const q = { low, wide, mid: (low + top) / 2, up: clamp(0.98 - (top - low), 0.05, 0.30) }; sizes.set(g, q); return q; };
+  const noPatch = new WeakMap(), onShow = (n) => { // the pirate's eye patch is tucked inside his hat until somebody puts it on, or it would have to stand on it
+    const g = geo[n]; if (n !== 'hatPirate') return g; if (noPatch.has(g)) return noPatch.get(g); const p = g.attributes.position, c = g.attributes.col, old = g.index.array, gone = (i) => p.getY(i) < 0.53 && c.getX(i) < 0.32 && c.getY(i) < 0.32, keep = []; for (let i = 0; i < old.length; i += 3) if (!(gone(old[i]) && gone(old[i + 1]) && gone(old[i + 2]))) keep.push(old[i], old[i + 1], old[i + 2]);
+    const q = g.clone(); q.setIndex(keep); noPatch.set(g, q); return q; };
+  const hats = HAT_MODELS.slice(0, 3).map((n, i) => { const m = mesh(n, fine, stall); m.renderOrder = 2; const dark = new THREE.Mesh(spotGeo, shadowMaterial(blob, 0.62)); dark.renderOrder = 1; dark.frustumCulled = false; stall.add(dark); return { n, m, dark, up: 0, x: (i - 1) * 1.42 }; }); let shop = null, stocked = null;
   const restock = () => { const old = hats.map((h) => h.n), l = HAT_MODELS.filter((n) => !old.includes(n) && n !== G.hat); hats.forEach((h) => { h.n = l.splice(floor(random() * l.length), 1)[0]; }); }; // three different hats every time, and never the ones that were there before
   const flying = mesh('hatBush', fine, scene); flying.visible = false;
   function stepShop(dt, t) {
@@ -159,8 +165,8 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     if (G.stage === 'go' && G.lost && !shop && onward() && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, saved.coins)); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
     hats.forEach((h, i) => {
-      const hot = on && shop.pick === i; h.up += ((hot ? 1 : 0) - h.up) * ease(12, dt); const g = h.m.geometry = geo[h.n], b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox); h.low = REST - b.min.y; h.mid = (b.min.y + b.max.y) / 2; h.m.visible = !(shop && shop.done >= 0 && shop.pick === i);
-      h.m.position.set(h.x, h.low + h.up * (0.30 + 0.14 * abs(sin(t * 5))), 0.12); h.m.rotation.set(-0.16, PI + mix(0.2 * sin(t + i), 0.55 * sin(t * 3), h.up), 0); // the same size as on your head
+      const hot = on && shop.pick === i; h.up += ((hot ? 1 : 0) - h.up) * ease(12, dt); const size = sizeUp(h.m.geometry = onShow(h.n), BRIMS.includes(h.n)); h.low = TABLE - size.low; h.mid = size.mid; const dark = size.wide * 2.5 * (1 - 0.35 * h.up); h.dark.position.set(h.x + 0.05, TABLE + 0.01, 0.10); h.dark.scale.set(dark, 1, dark * 0.9); h.dark.visible = h.m.visible = !(shop && shop.done >= 0 && shop.pick === i);
+      h.m.position.set(h.x, h.low + h.up * size.up * (1 + 0.45 * abs(sin(t * 5))), 0.12 + h.up * 0.4); /* the one you're choosing hops up and comes forward, but never behind the awning */ h.m.rotation.set(LEAN, PI + mix(0.2 * sin(t + i), 0.55 * sin(t * 3), h.up), 0); // the same size as on your head
     });
     if (shop && shop.done >= 0) { // the hat flies over, and lands on the collector's head
       const a = shop.done; shop.done += dt; const k = clamp((shop.done - 0.35) / 0.7, 0, 1); act.mateHead(mateAt, true); const h = hats[shop.pick];
