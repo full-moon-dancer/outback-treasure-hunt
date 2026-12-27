@@ -29,6 +29,7 @@ export const shared = {
   uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
   uFlash: { value: 0 }, // lightning lighting up the sky
   uShade: { value: 1 }, // how strong shadows are
+  uMoon: { value: 0 }, // a soft glow round the moon, painted on the sky behind it
   uWet: { value: 0 }, // wet clay shines
   uMist: { value: 0 }, // 1 on a foggy day: see MIST
   uSky: { value: PLACES[0].sky }, // the colours of the sky, from the horizon up, and last the glow round the sun: see PLACES
@@ -285,10 +286,10 @@ export function shadowMaterial(map, strength = 0.62) {
 export function skyMesh() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.60), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist, uSky: shared.uSky },
+    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist, uSky: shared.uSky, uMoon: shared.uMoon },
     vertexShader: /* glsl */`varying vec3 vD; varying vec2 vT; void main(){ vD = position; float across = atan(position.x, abs(position.z) + 1e-4); vT = vec2(across * 0.55 + position.y * 0.5, position.y * 1.35 + 0.42); // mirrored behind you, so there's no join
       vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist; uniform vec3 uSky[6]; uniform sampler2D uSoft;
+    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist, uMoon; uniform vec3 uSky[6]; uniform sampler2D uSoft;
       void main(){
         vec3 d = vD; vec4 t = texture2D(uSoft, vT);
         float y = max(d.y + (t.a - 0.5) * 0.026 + (t.z - 0.55) * 0.012, 0.0);
@@ -297,6 +298,7 @@ export function skyMesh() {
         c = mix(c, uSky[3], smoothstep(0.115, 0.215, y));
         c = mix(c, uSky[4], smoothstep(0.20, 0.40, y));
         float s = 0.5 + 0.5 * dot(d, uSunDir); s *= s; s *= s * s; c = mix(c, uSky[5], s * (1.0 - 0.62 * smoothstep(0.02, 0.55, y))); // no sun, just a warm glow painted on the side the light comes from
+        float w = 2.0 - 2.0 * dot(normalize(vD), uSunDir); c = mix(c, vec3(1.0, 0.88, 0.84), uMoon * (0.46 * exp(-w / 0.014) + 0.40 * exp(-w / 0.050)) * (0.90 + 0.25 * t.z)); // moonlight
         c = mix(c, mix(sqrt(uFogC), vec3(0.36, 0.39, 0.49), smoothstep(0.0, 0.30, y)), uStorm * 0.94) + uFlash * vec3(0.20, 0.19, 0.24); // clouds over; lightning glows softly
         c = mix(c, sqrt(uFogC) * (1.0 + smoothstep(0.03, 0.30, y) * (0.09 * s - 0.09 + (t.a - 0.5) * 0.20)), uMist); float still = 1.0 - uMist * (1.0 - smoothstep(0.10, 0.35, y)); // no brush marks low down in fog, where the land melts into it
         c *= 1.0 + (dot(vec2(0.5) - t.xy, vec2(-0.5, 0.86)) * 0.11 + (t.z - 0.55) * 0.05) * still;

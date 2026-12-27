@@ -198,7 +198,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     blooms.forEach((b, j) => { for (let i = 0; i < PER; i++) { const p = petals[i * 3 + j]; if (!p) m4.makeScale(0, 0, 0); else { const rest = wild3 ? (p.landed = p.landed || p.y < floorAt(p.x, p.z) + 0.02) : p.y <= 0.17 ? 1 : 0; p.flat = (p.flat || 0) + (rest - (p.flat || 0)) * ease(8, dt); m4.compose(tmp.set(x + p.x, p.y, z + p.z), wild3 ? q.setFromEuler(e.set(sin(p.r) * 0.9 * (1 - p.flat), p.yaw, cos(p.r) * 0.9 * (1 - p.flat))) : q.setFromEuler(e.set(-1.35 * p.flat, 0, p.r)), sc.setScalar(p.k * min(1, p.t * 6))); } b.setMatrixAt(i, m4); } b.instanceMatrix.needsUpdate = true; });
   }
 
-  const VIEWS = [[V(4.4, 8.4, 24), V(0, 3.5, -4)], [V(7.4, 7.0, 8.5), V(3.9, 5.7, -18)], [V(4.6, 9.2, 27), V(-0.2, 3.6, -2)]], eyeing = { on: false, p: V(), l: V() }; let tick = 0;
+  const VIEWS = [[V(4.4, 8.4, 24), V(0, 3.5, -4)], [V(7.4, 7.0, 8.5), V(3.9, 5.7, -18)], [V(7.6, 8.4, 30), V(-0.6, 4.3, -2)]], eyeing = { on: false, p: V(), l: V() }; let tick = 0;
   const critters = buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next, onward, met }), wild = buildWild({ scene, M, blob, sheet: wildShadow, geo, G, act, X, Z, seen, camera, next, onward, met });
 
   // ---------- feeding time: when something hungry is coming, the collector holds up a snack, and throws it ----------

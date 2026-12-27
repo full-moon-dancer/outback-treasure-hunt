@@ -462,9 +462,9 @@ async function start() {
     if (wet && G.speed > 1 && (G.sprayT = (G.sprayT || 0) - dt) < 0) { G.sprayT = 0.045; G.side = !G.side; const sd = G.side ? 1 : -1; act.drops(at.set(x + sd * 1.05, 0.15, z + (random() - 0.4) * 3), 1, 1.8); }
 
     // ---------- camera: out in front on the title, behind the ute when playing ----------
-    const want2 = atan2(G.f * (roadX(G.s + 16 * G.f) - roadX(G.s)), 16); G.camYaw += (want2 - G.camYaw) * ease(3, dt);
+    const want2 = (G.place < 2 ? 1 : playing ? 0.55 : 0) * atan2(G.f * (roadX(G.s + 16 * G.f) - roadX(G.s)), 16); /* in the jungle the view turns less than the road does, and not at all on the start screen: the ute does the winding, and the moon keeps its place */ G.camYaw += (want2 - G.camYaw) * ease(3, dt);
     G.view += ((playing ? 1 : 0) - G.view) * ease(2.6, dt); if (abs(G.view - (playing ? 1 : 0)) < 0.002) G.view = playing ? 1 : 0;
-    const v = G.view, big = riding ? 1 : 0, orbit = mix(PI + 0.86 + 0.1 * sin(t * 0.25), 0, v), dist = mix(10.4 + 2.6 * big, 9.3 + 2.4 * big, v) + sin(v * PI) * 2.5, up2 = mix(2.3 + 0.5 * big, 4.7 + 2.1 * big, v), follow = mix(1, FOLLOW, v);
+    const v = G.view, big = riding ? 1 : 0, orbit = mix(PI + 0.86 + (G.place === 2 ? 0 : 0.1 * sin(t * 0.25)), 0, v), dist = mix(10.4 + 2.6 * big, 9.3 + 2.4 * big, v) + sin(v * PI) * 2.5, up2 = mix(2.3 + 0.5 * big, 4.7 + 2.1 * big, v), follow = mix(1, FOLLOW, v);
     const ax = roadX(G.s) + follow * G.o, A2 = G.camYaw - G.look, ca = A2 + orbit; // stand here...
     camera.position.set(ax - sin(ca) * dist, up2 + 0.8 * sin(G.look) ** 2, z + cos(ca) * dist);
     const fwd = mix(0, 7, v); look.set(ax + sin(A2) * fwd, mix(0.1 + 1.1 * big, 1.15 + 0.3 * big, v), z - cos(A2) * fwd); camera.lookAt(look);
