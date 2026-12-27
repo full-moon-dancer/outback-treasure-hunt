@@ -355,7 +355,7 @@ const dressing = wardrobe({ part, mir, pottery, c3 });
 const more = extras({ part, mir, c3, grown, dino: { plump, patches, skinned, BODY_SPOTS } });
 const green = garden({ part, mir, c3, patches });
 const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches });
-export const GARDEN = green.models, JUNGLE = wild.models;
+export const GARDEN = green.models, JUNGLE = wild.models, FARM = country.models;
 // name -> how to make it, and what else is around it to cast soft shading on it
 export const MODELS = {
   uteFront: { parts: () => ute().filter((p) => p.half !== 'back'), near: () => [...uteNear(), ...ute().filter((p) => p.half === 'back').map((p) => p.shape)], sink: 0 },

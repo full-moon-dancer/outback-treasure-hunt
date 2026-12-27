@@ -31,6 +31,7 @@ export function buildJungle(scene, models, shadowMap) {
   mats.shade.depthTest = false; mats.floor.uniforms.uTint = mats.ground.uniforms.uTint;
   const blue = clay({ ground: true, lump: 0.4 }), chunks = [], pools = [], POOL = hex('#3f7fcc'), FOAM = hex('#86a8ea'), kinds = {};
   for (const n of ['fig', 'fanpalm', 'treefern', 'bigleaf', 'fern', 'hibiscus', 'scute', 'thicket', 'garland', 'banana']) for (const far of ['', 'Far', 'Dot']) { const d = DYES[n]; kinds[n + far] = d ? d.slice(1).map((c) => dye(models[n + far], d[0], c)) : [models[n + far]]; }
+  for (const far of ['', 'Far', 'Dot']) kinds['garland' + far] = kinds['garland' + far].map((m) => { const nrm = m.nrm.slice(); for (let i = 3; i < nrm.length; i += 4) nrm[i] = -max(1, nrm[i]); return { ...m, nrm }; }); // marked as something that hangs, so the wind swings it like a rope: see BEND in clay.js
   for (let k = 0; k < LOOP / CHUNK; k++) {
     const R = rng(5200 + k * 97), Q = rng(1700 + k * 149), items = [], dark = [], wet = [], side = () => (R() < 0.5 ? -1 : 1);
     const put = (n, sd, from, to, smin, smax, room, look) => {

@@ -33,7 +33,7 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
     const was = lungs.p % 1; lungs.p += dt / 6.8; const k = lungs.p % 1, v = k < 0.42 ? smooth(k / 0.42) : 1 - smooth((k - 0.50) / 0.42), left = END - G.run, still = G.mode === 'title' ? 0.35 : smooth((170 - left) / 95), loud = G.mode === 'title' ? 0.35 : 0.35 + 0.65 * smooth((190 - left) / 150);
     if (!(blow && blow.big > 0) && face.wake < 0.2) { if (k < was) sound.snore(true, loud); if (was < 0.5 && k >= 0.5) sound.snore(false, loud); }
     const to = blow ? blow.big : 0; lungs.swell += (to - lungs.swell) * ease(to > lungs.swell ? 3 : 9, dt); lungs.wind += ((blow ? blow.wind : 0) - lungs.wind) * ease(blow && blow.wind > 0 ? 14 : 3, dt);
-    shared.uHeave.value.set((0.75 + 1.75 * v) * (1 - 0.80 * still) + 1.5 * lungs.swell, 0, 0.0028, lungs.wind * (1 + 0.16 * sin(shared.uTime.value * 26)));
+    shared.uHeave.value.set((0.75 + 1.75 * v) * (1 - 0.80 * still) + 1.5 * lungs.swell, 0, 0.0028, lungs.wind * (1 + 0.13 * sin(shared.uTime.value * 11)));
   }
 
   // ---------- trees that get up and walk ----------

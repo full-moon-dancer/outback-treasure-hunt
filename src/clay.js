@@ -97,7 +97,8 @@ export const MURK = 44, MIST = `uniform float uMist; float murk(float d) { retur
 export const WAVE = 6 * 2 * Math.PI / 480; // six hills to a lap, so they join up
 export const heave = (z) => { const h = shared.uHeave.value; return h.x * (0.5 - 0.5 * Math.cos(z * WAVE + h.y)); };
 export const rise = (x, z, cam) => heave(z) - shared.uHeave.value.z * Math.min(50, Math.max(0, Math.abs(x - cam.x) - 14)) ** 2, lift = (x, z, cam) => rise(x, z, cam) - dip(x, z, cam); // how far up or down something is moved, for anything not drawn by the shaders here
-export const BEND = `uniform float uBend; uniform vec4 uHeave; vec3 bend(vec3 w) { float up = clamp(w.y - 1.2, 0.0, 9.0); vec2 q = w.xz - cameraPosition.xz; w.xz += uHeave.w * up * vec2(clamp(q.x * 0.10, -1.0, 1.0) * 0.17, 0.10); w.y -= abs(uHeave.w) * up * 0.03; float r = length(q), d = max(r - ${FLAT}.0, 0.0), e = clamp(abs(q.x) - 14.0, 0.0, 50.0); w.y += uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - uHeave.z * e * e; return w; }`;
+// Wind only ever leans things along the road, all by the same rule, so nothing is squashed or stretched. hang: vines, which are tied up at the top and swing from there, their ends the most
+export const BEND = `uniform float uBend; uniform vec4 uHeave; vec3 bend(vec3 w, float hang) { float up = hang > 0.5 ? 8.4 : clamp(w.y - 1.2, 0.0, 9.0); vec2 q = w.xz - cameraPosition.xz; w.z += uHeave.w * 0.11 * (up + hang * 1.5 * max(9.4 - w.y, 0.0)); w.y -= abs(uHeave.w) * up * 0.03; float r = length(q), d = max(r - ${FLAT}.0, 0.0), e = clamp(abs(q.x) - 14.0, 0.0, 50.0); w.y += uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - uHeave.z * e * e; return w; } vec3 bend(vec3 w) { return bend(w, 0.0); }`;
 
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
@@ -132,7 +133,7 @@ void main() {
   vN = normalize(mat3(m) * nor);
   vC = col.rgb * col.rgb * uTint;
   #ifndef UP
-    w.xyz = bend(w.xyz);
+    w.xyz = bend(w.xyz, nrm.w < 0.0 ? 1.0 : 0.0);
   #endif
   vV = cameraPosition - w.xyz;
   #ifdef BACKDROP
@@ -140,7 +141,7 @@ void main() {
   #else
     float fog = smoothstep(60.0, 260.0, length(vV)) * (0.10 + 0.34 * uStorm); fog = max(fog, murk(length(vV))); // hardly any haze: clay keeps its colour however far away it is
   #endif
-  vS = vec3(col.a, nrm.w, fog);
+  vS = vec3(col.a, abs(nrm.w), fog); /* less than nothing marks a vine */
   #ifdef GROUND
     vUv = w.xz * 0.05; // (bending leaves x and z alone)
   #else
