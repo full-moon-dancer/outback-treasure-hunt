@@ -229,7 +229,7 @@ async function start() {
   // ---------- one tick of the game ----------
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e3 = new THREE.Euler(), p3 = V(), s3 = V(), hand = V(), dir = V(), DOWN = V(0, -1, 0), look = V(), camAt = V(), camLook = V(), at = V();
   const put = (mesh, i, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { mesh.setMatrixAt(i, m4.compose(p3.set(x, y, z), q.setFromEuler(e3.set(rx, ry, rz)), s3.set(sx, sy, sz))); };
-  const FOLLOW = 0.55; // how much the camera slides across with the ute
+  const FOLLOW = 0.5; // how much the camera slides across with the ute
 
   function step(dt) {
     G.time += dt; shared.uTime.value = G.time; readPad(dt);
@@ -239,14 +239,16 @@ async function start() {
     G.speed += (go - G.speed) * ease(G.slowT > 0 || go < calm ? 7 : 1.7, dt); if (go === 0 && G.speed < 0.05) G.speed = 0;
     if (leap >= 0) G.speed = leap < 1 ? 7 : 0;
     // where should the ute be across the road?
-    let want = 1.2 * sin(G.time * 0.5);
+    let want = 1.2 * sin(G.time * 0.5), push = null; // push: how hard the stick is held over
     if (steering) {
       if (G.mode === 'drive' && (keys.l || keys.r) && G.stage === 'go') { ptr.x = clamp(ptr.x + (keys.r - keys.l) * dt * 1.4, -0.75, 0.75); ptr.seen = true; }
-      if (stick.x) { want = G.o + stick.x * 3; ptr.steer = false; } else if (G.mode === 'drive' && ptr.seen && ptr.steer !== false) want = ptr.x * camera.aspect * 0.4245 * 10.5 / (1 - FOLLOW); else want = stick.on ? G.o : 0; // ends up under the pointer
-      want = clamp(want, -7.2, 7.2);
+      if (stick.x) { push = Math.sign(stick.x) * Math.pow(abs(stick.x), 1.4); want = G.o + push * 3; ptr.steer = false; } else if (G.mode === 'drive' && ptr.seen && ptr.steer !== false) want = ptr.x * camera.aspect * 0.4245 * 10.5 / (1 - FOLLOW); else { want = stick.on ? G.o : 0; if (stick.on) push = 0; } // ends up under the pointer
+      want = clamp(want, -level.edge(-1), level.edge(1));
     }
-    if (playing) want = level.drift(want);
-    const w0 = steering && G.stage === 'go' ? 6.5 : 2.4, acc = w0 * w0 * (want - G.o) - 2 * w0 * G.vo;
+    const mine = want; if (playing) want = level.drift(want); const free = steering && G.stage === 'go' && want === mine;
+    // Small hands: glide rather than snap. The stick sets how fast the ute slides across; the pointer sets where it ends up.
+    let acc; if (free && push !== null) { const v = clamp(push * 6.5, (-level.edge(-1) - G.o) * 3, (level.edge(1) - G.o) * 3); acc = (v - G.vo) * (abs(v) < abs(G.vo) ? 8 : 5); }
+    else { const w0 = free ? 4.4 : steering && G.stage === 'go' ? 6.5 : 2.4, slide = (want - G.o) * w0 / 2; acc = ((free ? clamp(slide, -7.5, 7.5) : slide) - G.vo) * 2 * w0; }
     G.vo = clamp(G.vo + acc * dt, -11, 11); if (G.stage === 'go' || leap >= 0) G.o += G.vo * dt; else G.vo = 0; G.s += G.speed * dt; G.run += G.speed * dt;
     if (G.s > LOOP) { G.s -= LOOP; if (!playing) G.run -= LOOP; G.nextS -= LOOP; for (const c of coins) { if (c.s !== AWAY) c.s -= LOOP; if (c.from) c.from.z += LOOP; } for (const l of [dust, gold, drops]) for (const d of l) d.z += LOOP; }
     if (G.y > 0 || G.vy > 0) { G.vy -= 17 * dt; G.y += G.vy * dt; if (G.y <= 0) { G.y = 0; if (G.vy < -2.4) { G.vy *= -0.38; G.y = 0.01; sound.thud(); if (abs(G.o) < ROAD && !G.wet) act.puffs(at.set(roadX(G.s) + G.o, 0, -G.s + 1), 5); } else G.vy = 0; } }

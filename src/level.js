@@ -136,7 +136,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
 
   // ---------- the treasure chest ----------
   const box = new THREE.Group(), lid = new THREE.Group(); scene.add(box); box.scale.setScalar(CHEST_K); box.add(lid); lid.position.set(0, 1.4, -1);
-  mesh('chestBase', clay({ lump: 0.45, freq: 0.7 }), box); mesh('chestLid', clay({ lump: 0.45, freq: 0.7 }), lid); const cShade = shade('chest', CHEST_K);
+  const tub = mesh('chestBase', clay({ lump: 0.45, freq: 0.7 }), box); tub.geometry.computeBoundingBox(); const wide = tub.geometry.boundingBox.max.x * CHEST_K, deep = tub.geometry.boundingBox.max.z * CHEST_K; mesh('chestLid', clay({ lump: 0.45, freq: 0.7 }), lid); const cShade = shade('chest', CHEST_K);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: blob }, k: { value: 0 } },
     vertexShader: 'varying vec3 vT; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vT = vec3(uv, w.y); gl_Position = projectionMatrix * viewMatrix * w; }', // it fades out before it reaches the ground, which would cut it off in a straight line
     fragmentShader: 'uniform sampler2D map; uniform float k; varying vec3 vT; void main(){ gl_FragColor = vec4(vec3(1.0, 0.8, 0.4) * texture2D(map, vT.xy).r * k * smoothstep(0.1, 1.5, vT.z), 1.0); }' }));
@@ -158,6 +158,9 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     box.position.set(x, y, z); box.rotation.z = tilt; cShade.position.x = x; cShade.position.z = z;
     glow.position.set(x, 2.4, z - 0.2); glow.quaternion.copy(camera.quaternion); const g = min(1, chest.lid) * (1 + 0.08 * sin(t * 9)); glow.scale.set(9 * g, 9 * g, 1); glow.material.uniforms.k.value = 0.75 * min(1, chest.lid);
     petals.forEach((p) => { p.t += dt; const low = 0.16; if (p.y > low || p.vy > 0) { p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.w * dt; if (p.y < low) { p.y = low; p.vy = p.vy < -3 ? -p.vy * 0.35 : 0; p.vx *= 0.5; p.vz *= 0.5; if (!p.vy) { p.vx = p.vz = 0; } } } });
+    petals.forEach((a, i) => { if (a.vy > 0) return; const R = 0.8 * a.k, e = ease(7, dt); // on the way down, each flower drifts to a spot of its own
+      for (let j = 0; j < i; j++) { const c = petals[j]; if (c.vy > 0) continue; let dx = a.x - c.x, dz = a.z - c.z; const gap = R + 0.8 * c.k, d = Math.hypot(dx, dz) || 0.01; if (d >= gap) continue; const s = (gap - d) / d * 0.5 * e; dx = (dx || 0.01) * s; dz *= s; a.x += dx; a.z += dz; c.x -= dx; c.z -= dz; }
+      const px = wide + R - abs(a.x), pz = deep + R - abs(a.z); if (px > 0 && pz > 0) { if (px < pz) a.x += (a.x < 0 ? -px : px) * e * 1.6; else a.z += (a.z < 0 ? -pz : pz) * e * 1.6; } });
     blooms.forEach((b, j) => { for (let i = 0; i < PER; i++) { const p = petals[i * 3 + j]; if (!p) m4.makeScale(0, 0, 0); else { const rest = p.y <= 0.17 ? 1 : 0; p.flat = (p.flat || 0) + (rest - (p.flat || 0)) * ease(8, dt); m4.compose(tmp.set(x + p.x, p.y, z + p.z), q.setFromEuler(e.set(-1.35 * p.flat, 0, p.r)), sc.setScalar(p.k * min(1, p.t * 6))); } b.setMatrixAt(i, m4); } b.instanceMatrix.needsUpdate = true; });
   }
 
@@ -180,6 +183,10 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
       if (G.stage !== 'go') return 0; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
       if (G.lost) for (const k of STALLS) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(CHEST_STOP + 0.2); return v;
     },
+    edge(side) { // how far across the ute may go: wide open, but narrower beside the stall, the dinosaur and the river
+      let e = 8.8; const near = (at, half, cap) => { const d = abs(at - G.run) - half; if (d < 28) e = min(e, mix(cap, 8.8, smooth(clamp(d / 28, 0, 1)))); };
+      for (const k of STALLS) if (side > 0) near(k.at, 5, 5); for (const d of DINOS) if (d.side === side) near(d.at, 9, 7.2); for (const r of RIVERS) near(r.at, 9, 7.2); return e;
+    },
     drift(o) {
       if (G.run > END - 45) return 0; if (G.lost) for (const k of STALLS) if (abs(k.at - 6 - G.run) < 16) return 1.2; if (G.mode !== 'collect') return o;
       DINOS.forEach((d, i) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * (G.plan.hat === i ? 2 : 3.5); });
@@ -192,7 +199,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     camera(pos, look) {
       if (shop) { pos.set(X(shop.q.at) + 4.9, 4.0, Z(shop.q.at) + 12.4); look.set(X(shop.q.at) + 6.4, 2.35, Z(shop.q.at)); return true; }
       if (cut && cut.t < SHUT + 0.15) { pos.set(X(G.run) + G.o + 8.2, 4.2, Z(G.run) + 6.2); look.set(X(G.run) + G.o - 0.3, 1.2, Z(G.run) + 0.2); return true; }
-      if (G.stage !== 'go' && G.stage !== 'shop') { const x = X(END), z = Z(END); pos.set(x + 9.6, 5, z + 16.2); look.set(x - 1.2, G.stage === 'end' ? 3.4 : 2.3, z + 3); return true; }
+      if (G.stage !== 'go' && G.stage !== 'shop') { const x = X(END), z = Z(END); pos.set(x + 9.6, 5, z + 16.2); look.set(x - 1.2, G.stage === 'end' ? 4.2 : 2.3, z + 3); return true; }
       return false;
     },
     hint(out) { // where a little hand should point, if anywhere

@@ -72,12 +72,12 @@ export function buildWorld(scene, models, shadowMap) {
       }
     };
     const side = () => (R() < 0.5 ? -1 : 1), pick = (a) => a[Math.floor(R() * a.length)];
-    for (let i = 0; i < 6; i++) put(pick(['gum1', 'gum2', 'gum3']), i % 2 ? 1 : -1, 11, 52, 0.85, 1.2);
-    for (let i = 0; i < 13; i++) put('spinifex', side(), 6.4, 34, 0.8, 1.45, 3);
-    for (let i = 0; i < 4; i++) put(pick(['rock1', 'rock2']), i % 2 ? 1 : -1, 6.6, 26, 0.7, 1.7);
-    put('mound', side(), 9, 24, 0.9, 1.3);
+    for (let i = 0; i < 6; i++) put(pick(['gum1', 'gum2', 'gum3']), i % 2 ? 1 : -1, 12, 52, 0.85, 1.2);
+    for (let i = 0; i < 13; i++) put('spinifex', side(), 11, 34, 0.8, 1.45, 3);
+    for (let i = 0; i < 4; i++) put(pick(['rock1', 'rock2']), i % 2 ? 1 : -1, 12.8, 28, 0.7, 1.7);
+    put('mound', side(), 13, 26, 0.9, 1.3);
     for (let i = 0; i < 26; i++) { // little stones along the edge make it feel fast
-      const d = R() * CHUNK, s = k * CHUNK + d, sd = side(), o = sd * (ROAD + 0.5 + R() * R() * 5), q = 0.12 + R() * 0.24, c = R() < 0.5 ? [205, 98, 62] : [240, 188, 138]; if (Math.abs(s - RIVER) < 13) continue;
+      const d = R() * CHUNK, s = k * CHUNK + d, sd = side(), o = sd * (ROAD + 0.5 + R() * R() * 6.5), q = 0.12 + R() * 0.24, c = R() < 0.5 ? [205, 98, 62] : [240, 188, 138]; if (Math.abs(s - RIVER) < 13) continue;
       items.push({ n: 'crumb', c, x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
     const g = new THREE.Group();
