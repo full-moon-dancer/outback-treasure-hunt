@@ -1,6 +1,6 @@
 // Weather: most drives are sunny, but now and then it rains, or storms, for the whole level.
 import * as THREE from 'three';
-import { clay, geometry, glue, shared, lin, FOG } from './clay.js';
+import { clay, geometry, glue, shared, lin, FOG, BEND } from './clay.js';
 import { saved, keep } from './saved.js';
 import * as sound from './sound.js';
 
@@ -15,11 +15,11 @@ const DEEP = 40; // rain repeats every 40 metres, which fits the 480 metre loop 
 function many(model, count, vertex) {
   const shape = geometry(model), g = new THREE.InstancedBufferGeometry(); g.index = shape.index; g.setAttribute('position', shape.attributes.position); g.setAttribute('nrm', shape.attributes.nrm); g.instanceCount = count;
   const s = new Float32Array(count * 4); let n = 11; for (let i = 0; i < s.length; i++) { n = (n * 16807) % 2147483647; s[i] = i % 4 === 3 ? ((i - 3) / 4 + 0.5) / count : n / 2147483647; } g.setAttribute('seed', new THREE.InstancedBufferAttribute(s, 4));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uL: shared.uL, uSunC: shared.uSunC, uSkyC: shared.uSkyC, uGndC: shared.uGndC, uFogC: shared.uFogC, uDent: shared.uDent, uRain: { value: 0 } },
-    vertexShader: `attribute vec4 seed, nrm; uniform float uTime, uRain; varying vec3 vN, vC; varying vec2 vT; varying float vF;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uL: shared.uL, uSunC: shared.uSunC, uSkyC: shared.uSkyC, uGndC: shared.uGndC, uFogC: shared.uFogC, uDent: shared.uDent, uBend: shared.uBend, uRain: { value: 0 } },
+    vertexShader: `attribute vec4 seed, nrm; uniform float uTime, uRain; varying vec3 vN, vC; varying vec2 vT; varying float vF; ${BEND}
       vec2 around(vec2 p){ return vec2(mod(p.x - cameraPosition.x, 40.0) - 20.0 + cameraPosition.x, mod(p.y - cameraPosition.z, ${DEEP}.0) - 35.0 + cameraPosition.z); }
       mat2 turn(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-      void main(){ vec3 w, N = nrm.xyz; ${vertex} vN = N; vT = (position.xy + position.zz * vec2(0.55, 0.45)) * 0.17 + seed.xz * 7.0; float shade = fract(seed.y * 23.0); vC = mix(vec3(0.055, 0.21, 0.44), vec3(0.13, 0.36, 0.58), shade); vF = smoothstep(70.0, 270.0, distance(w, cameraPosition)) * 0.92; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+      void main(){ vec3 w, N = nrm.xyz; ${vertex} vN = N; vT = (position.xy + position.zz * vec2(0.55, 0.45)) * 0.17 + seed.xz * 7.0; float shade = fract(seed.y * 23.0); vC = mix(vec3(0.055, 0.21, 0.44), vec3(0.13, 0.36, 0.58), shade); vF = smoothstep(60.0, 260.0, distance(w, cameraPosition)) * 0.44; w = bend(w); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `uniform sampler2D uDent; uniform vec3 uL, uSunC, uSkyC, uGndC, uFogC; varying vec3 vN, vC; varying vec2 vT; varying float vF;
       void main(){ vec4 t = texture2D(uDent, vT); vec3 N = normalize(normalize(vN) + vec3(0.5 - t.x, 0.5 - t.y, t.x - 0.5) * 1.5); vec3 sun = clamp(dot(N, uL) * vec3(0.74, 0.80, 0.83) + vec3(0.26, 0.20, 0.17), 0.0, 1.0);
       vec3 c = vC * (0.80 + 0.4 * t.z) * (uSunC * sun * 1.25 + mix(uGndC, uSkyC, N.y * 0.5 + 0.5) + 0.07); gl_FragColor = vec4(sqrt(mix(c, uFogC, vF)), 1.0); }` }));
@@ -38,7 +38,7 @@ export function buildWeather({ scene, M, world, camera }) {
     mat2 spin = turn(h.x * 40.0); vec3 p = position; p.xz = spin * p.xz; N.xz = spin * N.xz; w = vec3(q.x, 0.02, q.y) + vec3(p.x, p.y * tall, p.z) * k;`);
 
   // a blanket of heavy clay clouds, three rows deep, that fills the sky ahead. All one piece, so it is quick to draw
-  const far = new THREE.Group(), grey = clay({ backdrop: true, round: true, lump: 0.7, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const far = new THREE.Group(), grey = clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
   for (const [r, h, k, step] of [[215, 33, 1.75, 0.15], [170, 32.5, 1.6, 0.17], [128, 31, 1.35, 0.20]]) for (let a = -1.75 + R() * 0.1; a < 1.75; a += step * (0.85 + 0.3 * R())) { const d = r + R() * 14, y = h + (R() - 0.5) * 5; puffs.push({ m: M[R() < 0.5 ? 'cloud1Far' : 'cloud2Far'], x: sin(a) * d, y, z: -cos(a) * d, s: k * (0.85 + 0.4 * R()), r: -a + (R() - 0.5) * 0.5, tint: 0.80 + R() * 0.2 }); }
   const bank = new THREE.Mesh(geometry(glue(puffs)), grey); bank.frustumCulled = false;
 
@@ -57,7 +57,7 @@ export function buildWeather({ scene, M, world, camera }) {
     shared.uSkyC.value.addScalar(flash * 0.30); shared.uSunC.value.addScalar(flash * 0.16); shared.uStorm.value = cloud; shared.uFlash.value = flash; shared.uShade.value = 1 - 0.55 * cloud; shared.uWet.value = wet; grey.uniforms.uGlow.value = 0.03 + 0.22 * flash;
     const w = 1 - 0.30 * wet; world.ground.uniforms.uTint.value.set(w, w * 0.99, 1 - 0.24 * wet); const c = 1 - 0.5 * cloud; world.clouds.uniforms.uTint.value.set(c, c, c * 1.04);
   };
-  const set = (kind) => { S.kind = kind; S.cloud = kind === 'sun' ? 0 : kind === 'storm' ? 1 : 0.78; S.wet = kind === 'sun' ? 0 : 1; S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); world.sun.visible = S.wet === 0; };
+  const set = (kind) => { S.kind = kind; S.cloud = kind === 'sun' ? 0 : kind === 'storm' ? 1 : 0.78; S.wet = kind === 'sun' ? 0 : 1; S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); };
   return {
     S,
     plan(playing) { // called at the start of each drive: whatever is picked lasts until the end of it
@@ -70,7 +70,7 @@ export function buildWeather({ scene, M, world, camera }) {
       // lightning: one soft glow at a time, at least eight seconds apart, and the thunder follows a moment later
       S.flash += dt; if (S.kind === 'storm' && (S.next -= dt) <= 0) {
         S.next = 8 + random() * 7; S.flash = 0; S.boom = 0.9 + random() * 0.9; camera.getWorldDirection(aim); const a = Math.atan2(aim.x, -aim.z) + (random() - 0.5) * 0.75, tall = 36, r = 176, w = tall * (1.15 + random() * 0.3), one = random() < 0.5; // somewhere you can see it
-        strike.position.set(sin(a) * r, -1, -cos(a) * r); strike.rotation.y = -a; strike.scale.set(random() < 0.5 ? -w : w, tall, w); bolts.forEach((b, i) => { b.visible = (i === 0) === one; });
+        strike.position.set(sin(a) * r, -0.075 * r, -cos(a) * r); strike.rotation.y = -a; strike.scale.set(random() < 0.5 ? -w : w, tall + 0.075 * r - 1, w); bolts.forEach((b, i) => { b.visible = (i === 0) === one; });
       }
       if (S.boom > 0 && (S.boom -= dt) <= 0) sound.thunder(0.9);
       const f = S.flash, glow = f < 0.12 ? smooth(f / 0.12) : Math.exp(-(f - 0.12) * 4.2); hot.uDown.value = smooth(f / 0.13) * (f < 0.5 ? 1.1 : max(0, 1.1 * (1 - smooth((f - 0.5) / 0.3))));

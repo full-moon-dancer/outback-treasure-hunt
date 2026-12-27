@@ -4,7 +4,7 @@ import { LIGHT } from './baked.js';
 
 const lin = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return new THREE.Vector3(c[0] * c[0], c[1] * c[1], c[2] * c[2]); };
 export { lin };
-export const SUN_DIR = new THREE.Vector3(Math.sin(0.42), 0.17, -Math.cos(0.42)).normalize(); // where the big sun sits in the sky
+export const SUN_DIR = new THREE.Vector3(Math.sin(1.08), 0.1, -Math.cos(1.08)).normalize(); // the sky glows from here: off to the right, the side the light and shadows come from
 export const FOG = '#f2b067';
 
 export const shared = {
@@ -17,6 +17,7 @@ export const shared = {
   uFogC: { value: lin(FOG) },
   uTex: { value: null },
   uDent: { value: null }, // thumb dents, see makeDentTexture
+  uBend: { value: 0 }, // how much the land curves away, see BEND
   uSoft: { value: null }, // the same, small and blurred: brush marks for the sky
   uTime: { value: 0 },
   uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
@@ -76,9 +77,15 @@ export function makeDentTexture() {
   const sky = new THREE.DataTexture(e, n, n, THREE.RGBAFormat); sky.wrapS = sky.wrapT = THREE.RepeatWrapping; sky.magFilter = sky.minFilter = THREE.LinearFilter; sky.needsUpdate = true; shared.uSoft.value = sky; return t;
 }
 
+// A clay set is small. The tabletop curves away, so the far land dips out of sight behind a close horizon, and trees, the river
+// and the dinosaur rise up from behind it in full colour as you drive. (Computer games hide the far edge in fog, and it shows.)
+export const FLAT = 25, CURVE = 0.00036; // level this far from the camera, then curving
+export const dip = (x, z, cam) => CURVE * Math.max(0, Math.hypot(x - cam.x, z - cam.z) - FLAT) ** 2;
+export const BEND = `uniform float uBend; vec3 bend(vec3 w) { float d = max(distance(w.xz, cameraPosition.xz) - ${FLAT}.0, 0.0); w.y -= uBend * d * d; return w; }`;
+
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
-uniform vec3 uTint; uniform float uFreq, uHaze, uTime;
+uniform vec3 uTint; uniform float uFreq, uHaze, uTime, uStorm;
 invariant gl_Position; // so pieces drawn in different ways still meet exactly, with no pinholes between them
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef ROUND
@@ -87,6 +94,7 @@ varying vec3 vO; varying vec3 vM;
 #ifdef NECK
 uniform vec3 uP[4];
 #endif
+${BEND}
 void main() {
   mat4 m = modelMatrix; vec3 pos = position, nor = nrm.xyz;
   #ifdef NECK // wrap a straight 8 metre tube around a curve
@@ -106,15 +114,18 @@ void main() {
   #endif
   vN = normalize(mat3(m) * nor);
   vC = col.rgb * col.rgb * uTint;
+  #ifndef UP
+    w.xyz = bend(w.xyz);
+  #endif
   vV = cameraPosition - w.xyz;
   #ifdef BACKDROP
-    float fog = uHaze;
+    float fog = uHaze + 0.22 * uStorm;
   #else
-    float fog = smoothstep(70.0, 270.0, length(vV)); fog = fog * 0.92;
+    float fog = smoothstep(60.0, 260.0, length(vV)) * (0.10 + 0.34 * uStorm); // hardly any haze: clay keeps its colour however far away it is
   #endif
   vS = vec3(col.a, nrm.w, fog);
   #ifdef GROUND
-    vUv = w.xz * 0.05;
+    vUv = w.xz * 0.05; // (bending leaves x and z alone)
   #else
     vUv = vec2(position.x - position.z * 0.3, position.y - position.z * 0.9) * uFreq; // laid on from above and behind, where it is seen from, so dents stay round
   #endif
@@ -207,7 +218,7 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, haze = 0.3, tracks = false, foam = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -218,23 +229,24 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (paint) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; }
   if (round) m.defines.ROUND = 1;
   if (backdrop) m.defines.BACKDROP = 1;
+  if (up) m.defines.UP = 1; // hangs in the sky, so it doesn't sink with the land
   if (tracks) m.defines.TRACKS = 1;
   if (foam) m.defines.FOAM = 1;
   return m;
 }
 
-// soft dark patches laid on the ground. They count as solid, so they can be painted straight after the ground and before
+// soft dark patches laid on the ground, fading out before the land dips out of sight. They count as solid, so they can be painted straight after the ground and before
 // whatever stands on them (see the note about painting order in world.js)
 export function shadowMaterial(map, strength = 0.62) {
   return new THREE.ShaderMaterial({
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, // darkens the clay underneath, so its dents still show. The picture itself must stay solid, or the page shows through
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade },
-    vertexShader: /* glsl */`varying vec3 vT; void main(){ mat4 m = modelMatrix;
+    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uBend: shared.uBend },
+    vertexShader: /* glsl */`varying vec3 vT; ${BEND} void main(){ mat4 m = modelMatrix;
       #ifdef USE_INSTANCING
         m = m * instanceMatrix;
       #endif
-      vec4 w = m * vec4(position,1.0); vT = vec3(uv, 1.0 - smoothstep(60.0, 200.0, length(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      vec4 w = m * vec4(position,1.0); float edge = sqrt(max(cameraPosition.y, 1.0) / max(uBend, 1e-5) + 625.0); vT = vec3(uv, 1.0 - smoothstep(0.7, 0.97, length(cameraPosition.xz - w.xz) / edge)); w.xyz = bend(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; varying vec3 vT; void main(){ gl_FragColor = vec4(mix(vec3(1.0), vec3(0.36, 0.15, 0.27), texture2D(map, vT.xy).r * k * uShade * vT.z), 1.0); }`,
   });
 }
@@ -254,7 +266,7 @@ export function skyMesh() {
         c = mix(c, vec3(0.725,0.690,0.625), smoothstep(0.05, 0.14, y));
         c = mix(c, vec3(0.440,0.655,0.735), smoothstep(0.115, 0.215, y));
         c = mix(c, vec3(0.285,0.615,0.755), smoothstep(0.20, 0.40, y));
-        float s = max(dot(d, uSunDir), 0.0); s *= s; s *= s; s *= s; c += vec3(0.13, 0.075, 0.01) * s * s; // paler clay around the sun
+        float s = 0.5 + 0.5 * dot(d, uSunDir); s *= s; s *= s * s; c = mix(c, vec3(1.0, 0.885, 0.63), s * (1.0 - 0.62 * smoothstep(0.02, 0.55, y))); // no sun, just a warm glow painted on the side the light comes from
         c = mix(c, mix(sqrt(uFogC), vec3(0.36, 0.39, 0.49), smoothstep(0.0, 0.30, y)), uStorm * 0.94) + uFlash * vec3(0.20, 0.19, 0.24); // clouds over; lightning glows softly
         c *= 1.0 + dot(vec2(0.5) - t.xy, vec2(-0.5, 0.86)) * 0.11 + (t.z - 0.55) * 0.05;
         gl_FragColor = vec4(c, 1.0);

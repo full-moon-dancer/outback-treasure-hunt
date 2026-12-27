@@ -9,7 +9,7 @@ export const C = {
   teal: '#189a93', alloy: '#c3c3d2', dark: '#2f2a48', tyre: '#37303a', hub: '#e9e4ec', red: '#ea2a20', cream: '#f6ecdd',
   seat: '#8a5a3c', shirt: '#dd2f26', navy: '#2c2f5c', skin: '#f3b48e', cheek: '#ee8a76', hair: '#5d3520', hat: '#a96a35', band: '#4a2c1c',
   yellow: '#f4bd1e', gold: '#f7bb1c', goldDeep: '#d98f0c', black: '#1d1820', bark: '#f0dcc0', barkPink: '#d9a583', leaf: '#7f9f4c', leafCool: '#8aa86a',
-  dino: '#6fae45', dinoDark: '#4f8f38', dinoBelly: '#a9cf6d', shark: '#74808f', wood: '#9a5a2c', woodDark: '#7c4522', pink: '#f27fb2', purple: '#9b6bd3', blue: '#4b9be0', tongue: '#ec7f8c', spin: '#cdb552', spinTip: '#e6d58a', rock: '#efb888', rockRed: '#cf6a43', mound: '#c9592f', hill: '#e0704a', hillFar: '#df7f58', hillPale: '#ec8d5e', sand: '#ff9d5c', sandDeep: '#f58c4e', cloud: '#fbe0cc', orange: '#f58a1f',
+  dino: '#6fae45', dinoDark: '#4b8f3a', dinoBelly: '#a9cf6d', shark: '#74808f', wood: '#9a5a2c', woodDark: '#7c4522', pink: '#f27fb2', purple: '#9b6bd3', blue: '#4b9be0', tongue: '#ec7f8c', spin: '#cdb552', spinTip: '#e6d58a', rock: '#efb888', rockRed: '#cf6a43', mound: '#c9592f', hill: '#e0704a', hillFar: '#df7f58', hillPale: '#ec8d5e', sand: '#ff9d5c', sandDeep: '#f58c4e', cloud: '#fbe0cc', orange: '#f58a1f',
   cape: '#ff9a1c', tray: '#c3c3d1', ...WEAR,
 };
 const c3 = (c) => (typeof c === 'string' ? hex(C[c] || c) : c);
@@ -210,41 +210,43 @@ const mound = () => [part('mound', lumpy(blend(0.16, limb([0, 0, 0], [0.05, 1.5,
 // layers of clay in three oranges, rolled out and laid one on another
 const layers = (y, x, z, tall, seed) => y / tall + 0.22 * noise(x / tall * 0.28 + seed, 3, z / tall * 0.28);
 const hill = (seed, w, h, d) => () => { const tall = 4.6, tones = ['hill', 'mound', 'hillPale'].map(c3); return [part((x, y, z) => { const u = layers(y, x, z, tall, seed), i = Math.floor(u), f = Math.min(1, Math.max(0, (u - i - 0.78) / 0.22)), k = [0, 2, 0, 1, 0, 2, 1, 0], A = tones[k[((i % 8) + 8) % 8]], B = tones[k[(((i + 1) % 8) + 8) % 8]]; return A.map((v, n) => tones[0][n] * 0.35 + 0.65 * (v + (B[n] - v) * f)); },
-  (() => { const s = lumpy(blend(5, egg([0, 0, 0], [w, h, d]), egg([w * 0.62, 0, d * 0.3], [w * 0.55, h * 0.62, d * 0.6]), egg([-w * 0.66, 0, -d * 0.1], [w * 0.5, h * 0.5, d * 0.6])), 1.3, 0.07, seed); return { b: s.b, f: (x, y, z) => { const u = layers(y, x, z, tall, seed), e = Math.abs(u - Math.round(u)); return s.f(x, y, z) + 0.55 * Math.exp(-e * e * 70); } }; })(), 1.5, 0.22, { care: 1.6, reach: 14, start: 0.5, far: 60 })]; };
-const dune = () => [part((x, y, z) => { const p = c3('sand'), q = c3('sandDeep'), t = Math.min(1, Math.max(0, 0.35 + 0.6 * noise(x * 0.2, 1, z * 0.3))); return p.map((v, i) => v + (q[i] - v) * t); }, lumpy(blend(1.6, egg([0, -0.25, 0], [9, 2.0, 4.6]), egg([6, -0.3, 1.6], [6, 1.5, 3.6]), egg([-6.5, -0.3, -0.8], [5, 1.25, 3.2])), 0.16, 0.3, 4), 0.42, 0.07, { reach: 4, start: 0.1, far: 14 })];
+  (() => { const s = lumpy(blend(5, egg([0, 0, 0], [w, h, d]), egg([w * 0.62, 0, d * 0.3], [w * 0.55, h * 0.62, d * 0.6]), egg([-w * 0.66, 0, -d * 0.1], [w * 0.5, h * 0.5, d * 0.6])), 1.3, 0.07, seed); return { b: s.b, f: (x, y, z) => { const u = layers(y, x, z, tall, seed), e = Math.abs(u - Math.round(u)); return s.f(x, y, z) + 0.55 * Math.exp(-e * e * 70); } }; })(), 1.4, 0.12, { care: 1.6, reach: 14, start: 0.5, far: 60 })]; };
+const dune = () => [part((x, y, z) => { const p = c3('sand'), q = c3('sandDeep'), t = Math.min(1, Math.max(0, 0.35 + 0.6 * noise(x * 0.2, 1, z * 0.3))); return p.map((v, i) => v + (q[i] - v) * t); }, // a fat blob of clay sitting on the ground, bulging over its own edge
+  lumpy(blend(1.1, egg([0, 0.25, 0], [7.6, 2.0, 3.9]), egg([5.4, 0.2, 1.5], [5.0, 1.4, 3.0]), egg([-5.6, 0.18, -0.7], [4.6, 1.15, 2.8])), 0.2, 0.34, 4), 0.42, 0.06, { reach: 4, start: 0.1, far: 14, care: 2 })];
 // lightning: a hand-rolled forked strand, thick at the cloud and pointed at the ground, one unit tall
 const strike = (seed, turns, forks) => () => { const at = (list, r0, r1) => list.slice(1).map((p, i) => limb([...list[i], 0], [...p, 0], r0 + (r1 - r0) * i / (list.length - 1), r0 + (r1 - r0) * (i + 1) / (list.length - 1))); return [part('#ffd84d', lumpy(blend(0.012, ...at(turns, 0.030, 0.011), ...forks.flatMap((f) => at(f, 0.017, 0.007))), 0.0035, 22, seed), 0.008, 0.0009, { floats: true })]; };
 const bolt1 = strike(1, [[0.02, 1.02], [-0.05, 0.86], [0.035, 0.80], [-0.075, 0.60], [0.015, 0.53], [-0.06, 0.33], [0.02, 0.27], [-0.03, 0]], [[[0.035, 0.80], [0.13, 0.67], [0.10, 0.62], [0.20, 0.46], [0.18, 0.41], [0.235, 0.30]], [[-0.075, 0.60], [-0.16, 0.50], [-0.14, 0.45], [-0.215, 0.31]], [[0.015, 0.53], [0.075, 0.41], [0.06, 0.36], [0.10, 0.22]]]);
 const bolt2 = strike(2, [[-0.03, 1.02], [0.06, 0.88], [-0.01, 0.80], [0.085, 0.64], [0.02, 0.57], [0.10, 0.36], [0.045, 0.30], [0.08, 0]], [[[-0.01, 0.80], [-0.10, 0.70], [-0.075, 0.64], [-0.18, 0.48], [-0.16, 0.42], [-0.23, 0.24]], [[0.085, 0.64], [0.17, 0.53], [0.15, 0.48], [0.21, 0.35]], [[-0.075, 0.64], [-0.045, 0.52], [-0.075, 0.42]]]);
 const cloud = (seed) => () => [part('cloud', lumpy(blend(1.2, egg([0, 0, 0], [5, 3, 2.6]), egg([4.4, 1.2, 0], [3.6, 3.4, 2.5]), egg([-4.2, -0.4, 0], [3.2, 2.2, 2.2]), ...(seed > 1 ? [egg([8, -0.3, 0], [2.6, 2, 2])] : [])), 0.35, 0.5, seed), 0.55, 0.1, { reach: 6, start: 0.2, far: 14, floats: true })];
 const puff = () => [part('#ffffff', lumpy(blend(0.06, ball([0, 0, 0], 0.55), ball([0.46, 0.1, 0.12], 0.4), ball([-0.42, 0.16, -0.14], 0.42), ball([0.05, -0.12, 0.45], 0.36), ball([0.08, 0.42, 0.02], 0.38), ball([-0.12, 0.05, -0.5], 0.33)), 0.03, 2.5), 0.11, 0.032, { care: 2 })];
-// the sun: a big ball of pale yellow clay squashed flat with the palm of a hand
-const sun = () => [part((x, y, z) => { const p = c3('#ffe38c'), q = c3('#ffc95e'), t = Math.min(1, Math.max(0, (Math.hypot(x, y) - 0.72) * 3 + 0.35 * noise(x * 2, y * 2, 1))); return p.map((v, i) => v + (q[i] - v) * t); }, lumpy(egg([0, 0, 0], [1, 0.97, 0.24]), 0.05, 1.9, 2), 0.075, 0.006, { floats: true, care: 2 })];
 // a ring of little foam balls, squashed together round the shark's fin
 const foam = () => [part('#b9dcec', only(blend(0.05, ...Array.from({ length: 13 }, (_, i) => { const a = i / 13 * Math.PI * 2, k = 1 + 0.12 * Math.sin(i * 2.9); return egg([Math.cos(a) * 0.52 * k, 0.03, 0.1 + Math.sin(a) * 1.42 * k], [0.2 + 0.05 * Math.sin(i * 4.1), 0.17 + 0.06 * Math.sin(i * 2.3), 0.25]); })), box([0, 0.5, 0], [2, 0.54, 3], 0.01)), 0.07, 0.016, { care: 2.4 }),
   part('#8fcdea', only(join(...mir(1).map((s) => path([[s * 0.42, 0.0, 1.5], [s * 0.8, 0.02, 2.4], [s * 1.35, 0, 3.4]], [0.12, 0.15, 0.04], 0.05))), box([0, 0.5, 2], [2, 0.54, 3], 0.01)), 0.07, 0.016, { care: 2.4 })];
-// rays of light for the treasure chest: rolled strips of yellow clay in a fan
-const rays = () => Array.from({ length: 2 }, (_, j) => part(j ? '#f08a1c' : '#f6b81f', join(...Array.from({ length: 13 }, (_, i) => i).filter((i) => i % 2 === j).map((i) => { const a = -0.12 + i / 12 * 3.38, l = (j ? 0.80 : 1) + 0.05 * Math.sin(i * 2.7), c = Math.cos(a), s = Math.sin(a); return lumpy(limb([c * 0.42, s * 0.42, 0], [c * l, s * l, 0], 0.034, 0.066), 0.012, 9, i); })), 0.028, 0.004, { floats: true, care: 2 }));
 // a raindrop, squashed where it lands: a thin blob with uneven fat fingers
 const splat = () => [part('#ffffff', only(lumpy(blend(0.12, egg([0, 0, 0], [0.66, 0.24, 0.6]), ...[[0.2, 0.68, 0.27], [1.45, 0.60, 0.22], [2.5, 0.74, 0.25], [3.8, 0.60, 0.29], [5.0, 0.70, 0.23]].flatMap(([a, l, r]) => [limb([0, 0.02, 0], [Math.cos(a) * l, 0.02, Math.sin(a) * l], 0.24, r * 0.85), egg([Math.cos(a) * l, 0.02, Math.sin(a) * l], [r, r * 0.8, r])])), 0.025, 3), box([0, 0.5, 0], [2, 0.5, 2], 0.01)), 0.085, 0.035, { floats: true, care: 2 })];
 const crumb = () => [part('#ffffff', lumpy(egg([0, 0, 0], [0.54, 0.44, 0.5]), 0.06, 1.4), 0.12, 0.03, { floats: true })];
 const bead = () => [{ ...part('#ffffff', ball([0, 0, 0], 0.5)), made: () => pottery({ rows: [0, 1, 2, 3, 4, 5, 6].map((i) => { const a = 0.02 + i / 6 * 3.1; return [Math.sin(a) * 0.5, Math.cos(a) * 0.5, Math.sin(a), Math.cos(a), c3('#ffffff')]; }), K: 11, amp: 0.03 }) }];
 
 // ---------- the long-necked dinosaur ---------- body, bendy neck, head and jaw
-const spotty = (seed, belly = -99) => (x, y, z) => {
-  const n = noise(x * 0.95 + seed, y * 0.95, z * 0.95 - seed), t = Math.min(1, Math.max(0, (n - 0.22) * 14)), b = Math.min(1, Math.max(0, (belly - y) * 1.6));
-  return c3('dino').map((v, i) => { const q = v + (c3('dinoDark')[i] - v) * t; return q + (c3('dinoBelly')[i] - q) * b; });
-};
-const dinoBody = () => [
-  part(spotty(3, 2.55), lumpy(blend(0.7, egg([0, 3.5, 0.6], [1.85, 1.6, 2.6]), limb([0, 3.8, -0.6], [0, 4.35, -1.5], 1.6, 1.42),
+// Darker patches: thin scraps of clay pressed on here and there, a bit ragged at the edge. Each is [x, y, z, size]. None sit across the join between neck and body
+const plump = (s, d) => ({ b: s.b.map((v, i) => (i < 3 ? v - d : v + d)), f: (x, y, z) => s.f(x, y, z) - d });
+const patches = (on, spots) => only(plump(on, 0.05), lumpy(join(...spots.map(([x, y, z, r]) => ball([x, y, z], r))), 0.09, 1.7, 3), 0.05);
+const skinned = (belly = -99) => (x, y, z) => { const k = Math.min(1, Math.max(0, (belly - y) * 1.6)); return c3('dino').map((v, i) => v + (c3('dinoBelly')[i] - v) * k); };
+const BODY_SPOTS = [[0.75, 2.75, -1.9, 0.34], [-0.85, 3.05, -1.8, 0.42], [1.65, 3.3, -0.9, 0.4], [-1.75, 3.0, -0.6, 0.44], [1.35, 1.5, -1.6, 0.34], [1.7, 4.0, 0.9, 0.62], [-1.75, 4.1, 0.6, 0.66], [0.2, 5.1, 1.4, 0.7], [1.55, 4.3, 2.4, 0.5], [-1.4, 4.4, 2.3, 0.56], [0.1, 3.9, 4.0, 0.5], [0.3, 2.6, 5.7, 0.36], [1.9, 3.2, 0.0, 0.38], [-1.95, 3.1, 1.6, 0.42], [1.2, 1.9, 2.9, 0.4], [-1.4, 1.8, -1.6, 0.38]];
+const NECK_SPOTS = [[0.85, 3.4, 0.3, 0.42], [-0.85, 3.7, 0.1, 0.46], [0.0, 3.6, -1.0, 0.36], [0.5, 4.6, -0.6, 0.34], [0.3, 4.7, 0.6, 0.42], [-0.45, 5.6, 0.4, 0.4], [0.6, 5.7, -0.1, 0.36], [0.1, 6.7, 0.5, 0.34], [-0.5, 7.2, 0.1, 0.27]];
+const bodyShape = () => lumpy(blend(0.7, egg([0, 3.5, 0.6], [1.85, 1.6, 2.6]), limb([0, 3.7, -0.5], [0, 4.0, -1.15], 1.6, 1.36),
     ...mir(1.12).flatMap((x) => [limb([x, 3.0, -0.9], [x * 1.06, 0.5, -1.0], 0.78, 0.66), limb([x, 3.0, 2.0], [x * 1.06, 0.5, 2.2], 0.85, 0.68)]),
-    path([[0, 3.5, 2.6], [0.1, 2.7, 4.6], [0.5, 1.7, 6.4], [1.3, 1.2, 7.8]], [1.15, 0.72, 0.4, 0.16], 0.3)), 0.09, 1.1), 0.17, 0.04, { care: 3, reach: 3 }),
+    path([[0, 3.5, 2.6], [0.1, 2.7, 4.6], [0.5, 1.7, 6.4], [1.3, 1.2, 7.8]], [1.15, 0.72, 0.4, 0.16], 0.3)), 0.09, 1.1);
+const dinoBody = () => [
+  part(skinned(2.55), bodyShape(), 0.17, 0.04, { care: 3, reach: 3 }), part('dinoDark', patches(bodyShape(), BODY_SPOTS), 0.1, 0.02, { care: 2, reach: 3 }),
   part('cream', join(...mir(1).flatMap((s) => [-1.0, 2.2].flatMap((z) => [-0.32, 0, 0.32].map((d) => egg([s * 1.19 + d, 0.17, z - 0.64 + Math.abs(d) * 0.35], [0.16, 0.17, 0.14]))))), 0.07, 0.015),
 ];
 const NECK = 8;
-const dinoNeck = () => [part(spotty(8), lumpy(blend(0.8, limb([0, 0, 0], [0, NECK, 0], 0.98, 0.46), limb([0, 0, 0], [0, 2.2, 0], 1.2, 0.85)), 0.05, 1.2, 4), 0.27, 0, { raw: true })];
+const neckShape = () => lumpy(blend(0.8, limb([0, 0, 0], [0, NECK, 0], 0.98, 0.46), limb([0, 0, 0], [0, 3.5, 0], 1.78, 0.75)), 0.05, 1.2, 4);
+const dinoNeck = () => [ // flares out at the bottom, so it flows out of the shoulders
+  part(skinned(), neckShape(), 0.27, 0, { raw: true }), part('dinoDark', patches(neckShape(), NECK_SPOTS), 0.13, 0, { raw: true })];
 const dinoHead = () => [ // joins the neck at the origin, looks along -Z
-  part(spotty(21), lumpy(blend(0.22, egg([0, 0.12, -0.45], [0.62, 0.56, 0.8]), only(egg([0, 0.02, -1.3], [0.52, 0.42, 0.68]), box([0, 0.4, -1.3], [1, 0.5, 1], 0.08)), ...mir(0.4).map((x) => ball([x, 0.46, -0.72], 0.2))), 0.03, 2.4), 0.075, 0.012),
+  part(skinned(), lumpy(blend(0.22, egg([0, 0.12, -0.45], [0.62, 0.56, 0.8]), only(egg([0, 0.02, -1.3], [0.52, 0.42, 0.68]), box([0, 0.4, -1.3], [1, 0.5, 1], 0.08)), ...mir(0.4).map((x) => ball([x, 0.46, -0.72], 0.2))), 0.03, 2.4), 0.075, 0.012),
   part('cream', join(...mir(0.4).map((x) => ball([x, 0.62, -0.82], 0.22)), ...mir(0.11).map((x) => box([x, -0.14, -1.82], [0.09, 0.12, 0.05], 0.045))), 0.045, 0.007),
   part('black', join(...mir(0.37).map((x) => ball([x, 0.66, -0.99], 0.105)), ...mir(0.17).map((x) => ball([x, 0.27, -1.84], 0.05))), 0.03, 0.006),
 ];
@@ -283,9 +285,9 @@ const stall = () => [
   part('cream', lumpy(box([0, 1.29, 0], [2.25, 0.08, 0.62], 0.06), 0.012, 3), 0.06, 0.01),
   ...['red', 'cream'].map((c, j) => part(c, lumpy(join(...[0, 1, 2, 3, 4, 5, 6, 7, 8].filter((i) => i % 2 !== j).map((i) => { const x = (i - 4) * 0.52; return blend(0.05, turn(box([x, 3.35, -0.1], [0.262, 0.085, 1.05], 0.045), 0, 0.42, [0, 3.35, -0.1]), drum(2, [x, 2.87, 0.88], 0.264, 0.085, 0.05)); })), 0.008, 2.5), 0.055, 0.011, { care: 2.5 })),
 ];
-const flower = (petal, err = 0.007) => () => [
-  part(petal, lumpy(blend(0.07, ...[0, 1, 2, 3, 4].map((i) => egg([Math.cos(i * 1.2566) * 0.42, Math.sin(i * 1.2566) * 0.42, 0], [0.33, 0.33, 0.15]))), 0.016, 3), 0.04, err, { floats: true, care: 2.5 }),
-  part('yellow', lumpy(egg([0, 0, 0.05], [0.25, 0.25, 0.18]), 0.012, 3), 0.032, err, { floats: true }),
+const flower = (petal, big = false) => () => [ // big: for the pictures, with every little triangle kept so the shadow round the middle is soft
+  part(petal, lumpy(blend(0.07, ...[0, 1, 2, 3, 4].map((i) => egg([Math.cos(i * 1.2566) * 0.42, Math.sin(i * 1.2566) * 0.42, 0], [0.33, 0.33, 0.15]))), 0.016, 3), big ? 0.017 : 0.04, 0.007, { floats: true, care: 2.5, raw: big }),
+  part('yellow', lumpy(egg([0, 0, 0.05], [0.25, 0.25, 0.18]), 0.012, 3), big ? 0.017 : 0.032, 0.007, { floats: true, raw: big }),
 ];
 
 // ---------- pictures for the buttons ----------
@@ -366,7 +368,7 @@ export const MODELS = {
   mound: { parts: mound, floor: true },
   hill1: { parts: hill(1, 38, 24, 22), floor: true }, hill2: { parts: hill(2, 52, 15, 24), floor: true },
   cloud1: { parts: cloud(1) }, cloud2: { parts: cloud(2) }, bolt1: { parts: bolt1, evenSun: true }, bolt2: { parts: bolt2, evenSun: true }, dune: { parts: dune, floor: true },
-  puff: { parts: puff, evenSun: true }, sun: { parts: sun, evenSun: true }, foam: { parts: foam, evenSun: true }, rays: { parts: rays, evenSun: true }, splat: { parts: splat, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true }, stand: { parts: stand, evenSun: true },
+  puff: { parts: puff, evenSun: true }, foam: { parts: foam, evenSun: true }, splat: { parts: splat, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true }, stand: { parts: stand, evenSun: true },
 };
 export const ICONS = {
   tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
@@ -375,7 +377,7 @@ export const ICONS = {
   ...Object.fromEntries(LETTERS.map((ch) => ['g' + ch.charCodeAt(0), { parts: glyph(ch), light: [0.45, 0.62, 0.72], o: { reach: 0.6 } }])),
   pillRed: { parts: pill('#a83e24'), evenSun: true }, pillGreen: { parts: pill('#4ba53f'), evenSun: true }, pillGrey: { parts: pill('#a08a7c'), evenSun: true }, tileOn: { parts: () => [part('#fff3df', lumpy(box([0, 0, -0.6], [2.08, 1.84, 0.3], 0.3), 0.04, 1.4, 5), 0.06, 0.003, { floats: true })], evenSun: true },
   slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') }, slabPurple: { parts: slab('#8d63c9 ') },
-  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink', 0.0008) }, flowerPurple: { parts: flower('purple', 0.0008) }, flowerBlue: { parts: flower('blue', 0.0008) }, again: { parts: again }, bars: { parts: bars }, squares: { parts: squares }, onward: { parts: onward }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
+  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink', true) }, flowerPurple: { parts: flower('purple', true) }, flowerBlue: { parts: flower('blue', true) }, again: { parts: again }, bars: { parts: bars }, squares: { parts: squares }, onward: { parts: onward }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
 };
 // soft shadows on the ground: name -> [half width, half length] of the patch
 export const SHADOWS = { ute: 5.2, gum1: 11, gum2: 11, gum3: 8, spinifex: 1.7, rock1: 1.9, rock2: 1.9, mound: 3.4, dune: 14 };

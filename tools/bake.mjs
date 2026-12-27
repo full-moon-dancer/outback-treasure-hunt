@@ -10,6 +10,16 @@ import { MODELS, ICONS, CLOSE, SHADOWS, BIG_SHADOWS, bigShadowCasters, DINO_TURN
 
 const L = (() => { const v = [0.62, 0.72, 0.36], l = Math.hypot(...v); return v.map((x) => x / l); })();
 
+// Light and shade are worked out point by point, which leaves saw-toothed edges where a shadow falls between two points. Real clay glows a little,
+// so its shadows are soft: share each point's shade with its neighbours a few times
+function even(m, times) {
+  const n = m.P.length / 3, sum = [new Float32Array(n), new Float32Array(n)], count = new Float32Array(n), I = m.I;
+  for (let k = 0; k < times; k++) {
+    sum[0].fill(0); sum[1].fill(0); count.fill(0);
+    for (let t = 0; t < I.length; t += 3) for (let e = 0; e < 3; e++) { const a = I[t + e], b = I[t + (e + 1) % 3]; sum[0][a] += m.sun[b]; sum[0][b] += m.sun[a]; sum[1][a] += m.ao[b]; sum[1][b] += m.ao[a]; count[a]++; count[b]++; }
+    for (let i = 0; i < n; i++) if (count[i]) { m.sun[i] = m.sun[i] * 0.4 + sum[0][i] / count[i] * 0.6; m.ao[i] = m.ao[i] * 0.6 + sum[1][i] / count[i] * 0.4; }
+  }
+}
 // one job = one coloured part of one model
 function makePart({ set, name, index }) {
   const def = ({ icons: ICONS, models: MODELS, close: CLOSE })[set][name], parts = def.parts(), p = parts[index];
@@ -19,6 +29,7 @@ function makePart({ set, name, index }) {
   if (!p.made) for (let i = 0; i < n; i++) m.C.set(typeof p.color === 'function' ? p.color(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]) : p.color, i * 3);
   const sunny = def.light ? def.light.map((v) => v / Math.hypot(...def.light)) : L; shade(m, f, sunny, { reach: p.reach || def.o?.reach || 1.4, start: p.start || 0.03, far: p.far || 9 });
   if (def.evenSun) m.sun.fill(1);
+  if (!p.made) even(m, set === 'icons' ? (p.raw ? 9 : 5) : 2);
   if (p.made) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] };
   if (p.raw) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] }; // keep every triangle, for shapes that bend
   return thin(m, p.err, 0, p.care);

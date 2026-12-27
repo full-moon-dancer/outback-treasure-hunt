@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VERSION } from './version.js';
 import { WHEELS, TRAY_SPOT, LIGHT, SHADOWS } from './baked.js';
-import { clay, shadowMaterial, unpack, geometry, makeLumpTexture, makeDentTexture, shared } from './clay.js';
+import { clay, shadowMaterial, unpack, geometry, makeLumpTexture, makeDentTexture, shared, dip, CURVE } from './clay.js';
 import { buildWorld, roadX, roadSlope, LOOP, ROAD, RIVER } from './world.js';
 import { buildLevel, DINOS, RIVERS, STALLS, END } from './level.js';
 import { makeKit, makePerson, splitUte, utePaint, hatOf, HATS } from './people.js';
@@ -32,7 +32,7 @@ async function start() {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the clay shader does its own colour
   renderer.setPixelRatio(1); renderer.setClearColor(0xf0a868, 1); // sand, never black
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.5, 700);
-  shared.uTex.value = makeLumpTexture(); shared.uDent.value = makeDentTexture();
+  shared.uTex.value = makeLumpTexture(); shared.uDent.value = makeDentTexture(); shared.uBend.value = CURVE;
 
   const sheet = (name) => new Promise((ok, bad) => new THREE.TextureLoader().load(asset(name), ok, undefined, () => bad(new Error(name))));
   const [bin, shadowMap, bigShadow] = await Promise.all([
@@ -137,7 +137,7 @@ async function start() {
     let best = null, bd = 1; const p = V(), a = camera.aspect;
     for (const c of coins) {
       if (c.fly >= 0 || c.drop < 1) continue; const ahead = c.s - G.s; if (ahead > 62) continue;
-      p.set(roadX(c.s) + c.o, c.y, -c.s).project(camera); if (p.z > 1 || abs(p.x) > 1.1) continue;
+      p.set(roadX(c.s) + c.o, c.y - dip(roadX(c.s) + c.o, -c.s, camera.position), -c.s).project(camera); if (p.z > 1 || abs(p.x) > 1.1) continue;
       const depth = hypot(camera.position.x - roadX(c.s) - c.o, camera.position.z + c.s), size = 0.6 / (depth * 0.4245);
       const d = hypot((p.x - ptr.x) * a, p.y - ptr.y) / max(0.17, size * 1.7);
       if (d < bd) { bd = d; best = c; }
@@ -229,7 +229,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); stats.n = 0; stats.t0 = 0; stats.work = 0; stats.gaps.length = 0; stats.skip = 2; });
 
   const near = { get: (n, swap) => (closeUp || kit).get(n, swap) }; // people: smoother models, once they have arrived
-  const builder = makeBuilder({ kit, near, blob, ute, paint, onCoins: () => setCount(saved.coins, true), onDone: () => choose(() => {
+  const builder = makeBuilder({ kit, near, blob, shadowMap, ute, paint, onCoins: () => setCount(saved.coins, true), onDone: () => choose(() => {
     const was = builder.S.hatWas, l = saved.looks[0]; builder.close(); studio = false; if (easel) { easel.dispose(); easel = null; } stats.fresh(); resize(); dress(); const now = l.hat + l.dye; // a new hat from the wardrobe counts, even if the dinosaur ate the last one
     if (G.mode === 'title' || !G.lost ? G.hat === 'mine' || !G.hat || now !== was : now !== was) { G.hat = geo.mine ? 'mine' : null; G.lost = false; level.skipShop(); } setCount(saved.coins, true); ptr.seen = false; keys.l = keys.r = 0; last = performance.now();
   }) });

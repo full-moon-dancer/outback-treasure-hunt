@@ -1,6 +1,7 @@
 // The dressing-up screen: build the collector and the driver from clay pieces, and paint the ute.
 import * as THREE from 'three';
 import { clay, shadowMaterial, shared } from './clay.js';
+import { SHADOWS, LIGHT } from './baked.js';
 import { HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, COSTUMES, PAINTS, makePerson } from './people.js';
 import { CLAY } from './baked.js';
 import { saved, keepNow } from './saved.js';
@@ -10,7 +11,7 @@ import * as sound from './sound.js';
 const $ = (id) => document.getElementById(id), { sin, cos, PI, min, max, exp, abs } = Math, ease = (r, dt) => 1 - exp(-r * dt);
 const ROWS = ['hat', 'hair', 'top', 'legs'], TABLE = { hat: HATS, hair: STYLES, top: TOPS, legs: LEGS };
 
-export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
+export function makeBuilder({ kit, near, blob, shadowMap, ute, paint, onDone, onCoins }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(17, 16 / 9, 1, 200), page = $('builder');
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: 1.78 }, uDent: shared.uDent }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `uniform float a; uniform sampler2D uDent; varying vec2 p; void main(){ vec2 q = vec2(p.x * a, p.y); vec4 t = texture2D(uDent, q * 0.42 + 0.2), s = texture2D(uDent, q * vec2(0.10, 0.25) + 0.6); // rolled flat and patted down by hand, paler where the light falls
@@ -18,6 +19,8 @@ export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
       gl_FragColor = vec4(c * (1.0 + dot(vec2(0.5) - t.xy, vec2(-0.6, 0.8)) * 0.62 + (t.z - 0.55) * 0.20), 1.0); }` })); wall.renderOrder = -10; wall.frustumCulled = false; scene.add(wall);
   const mat = clay({ lump: 0.4, freq: 0.7, round: true }), me = makePerson(near, mat), stand = new THREE.Mesh(kit.get('stand'), clay({ lump: 0.4, freq: 0.4, round: true })); scene.add(me.root, stand);
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const shade = new THREE.Mesh(flat, shadowMaterial(blob, 0.8)); shade.position.y = 0.012; shade.renderOrder = -4; stand.renderOrder = -8; scene.add(shade);
+  const round = new THREE.CircleGeometry(3.7, 40); round.rotateX(-PI / 2); { const p = round.attributes.position, h = SHADOWS.ute; for (let i = 0; i < p.count; i++) round.attributes.uv.setXY(i, (p.getX(i) / h + 1) / 8, 1 - (p.getZ(i) / h + 1) / 8); }
+  const under = new THREE.Mesh(round, shadowMaterial(shadowMap, 0.8)); under.renderOrder = -4; scene.add(under); // the ute's own shadow, cut to fit the turntable
   const DOWN = new THREE.Vector3(0, -1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Vector3();
   const S = { on: false, who: 0, t: 0, air: 0, up: 0, pop: 9, party: 0, home: null, look: null, before: null, ute: 'teal', turn: 0 };
 
@@ -78,7 +81,7 @@ export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
         me.head.rotation.set(0, 0.1 * sin(t * 0.9), 0.05 * sin(t * 1.7)); me.legs.rotation.y = 0; me.sway(t, 3 + 4 * hop); S.air = max(0, S.air - dt); S.up += ((S.air > 0 ? 1 : 0) - S.up) * ease(S.air > 0 ? 9 : 12, dt); if (!S.air && S.up < 0.02) S.up = 0; me.air(S.up, t);
         me.arms.forEach((a, i) => { const s = i ? 1 : -1; if (party || S.pop < 0.5) dir.set(s * (0.6 + 0.2 * sin(t * 16)), 1, 0.1); else if (i && t % 9 < 1.6) dir.set(0.7 + 0.3 * sin(t * 9), 1, -0.15); else dir.set(s * 0.62, -0.8 + 0.05 * sin(t * 2.2), -0.05); q.setFromUnitVectors(DOWN, dir.normalize()); a.quaternion.slerp(q, ease(12, dt)); });
       } else { ute.position.y = 0.22 * hop + (S.party > 0 ? 0.2 * abs(sin(t * 9)) : 0); ute.scale.set(1 - squash * 0.3, 1 + squash * 0.7, 1 - squash * 0.3); }
-      const r = car ? 3.75 : 0.86; stand.scale.set(r, car ? 1.6 : 1, r); shade.scale.set(car ? 4.6 : 1.35, 1, car ? 7.6 : 1.35); shade.position.y = car ? 0.03 : 0.014;
+      const r = car ? 3.75 : 0.86; stand.scale.set(r, car ? 1.6 : 1, r); shade.scale.set(1.35, 1, 1.35); shade.position.y = 0.014; shade.visible = !car; under.visible = car; under.position.set(-LIGHT[0] * ute.position.y * 0.6, 0.03, -LIGHT[2] * ute.position.y * 0.6);
       // stand the camera so the turntable sits on the left, next to the shelf
       const a = car ? PI + 0.8 + 0.55 * sin(t * 0.45) : 0.35, right = 43.5 / 100 * size, up = car ? 0.3 : 0.12, rx = cos(a), rz = car ? sin(a) : -sin(a), bx = car ? -sin(a) : sin(a), bz = cos(a), mid = car ? 1.75 : 1.3;
       camera.aspect = innerWidth / H; camera.fov = 2 * Math.atan(size / 2 * (H / (100 * u)) / D) * 180 / PI; camera.near = D * 0.7; camera.far = D * 1.5; camera.updateProjectionMatrix(); // a snug range keeps touching surfaces from flickering
