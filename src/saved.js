@@ -1,7 +1,7 @@
 // What the game remembers for next time. It stays inside this browser: no names, and nothing is ever sent anywhere.
 import { FIRST, HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, PAINTS, COSTUMES } from './people.js';
 const KEY = 'outback-treasure-hunt';
-export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal' };
+export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal', storm: false };
 const num = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
 export const tidy = (l, first) => { // never trust old notes: anything unknown goes back to the start
   l = l && typeof l === 'object' ? l : {}; const pick = (k, table) => (Object.prototype.hasOwnProperty.call(table, l[k]) ? l[k] : first[k]);
@@ -10,6 +10,7 @@ export const tidy = (l, first) => { // never trust old notes: anything unknown g
 try {
   const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') {
     saved.coins = Number.isInteger(s.coins) && s.coins >= 0 ? Math.min(s.coins, 99999) : 0; const things = [...COSTUMES, ...PAINTS].filter((t) => t.price).map((t) => t.id); saved.owned = Array.isArray(s.owned) ? things.filter((t) => s.owned.includes(t)) : [];
+    saved.storm = s.storm === true; // has a thunderstorm been seen yet?
     saved.looks = FIRST.map((f, i) => tidy(Array.isArray(s.looks) ? s.looks[i] : null, f)); if (PAINTS.some((p) => p.id === s.ute && (!p.price || saved.owned.includes(p.id)))) saved.ute = s.ute;
   }
 } catch (e) { /* first time here, or not allowed to remember */ }

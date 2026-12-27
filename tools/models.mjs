@@ -205,6 +205,7 @@ const rock = (seed, col) => () => [part(col, lumpy(blend(0.12, egg([0, 0.26, 0],
 const mound = () => [part('mound', lumpy(blend(0.2, limb([0, 0, 0], [0.05, 1.5, 0], 0.5, 0.16), limb([0.4, 0, 0.1], [0.42, 0.95, 0.1], 0.3, 0.12), limb([-0.4, 0, -0.1], [-0.36, 0.7, -0.05], 0.28, 0.11)), 0.07, 3), 0.07, 0.018)];
 const hill = (seed, w, h, d) => () => [part((x, y, z) => { const p = c3('hill'), q = c3('mound'), t = Math.min(1, Math.max(0, 0.25 + 0.5 * noise(x * 0.08, y * 0.35, z * 0.08 + seed))); return p.map((v, i) => v + (q[i] - v) * t * 0.5); },
   lumpy(lumpy(blend(5, egg([0, 0, 0], [w, h, d]), egg([w * 0.62, 0, d * 0.3], [w * 0.55, h * 0.62, d * 0.6]), egg([-w * 0.66, 0, -d * 0.1], [w * 0.5, h * 0.5, d * 0.6])), 1.6, 0.09, seed), 0.5, 0.3, seed), 2.4, 1.6, { care: 1.6, reach: 14, start: 0.5, far: 60 })];
+const bolt = () => [part('gold', lumpy(blend(0.25, limb([0.6, 10, 0], [-1.5, 5.3, 0], 0.62), limb([-1.5, 5.3, 0], [1.3, 5.6, 0], 0.6), limb([1.3, 5.6, 0], [-0.7, 0.3, 0], 0.55)), 0.06, 1.5), 0.16, 0.02, { floats: true })]; // chunky zigzag lightning
 const cloud = (seed) => () => [part('cloud', lumpy(blend(1.2, egg([0, 0, 0], [5, 3, 2.6]), egg([4.4, 1.2, 0], [3.6, 3.4, 2.5]), egg([-4.2, -0.4, 0], [3.2, 2.2, 2.2]), ...(seed > 1 ? [egg([8, -0.3, 0], [2.6, 2, 2])] : [])), 0.35, 0.5, seed), 0.55, 0.1, { reach: 6, start: 0.2, far: 14, floats: true })];
 const puff = () => [part('#ffffff', blend(0.1, ball([0, 0, 0], 0.55), ball([0.46, 0.1, 0.12], 0.4), ball([-0.42, 0.16, -0.14], 0.42), ball([0.05, -0.12, 0.45], 0.36), ball([0.08, 0.42, 0.02], 0.38), ball([-0.12, 0.05, -0.5], 0.33)), 0.11, 0.03, { care: 2 })];
 const crumb = () => [part('#ffffff', lumpy(ball([0, 0, 0], 0.5), 0.12, 2), 0.17, 0.05, { floats: true })];
@@ -342,7 +343,7 @@ export const MODELS = {
   rock1: { parts: rock(1, 'rock'), floor: true }, rock2: { parts: rock(2, 'rockRed'), floor: true },
   mound: { parts: mound, floor: true },
   hill1: { parts: hill(1, 38, 24, 22), floor: true }, hill2: { parts: hill(2, 52, 15, 24), floor: true },
-  cloud1: { parts: cloud(1) }, cloud2: { parts: cloud(2) },
+  cloud1: { parts: cloud(1) }, cloud2: { parts: cloud(2) }, bolt: { parts: bolt, evenSun: true },
   puff: { parts: puff, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true }, stand: { parts: stand, evenSun: true },
 };
 export const ICONS = {

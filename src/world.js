@@ -109,6 +109,7 @@ export function buildWorld(scene, models, shadowMap) {
   scene.add(back, clouds, plain, sky);
 
   return {
+    ground: mats.ground, clouds: clouds.material,
     update(s, cam, time) {
       for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + 200) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < -CHUNK - 40; c.g.position.z = -(s + d); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z);

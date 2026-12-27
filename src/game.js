@@ -8,6 +8,7 @@ import { makeKit, makePerson, splitUte, utePaint, hatOf, HATS } from './people.j
 import { saved, keep, keepNow } from './saved.js';
 import { makeBuilder } from './builder.js';
 import { putNumber } from './numbers.js';
+import { buildWeather } from './weather.js';
 import * as sound from './sound.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,7 +42,7 @@ async function start() {
   ]);
   const M = unpack(bin), geo = {}; for (const k of ['coin', 'coinFar', 'puff', 'bead']) geo[k] = geometry(M[k]);
   const kit = makeKit(M); for (const k of ['hatBush', 'hatCap', 'hatPink']) geo[k] = kit.get(k);
-  const world = buildWorld(scene, M, shadowMap);
+  const world = buildWorld(scene, M, shadowMap), weather = buildWeather({ scene, M, world, camera });
 
   // ---------- the ute and its passengers ----------
   const skin = clay({ lump: 0.42, freq: 0.62 }), small = clay({ lump: 0.4, freq: 1.1 });
@@ -97,7 +98,7 @@ async function start() {
   function go(mode) {
     G.mode = mode; G.stage = 'go'; document.body.className = mode; const play = mode !== 'title';
     Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1 } });
-    G.camYaw = roadSlope(G.s); for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0);
+    G.camYaw = roadSlope(G.s); weather.plan(play); for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0);
     setCount(saved.coins, true); freshCoins(34); stats.fresh(); ptr.x = 0; ptr.seen = false; hover = null; ute.visible = true;
   }
   const setCount = (n, quiet) => { G.count = saved.coins = n; if (!quiet) keep(); putNumber($('count'), n); const c = $('counter'); c.classList.remove('bump'); void c.offsetWidth; if (n && !quiet) c.classList.add('bump'); };
@@ -142,7 +143,8 @@ async function start() {
     return best;
   };
   let hover = null;
-  const moved = (e) => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.seen = ptr.steer = true; keys.l = keys.r = 0; };
+  let using = 'remote'; // what was touched last: 'remote' or 'pad'
+  const moved = (e) => { using = 'remote'; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.seen = ptr.steer = true; keys.l = keys.r = 0; };
   const P = window.PointerEvent ? 'pointer' : 'mouse';
   addEventListener(P + 'move', moved, { passive: true });
   addEventListener(P + 'down', (e) => {
@@ -161,7 +163,7 @@ async function start() {
   const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, menus = () => builder.S.on || G.mode === 'title' || G.stage === 'end';
   addEventListener('keydown', (e) => { // arrow buttons work too, as a backup
     const d = DIRS[e.key]; if (e.key === 'Enter' && !menus() && !(document.activeElement && document.activeElement.closest('button')) && !e.repeat) { e.preventDefault(); level.press(false); return; } if (!d) return;
-    e.preventDefault(); if (menus()) { if (!e.repeat) nav(...d); return; } if (!d[0]) return; if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
+    e.preventDefault(); if (menus()) { using = 'pad'; if (!e.repeat) nav(...d); return; } if (!d[0]) return; if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
   });
   function nav(dx, dy) { // the nearest button in that direction
     const at = document.activeElement, all = [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden'), mid = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -170,13 +172,24 @@ async function start() {
   }
 
   // ---------- a game controller, if there is one: one stick, one button ----------
-  const stick = { x: 0, tilt: 0, on: false, down: false, side: 0, wait: 0 };
+  // In the menus a ring shows what's chosen. It appears when someone uses the controller, and goes when the remote moves.
+  const stick = { x: 0, tilt: 0, on: false, down: false, side: 0, wait: 0, back: false, wear: false, again: 0 };
+  const chosen = () => { const b = document.activeElement && document.activeElement.closest('button'); return b && b.offsetWidth && getComputedStyle(b).visibility !== 'hidden' ? b : null; };
+  let lit = false; const ring = () => { const on = using === 'pad' && menus(); if (on !== lit) { lit = on; document.documentElement.classList.toggle('steer', on); } if (on && !busy && !chosen()) { const b = builder.S.on ? $('shelf').firstChild : G.stage === 'end' ? $('again') : $('drive'); if (b) b.focus({ focusVisible: true }); } };
   function readPad(dt) {
-    if ((stick.wait -= dt) > 0) return; let p = null, x = 0, y = 0, down = false;
-    try { for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && q.axes.length > 1 && q.buttons.length) { p = q; if (abs(q.axes[0]) > abs(x)) x = q.axes[0]; if (abs(q.axes[1]) > abs(y)) y = q.axes[1]; down = down || q.buttons.some((b, i) => b.pressed && i < 4); } } catch (e) { p = null; }
+    ring(); if ((stick.wait -= dt) > 0) return; let p = null, x = 0, y = 0, down = false, back = false, wear = false;
+    try { for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && q.axes.length > 1 && q.buttons.length) {
+      const b = (i) => !!(q.buttons[i] && q.buttons[i].pressed), u = (b(15) ? 1 : 0) - (b(14) ? 1 : 0) || q.axes[0], v = (b(13) ? 1 : 0) - (b(12) ? 1 : 0) || q.axes[1]; // the cross pad counts as the stick
+      p = q; if (abs(u) > abs(x)) x = u; if (abs(v) > abs(y)) y = v; down = down || b(0) || b(1) || b(2) || b(3); back = back || b(9); wear = wear || b(8); } } catch (e) { p = null; }
     if (!!p !== stick.on) { stick.on = !!p; document.documentElement.classList.toggle('pad', stick.on); } if (!p) { stick.wait = 0.5; stick.x = 0; return; }
-    stick.x = abs(x) < 0.15 ? 0 : (x - 0.15 * Math.sign(x)) / 0.85; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0; if ((side || v) && (side !== stick.side || v !== stick.tilt)) { if (menus()) nav(side, v); else if (side && G.stage !== 'go') level.pick(side); } stick.side = side; stick.tilt = v;
-    if (down && !stick.down) { sound.wake(); if (menus()) { const b = document.activeElement && document.activeElement.closest('button'); if (b && b.offsetWidth) b.click(); else if (G.stage === 'end') choose(G.mode); else nav(1, 0); } else level.press(false); } stick.down = down;
+    const was = using === 'pad'; if (down || back || wear || abs(x) > 0.5 || abs(y) > 0.5) using = 'pad';
+    stick.x = abs(x) < 0.15 ? 0 : (x - 0.15 * Math.sign(x)) / 0.85; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0;
+    let move = (side || v) && (side !== stick.side || v !== stick.tilt); if (move) stick.again = 0.45; else if ((side || v) && menus() && (stick.again -= dt) <= 0) { stick.again = 0.17; move = true; } // hold it over to keep going
+    if (move) { if (menus()) { if (was && chosen()) nav(side, v); } else if (side && G.stage !== 'go') level.pick(side); } stick.side = side; stick.tilt = v;
+    if (down && !stick.down) { sound.wake(); if (menus()) { const b = chosen(); if (b && lit) b.click(); } else level.press(false); } stick.down = down; // the first press only shows the ring
+    if (back && !stick.back) { if (builder.S.on) $('done').click(); else if (G.mode !== 'title') choose('title'); } stick.back = back;
+    if (wear && !stick.wear && !builder.S.on && G.stage !== 'end') $(G.mode === 'title' ? 'build' : 'me').click(); stick.wear = wear;
+    ring();
   }
   addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') keys.l = 0; if (e.key === 'ArrowRight') keys.r = 0; });
   addEventListener('contextmenu', (e) => e.preventDefault());
@@ -223,7 +236,7 @@ async function start() {
     const w = canvas.width, h = canvas.height; if (!easel) { easel = new THREE.WebGLRenderTarget(w, h, { samples: 4, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); renderer.properties.get(easel).__useRenderToTexture = false; } else if (easel.width !== w || easel.height !== h) easel.setSize(w, h);
     renderer.setRenderTarget(easel); renderer.render(builder.scene, builder.camera); renderer.setRenderTarget(null); copy.material.uniforms.map.value = easel.texture; renderer.render(copy, builder.camera);
   };
-  const opened = builder.open; builder.open = (w) => { builder.S.hatWas = saved.looks[0].hat + saved.looks[0].dye; sound.motor(false, 0); opened(w); studio = true; stats.fresh(); resize(); };
+  const opened = builder.open; builder.open = (w) => { builder.S.hatWas = saved.looks[0].hat + saved.looks[0].dye; sound.motor(false, 0); weather.clear(); opened(w); studio = true; stats.fresh(); resize(); };
   const level = buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act });
 
   // ---------- one tick of the game ----------
@@ -323,6 +336,7 @@ async function start() {
 
     // ---------- dust, only on the dirt road ----------
     G.puffT -= dt;
+    if (G.puffT <= 0 && weather.wet > 0.35 && !G.wet && G.speed > 3 && G.y < 0.1 && leap < 0) { G.puffT = 0.11; G.side = !G.side; const sd = G.side ? 1 : -1; act.drops(at.set(x + sd * 1.0, 0.12, z + 1.7), 1, 0.9, true); } // no dust from a wet road: little splashes instead
     if (G.puffT <= 0 && onDirt && !G.wet && G.speed > 1 && G.y < 0.1 && leap < 0) {
       G.puffT = 0.34 / G.speed; G.side = !G.side; const free = dust.find((d) => d.t >= d.life);
       if (free) { const sd = G.side ? 1 : -1, c = cos(G.yaw), n = sin(G.yaw), lx = sd * 0.98, lz = 1.75 + random() * 0.3; Object.assign(free, { t: 0, life: 0.75 + random() * 0.5, x: x + lx * c - lz * n, y: 0.16, z: z + lz * c + lx * n, vx: sd * (0.9 + random() * 1.9) + G.vo * 0.4, vy: 0.5 + random() * 1.0, vz: -G.speed * 0.8, size: 0.3 + random() * 0.32, r: random() * 6 }); }
@@ -359,12 +373,12 @@ async function start() {
     if (G.peek > 0) { const k = G.peek * G.peek * (3 - 2 * G.peek); camera.position.lerp(camAt, k); look.lerp(camLook, k); }
     camera.lookAt(look); camera.updateMatrixWorld();
     const h = $('hint'), tell = playing && level.hint(at); if (tell) { at.project(camera); h.style.transform = `translate(${((at.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - at.y) / 2 * innerHeight).toFixed(1)}px)`; } if (tell !== h.on) { h.on = tell; h.style.display = tell ? 'block' : 'none'; }
-    world.update(G.s, camera.position, t);
+    world.update(G.s, camera.position, t); weather.step(dt, G.run, END);
     sound.motor(playing && leap < 0, clamp(abs(G.vo) / 8, 0, 1));
   }
 
   // ---------- go ----------
-  world.showAll(true); step(0.016); level.showAll(true); for (const m of [coinMesh, coinFar, coinShade, dustMesh, goldMesh, dropMesh]) m.count = 1; renderer.compile(scene, camera); renderer.render(scene, camera); opened(0); builder.step(0.016); ute.visible = true; renderer.compile(builder.scene, builder.camera); builder.paint(); builder.close(); easel.dispose(); easel = null; step(0.016); world.showAll(false); level.fresh(); // warm everything up so nothing hitches later
+  world.showAll(true); step(0.016); level.showAll(true); weather.showAll(true); for (const m of [coinMesh, coinFar, coinShade, dustMesh, goldMesh, dropMesh]) m.count = 1; renderer.compile(scene, camera); renderer.render(scene, camera); opened(0); builder.step(0.016); ute.visible = true; renderer.compile(builder.scene, builder.camera); builder.paint(); builder.close(); easel.dispose(); easel = null; weather.showAll(false); step(0.016); world.showAll(false); level.fresh(); // warm everything up so nothing hitches later
   document.body.className = 'title'; $('loading').remove();
   let last = performance.now(), spent = 0;
   if (!window.ASSETS) fetch(asset('people.bin')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => { closeUp = makeKit(unpack(b)); builder.redress(); }).catch(() => { /* the lighter models still work */ });
@@ -376,7 +390,7 @@ async function start() {
   requestAnimationFrame(frame);
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chrome = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
   $('about').textContent = `${chrome ? 'Chromium ' + chrome[1] : 'browser ?'} · ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?'} · ${innerWidth}×${innerHeight}`;
-  window.__game = { G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver }; // for testing
+  window.__game = { G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
 
   // TVs hang on to old copies, so check whether a newer one has been published
   if (!window.ASSETS) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ version }) => {

@@ -15,8 +15,9 @@ addEventListener('keydown', (e) => { sound.wake(); const k = e.key && e.key !== 
 const connected = () => { try { return can ? [...navigator.getGamepads()].filter((p) => p && p.connected) : []; } catch (e) { problem = e.message; return []; } };
 const tick = (el, on) => { if (on && !el.classList.contains('ok')) { el.classList.add('ok'); sound.ding(together++ % 5 + 2); } };
 
+let leave = true; // the button with three lines goes back to the game
 function read() {
-  const pads = connected(); peak = Math.max(peak, pads.length);
+  const pads = connected(), out = pads.some((p) => p.buttons[9] && p.buttons[9].pressed); if (out && !leave) $('home').click(); leave = out; peak = Math.max(peak, pads.length);
   for (const p of pads) { // a controller takes the first free place when someone uses it
     const down = p.buttons.some((b) => b.pressed), push = p.axes.slice(0, 2).some((a) => Math.abs(a) > 0.6);
     if (panels.some((s) => s.index === p.index) || !(down || push)) continue;

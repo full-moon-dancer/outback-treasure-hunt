@@ -28,11 +28,21 @@ export const thud = () => note(150, 0, 0.12, 0.2, 'sine', 0.6);
 export const click = () => { note(420, 0, 0.09, 0.3, 'triangle', 1.5); note(840, 0.06, 0.16, 0.2, 'triangle'); };
 export const hooray = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { note(f, 0.18 + i * 0.1, i === 6 ? 0.6 : 0.16, 0.24, 'triangle'); note(f / 2, 0.18 + i * 0.1, 0.16, 0.12, 'square'); });
 export const sleep = (on) => { if (ac) on ? ac.suspend() : ac.resume(); };
-let hiss;
+let hiss, shower;
+const noise = () => { if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = ac.createBufferSource(); n.buffer = hiss; n.loop = true; return n; };
+export function rain(v) { // 0..1: pattering, for as long as it lasts
+  if (!ac || (!shower && v < 0.01)) return;
+  if (!shower) { const n = noise(), lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter(), g = ac.createGain(); hi.type = 'highpass'; hi.frequency.value = 700; lo.type = 'lowpass'; lo.frequency.value = 4200; g.gain.value = 0; n.connect(hi); hi.connect(lo); lo.connect(g); g.connect(out); n.start(); shower = { g, v: 0 }; }
+  if (Math.abs(v - shower.v) < 0.02 && (v > 0 || shower.v === 0)) return; shower.v = v; shower.g.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.25);
+}
+export function thunder(vol = 1) { // a deep, rolling rumble, never a sudden crack
+  if (!ac) return; const t = ac.currentTime, n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); n.playbackRate.value = 0.5; f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(90, t + 3);
+  g.gain.setValueAtTime(0.0001, t); [[0.18, 0.75], [0.42, 0.4], [0.75, 0.62], [1.15, 0.3], [1.5, 0.42], [2.2, 0.14], [3.3, 0.0001]].forEach(([at, v]) => g.gain.exponentialRampToValueAtTime(Math.max(0.0001, v * vol), t + at));
+  n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + 3.4);
+}
 function rush(at, len, vol, from, to, q = 1) { // a burst of filtered noise: splashes, chomps, sawing
   if (!ac) return; const t = ac.currentTime + at;
-  if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = hiss; n.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+  const n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02);
 }
 export const splash = () => { rush(0, 0.7, 0.5, 1800, 500, 0.7); rush(0.08, 0.5, 0.25, 3500, 1200, 0.8); };

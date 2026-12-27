@@ -17,6 +17,9 @@ export const shared = {
   uFogC: { value: lin(FOG) },
   uTex: { value: null },
   uTime: { value: 0 },
+  uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
+  uFlash: { value: 0 }, // lightning lighting up the sky
+  uShade: { value: 1 }, // how strong shadows are
 };
 
 // a small repeating "lumpiness" picture, made once at start-up
@@ -130,7 +133,8 @@ void main() {
       float h = p.y * 2.5 + 1.1 * sin(p.x * 0.42 + uTime * 0.5) + 7.0 * (slow.r - 0.5), row = floor((h + 1.5708) / 6.2832);
       float seg = sin(p.x * 0.62 + row * 2.3 + uTime * 0.4 * (mod(row, 2.0) * 2.0 - 1.0)), d = (1.0 - sin(h)) * 1.25 + max(0.0, 0.35 - seg) * 1.5, aa = max(fwidth(d), 0.02);
       float roll = 1.0 - smoothstep(0.3 - aa, 0.3 + aa, d), shade = 1.0 - smoothstep(0.3, 0.75, d);
-      base = mix(base * (1.0 - 0.22 * shade), vec3(0.40, 0.72, 0.92), roll * 0.85); b *= 0.7; b.z -= cos(h) * roll * 1.6;
+      float fine = 1.0 - smoothstep(0.35, 1.3, max(fwidth(h), fwidth(p.x) * 0.62)); roll = mix(0.10, roll, fine); shade = mix(0.16, shade, fine); // far away the ripples are thinner than a dot and would flicker, so they melt into the blue
+      base = mix(base * (1.0 - 0.22 * shade), vec3(0.40, 0.72, 0.92), roll * 0.85); b *= 0.7; b.z -= cos(h) * roll * 1.6 * fine;
     #endif
   #else
     vec3 b = texture2D(uTex, vUv).xyz - 0.5;
@@ -179,22 +183,22 @@ export function shadowMaterial(map, strength = 0.62) {
   return new THREE.ShaderMaterial({
     blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, // the picture itself must stay solid, or the page shows through
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { map: { value: map }, k: { value: strength } },
+    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade },
     vertexShader: /* glsl */`varying vec3 vT; void main(){ mat4 m = modelMatrix;
       #ifdef USE_INSTANCING
         m = m * instanceMatrix;
       #endif
       vec4 w = m * vec4(position,1.0); vT = vec3(uv, 1.0 - smoothstep(60.0, 200.0, length(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; uniform float k; varying vec3 vT; void main(){ gl_FragColor = vec4(0.36, 0.10, 0.13, texture2D(map, vT.xy).r * k * vT.z); }`,
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; varying vec3 vT; void main(){ gl_FragColor = vec4(0.36, 0.10, 0.13, texture2D(map, vT.xy).r * k * uShade * vT.z); }`,
   });
 }
 
 export function skyMesh() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { uTex: shared.uTex, uSunDir: shared.uSunDir },
+    uniforms: { uTex: shared.uTex, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash },
     vertexShader: /* glsl */`varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: /* glsl */`varying vec3 vD; uniform vec3 uSunDir; uniform sampler2D uTex;
+    fragmentShader: /* glsl */`varying vec3 vD; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash; uniform sampler2D uTex;
       void main(){
         vec3 d = normalize(vD); float y = max(d.y, 0.0);
         vec3 c = mix(vec3(0.949,0.690,0.404), vec3(0.878,0.690,0.450), smoothstep(0.0, 0.10, y));
@@ -206,6 +210,7 @@ export function skyMesh() {
         float a = atan(d.y - uSunDir.y, d.x - uSunDir.x);
         float edge = 0.9918 + 0.00035 * sin(a * 3.0 + 1.0) + 0.0002 * sin(a * 7.0);
         c = mix(c, vec3(1.0, 0.925, 0.640) - (1.0 - s) * 4.0 * vec3(0.0, 0.8, 2.0), smoothstep(edge, edge + 0.0006, s));
+        c = mix(c, mix(sqrt(uFogC), vec3(0.36, 0.39, 0.49), smoothstep(0.0, 0.30, y)), uStorm * 0.94) + uFlash * vec3(0.20, 0.19, 0.24); // clouds over; lightning glows softly
         c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 160.0;
         gl_FragColor = vec4(c, 1.0);
       }`,
