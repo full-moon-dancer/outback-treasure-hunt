@@ -1,9 +1,11 @@
-// Everything that happens along the desert road: the dinosaur, the hat stall, the river with its
-// saw-finned sharks, and the treasure chest at the end. Distances are metres from the start.
+// Everything that happens along the road. In the desert: the dinosaur, and the river with its saw-finned sharks. In the giant garden: a snapping plant where the
+// dinosaur was, and the bee and the caterpillar from critters.js. In both: the hat stall, and the treasure chest at the end. Distances are metres from the start.
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, shared, MURK } from './clay.js';
-import { BIG_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
+import { BIG_SHADOWS, GARDEN_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
 import { roadX, LOOP, RIVER, DINO, SHOP, CHEST } from './world.js';
+import { GRUBS, dye } from './garden.js';
+import { buildCritters } from './critters.js';
 import * as sound from './sound.js';
 
 export const END = LOOP * 2 + CHEST; // where the chest sits
@@ -11,6 +13,8 @@ export const DINOS = [{ at: DINO, side: -1 }, { at: DINO + LOOP, side: 1 }];
 export const RIVERS = [{ at: RIVER, sharks: 1 }, { at: RIVER + LOOP, sharks: 2 }];
 export const STALLS = [{ at: SHOP }, { at: SHOP + LOOP }];
 export const HATS = ['hatBush', 'hatCap', 'hatPink'];
+export const PLACES = 2; // the desert, then the giant garden
+export const rivers = (G) => (G.place ? [] : RIVERS);
 const CHEST_STOP = END - 8.5, CHEST_K = 1.7, STALL_K = 1, STALL_O = 8.5, DIVE = 2.5, PRICE = 5;
 
 const { min, max, abs, sin, cos, exp, atan2, asin, floor, PI, random, sign } = Math;
@@ -19,37 +23,38 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 const LAST = [[DINOS[0], { ...DINOS[0], at: DINO - LOOP }], [RIVERS[0], { ...RIVERS[0], at: RIVER - LOOP }]], inView = (d, ahead, behind) => d < ahead && d > -behind; // the start screen looks back at what it has passed
 const seen = () => (shared.uMist.value ? MURK + 12 : 290); // the furthest anything shows, where it's still hidden behind the curve of the land, or by fog
-export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act }) {
+export function buildLevel({ scene, M, geo, bigShadow, greenShadow, blob, G, ptr, camera, act }) {
   const mesh = (name, mat, parent) => { const m = new THREE.Mesh(geo[name] || (geo[name] = geometry(M[name])), mat); m.frustumCulled = false; parent.add(m); return m; };
-  const shade = (name, k = 1) => { // a soft shadow from the second sheet
-    const h = BIG_SHADOWS[name] * k, g = new THREE.PlaneGeometry(h * 2, h * 2), i = Object.keys(BIG_SHADOWS).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2);
-    for (let j = 0; j < 4; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (1 - floor(i / 4) + u.getY(j)) / 2); // the sheet is four across and two down
-    const m = new THREE.Mesh(g, shadowMaterial(bigShadow, 0.66)); m.position.y = 0.06; m.renderOrder = -4; m.frustumCulled = false; scene.add(m); return m;
+  const shade = (name, k = 1, list = BIG_SHADOWS, sheet = bigShadow, down = 2) => { // a soft shadow from the second sheet, which is four across and two down
+    const h = list[name] * k, g = new THREE.PlaneGeometry(h * 2, h * 2), i = Object.keys(list).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2);
+    for (let j = 0; j < 4; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (down - 1 - floor(i / 4) + u.getY(j)) / down);
+    const m = new THREE.Mesh(g, shadowMaterial(sheet, 0.66)); m.position.y = 0.06; m.renderOrder = -4; m.frustumCulled = false; scene.add(m); return m;
   };
   const X = (run) => roadX(G.s + run - G.run), Z = (run) => -(G.s + run - G.run);
 
-  // ---------- the dinosaur ----------
-  const skin = clay({ lump: 0.5, freq: 0.2, round: true }), fine = clay({ lump: 0.4, freq: 0.6, round: true }), bend = [V(), V(), V(), V()];
-  const dino = new THREE.Group(); scene.add(dino); mesh('dinoBody', skin, dino); mesh('dinoNeck', clay({ lump: 0.5, freq: 0.2, round: true, neck: bend }), dino);
-  const dHead = new THREE.Group(); dHead.rotation.order = 'YXZ'; dino.add(dHead); mesh('dinoHead', fine, dHead);
-  const jaw = mesh('dinoJaw', fine, dHead); jaw.position.set(0, -0.08, 0);
-  const snack = mesh('hatBush', fine, dHead); snack.visible = false;
-  const dShade = [shade('dinoLeft'), shade('dinoRight')];
+  // ---------- the dinosaur, or in the garden the snapping plant: a head on a long bendy neck ----------
+  const skin = clay({ lump: 0.5, freq: 0.2, round: true }), fine = clay({ lump: 0.4, freq: 0.6, round: true });
+  const beast = (parts, neck, headName, jawName, jawAt, size, shades) => {
+    const root = new THREE.Group(), head = new THREE.Group(), bend = [V(), V(), V(), V()]; scene.add(root); mesh(parts, skin, root); mesh(neck, clay({ lump: 0.5, freq: 0.2, round: true, neck: bend }), root);
+    head.rotation.order = 'YXZ'; head.scale.setScalar(size); root.add(head); mesh(headName, fine, head); const jaw = mesh(jawName, fine, head), snack = mesh('hatBush', fine, head); jaw.position.set(...jawAt); snack.visible = false; return { root, head, jaw, snack, bend, shades };
+  };
+  const plantShade = shade('snapPot', 1, GARDEN_SHADOWS, greenShadow, 4), BEASTS = [beast('dinoBody', 'dinoNeck', 'dinoHead', 'dinoJaw', [0, -0.08, 0], 1, [shade('dinoLeft'), shade('dinoRight')]), beast('snapPot', 'snapStalk', 'snapHead', 'snapJaw', [0, -0.04, -0.1], 1.18, [plantShade, plantShade])];
   const spotGeo = new THREE.PlaneGeometry(1, 1); spotGeo.rotateX(-PI / 2); const spot = new THREE.Mesh(spotGeo, shadowMaterial(blob, 0.85)); spot.renderOrder = -3; spot.frustumCulled = false; scene.add(spot);
   const hp = V(), aim = V(), eye = V(), tmp = V(), mateAt = V(); let bite = null; // hp: where the head is; eye: what it looks at
 
-  function stepDino(dt, t) {
+  function stepBeast(dt, t) {
+    const plant = G.place === 1, B = BEASTS[G.place], dino = B.root, dHead = B.head, { jaw, snack, bend } = B, other = BEASTS[1 - G.place]; other.root.visible = false; for (const m of other.shades) m.visible = false;
     const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, seen())) : DINOS.find((q) => G.run < q.at + 34); dino.visible = !!d && d.at - G.run < seen();
-    dShade.forEach((m, i) => { m.visible = dino.visible && (d.side < 0 ? i === 0 : i === 1); }); spot.visible = dino.visible; if (!dino.visible) { bite = null; return; }
+    B.shades.forEach((m, i) => { m.visible = dino.visible && (plant || (d.side < 0 ? i === 0 : i === 1)); }); spot.visible = dino.visible; if (!dino.visible) { bite = null; return; }
     const S = d.side, bx = X(d.at) + S * 10.6, bz = Z(d.at + 2.6), cx = X(d.at); if (!bite || bite.d !== d) { bite = { d, t: 99, how: null, lock: null }; hp.set(cx + S * 6.5, 7.2, Z(d.at - 1)); snack.visible = false; }
-    dino.position.set(bx, 0.06 * sin(t * 1.7), bz); dino.rotation.y = DINO_TURN[S > 0 ? 0 : 1]; dShade.forEach((m) => { m.position.x = bx; m.position.z = bz; });
+    dino.position.set(bx, plant ? 0 : 0.06 * sin(t * 1.7), bz); dino.rotation.y = DINO_TURN[S > 0 ? 0 : 1]; B.shades.forEach((m) => { m.position.x = bx; m.position.z = bz; });
     const tb = (d.at + 1.3 - G.run) / max(G.speed, 4); act.mateHead(mateAt);
-    let rate = 3, open = 0.08 + 0.05 * sin(t * 2), wag = 0; aim.set(cx + S * (6.2 + 0.7 * sin(t * 0.9)), 7.1 + 0.35 * sin(t * 1.3), Z(d.at - 1)); eye.copy(mateAt);
+    let rate = 3, open = plant ? 0.16 + 0.14 * max(0, sin(t * 2.2)) : 0.08 + 0.05 * sin(t * 2), wag = plant ? 0.10 * sin(t * 1.6) : 0; aim.set(cx + S * (6.2 + 0.7 * sin(t * 0.9)), 7.1 + 0.35 * sin(t * 1.3), Z(d.at - 1)); eye.copy(mateAt);
     if (!title && G.riding) { // two dinosaurs: it bends down to say hello, nose to nose, and watches its friend go by
-      const close = smooth((26 - (d.at - G.run)) / 14) * smooth((G.run - d.at + 24) / 6 + 1); if (tb < 2.6 && !bite.said) { bite.said = true; sound.moo(); } eye.set(X(G.run + 3) + G.o, 4.0, Z(G.run + 3)); aim.lerp(tmp.set(cx + S * max(4.4, S * G.o + 2.6), 4.9 + 0.25 * sin(t * 5), Z(d.at - 1)), close); rate = 4.5; open += 0.3 * close * abs(sin(t * 6)); wag = 0.12 * close * sin(t * 7);
+      const close = smooth((26 - (d.at - G.run)) / 14) * smooth((G.run - d.at + 24) / 6 + 1); if (tb < 2.6 && !bite.said) { bite.said = true; (plant ? sound.gulp : sound.moo)(); } eye.set(X(G.run + 3) + G.o, 4.0, Z(G.run + 3)); aim.lerp(tmp.set(cx + S * max(4.4, S * G.o + 2.6), 4.9 + 0.25 * sin(t * 5), Z(d.at - 1)), close); rate = 4.5; open += 0.3 * close * abs(sin(t * 6)); wag = 0.12 * close * sin(t * 7);
     } else if (!title && !bite.how) {
       const reach = (o) => S * clamp(S * o, 0, 4.5);
-      if (tb < 2.7 && tb > 0.72) { if (!bite.said) { bite.said = true; sound.moo(); } aim.set(cx + reach(G.o) + S * 0.5, 5.3 + 0.2 * sin(t * 6), Z(d.at - 0.6)); rate = 4.5; open = 0.35 + 0.15 * sin(t * 7); }
+      if (tb < 2.7 && tb > 0.72) { if (!bite.said) { bite.said = true; (plant ? sound.gulp : sound.moo)(); } aim.set(cx + reach(G.o) + S * 0.5, 5.3 + 0.2 * sin(t * 6), Z(d.at - 0.6)); rate = 4.5; open = 0.35 + 0.15 * sin(t * 7); }
       else if (tb <= 0.72) {
         if (bite.lock === null) { bite.lock = reach(G.o + G.vo * 0.12); bite.rear = 0; } bite.rear += dt; open = 0.85;
         const off = abs(G.o - bite.lock), how = off < 1.3 ? 'hit' : off < 2.9 ? 'hat' : 'miss';
@@ -72,13 +77,13 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     tmp.copy(eye); dino.worldToLocal(tmp); tmp.x -= lx; tmp.y -= ly; tmp.z -= lz; tmp.normalize();
     const yaw = clamp(atan2(-tmp.x, -tmp.z), -1.5, 1.5) * 0.8, pitch = clamp(asin(clamp(tmp.y, -1, 1)), -1.2, 0.4);
     const a = ease(10, dt); dHead.rotation.y += (yaw + wag - dHead.rotation.y) * a; dHead.rotation.x += (pitch - dHead.rotation.x) * a; dHead.rotation.z = wag * 0.6; jaw.rotation.x += (-open - jaw.rotation.x) * ease(22, dt);
-    bend[0].set(0, 3.55, 0.1); bend[3].set(lx, ly, lz); const ry = dHead.rotation.y, rx = dHead.rotation.x;
-    bend[2].set(lx + sin(ry) * 2.2 * cos(rx), ly + max(0.5, -sin(rx) * 2.4 + 0.5), lz + cos(ry) * 2.2 * cos(rx)); bend[1].set(lx * 0.12, max(6.6, mix(6.6, ly + 0.6, 0.35)), -2.9);
+    bend[0].set(0, plant ? 2.7 : 3.55, plant ? 0 : 0.1); bend[3].set(lx, ly, lz); const ry = dHead.rotation.y, rx = dHead.rotation.x;
+    bend[2].set(lx + sin(ry) * 2.2 * cos(rx), ly + max(0.5, -sin(rx) * 2.4 + 0.5), lz + cos(ry) * 2.2 * cos(rx)); if (plant) bend[1].set(lx * 0.05 + 0.35 * sin(t * 1.3), 7.2, lz * 0.05); else bend[1].set(lx * 0.12, max(6.6, mix(6.6, ly + 0.6, 0.35)), -2.9);
     const k = hp.y / LIGHT[1] * 0.6, sz = clamp(3.8 - hp.y * 0.2, 1.8, 3.6); spot.position.set(hp.x - LIGHT[0] * k, 0.07, hp.z - LIGHT[2] * k); spot.scale.set(sz, 1, sz);
   }
   function chomp(d, how) {
     bite.how = how; bite.t = 0; sound.chomp();
-    if (how === 'hat') { snack.geometry = geo[G.hat]; G.hat = null; G.lost = true; G.shock = 2; act.slow(2.6, 1.9); sound.munch(); act.count('hat'); }
+    if (how === 'hat') { BEASTS[G.place].snack.geometry = geo[G.hat]; G.hat = null; G.lost = true; G.shock = 2; act.slow(2.6, 1.9); sound.munch(); act.count('hat'); }
     else if (how === 'hit') { act.hop(5); G.shock = 1.2; act.slow(6, 0.7); act.spill(); act.count('hit'); }
     else { act.puffs(tmp.set(X(d.at) + bite.lock, 0.3, Z(d.at)), 9); sound.thud(); act.count('miss'); }
   }
@@ -88,6 +93,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const foam = clay({ lump: 0.6, freq: 0.5, round: true }), sharkSkin = clay({ lump: 0.5, freq: 0.35, round: true }), sharks = [0, 1].map(() => { const g = new THREE.Group(); mesh('shark', sharkSkin, g); scene.add(g); const f = mesh('foam', foam, scene); g.rotation.order = 'YXZ'; return { g, f, o: 4, dir: 1, y: DOWN, vy: 0, v: 0, turn: -PI / 2, pitch: 0, froth: 0, duck: null, duckT: 0 }; });
   const SHUT = 2.25, WIDE = 1.75, SPLIT = 0.02, SAWING = -0.16; let cut = null; const crossed = new Set();
   function stepSharks(dt, t) {
+    if (G.place) { for (const k of sharks) if (k.g.visible) { k.g.visible = k.f.visible = false; k.y = DOWN; k.vy = k.froth = k.pitch = 0; k.duck = null; } return false; }
     const title = G.mode === 'title', r = title ? LAST[1].find((q) => inView(q.at - G.run, 100, 170)) : RIVERS.find((q) => G.run < q.at + 26), i = RIVERS.indexOf(r), near = r && r.at - G.run < 100; let inWater = false;
     sharks.forEach((k, j) => {
       k.g.visible = !!near && j < r.sharks; k.f.visible = k.g.visible; if (!k.g.visible) { k.y = DOWN; k.vy = k.froth = k.pitch = 0; k.duck = null; return; }
@@ -154,18 +160,19 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   // ---------- the treasure chest ----------
   const box = new THREE.Group(), lid = new THREE.Group(); scene.add(box); box.scale.setScalar(CHEST_K); box.add(lid); lid.position.set(0, 1.4, -1);
   const tub = mesh('chestBase', clay({ lump: 0.45, freq: 0.5, round: true }), box); tub.geometry.computeBoundingBox(); const wide = tub.geometry.boundingBox.max.x * CHEST_K, deep = tub.geometry.boundingBox.max.z * CHEST_K; mesh('chestLid', clay({ lump: 0.45, freq: 0.5, round: true }), lid); const cShade = shade('chest', CHEST_K);
-  const PER = 9, blooms = ['flowerPink', 'flowerPurple', 'flowerBlue'].map((n) => { geo[n] = geometry(M[n]); const m = new THREE.InstancedMesh(geo[n], clay({ lump: 0.4, freq: 0.8, glow: 0.05 }), PER); m.frustumCulled = false; scene.add(m); return m; });
+  const LEAVES = ['#46a04a', '#7dbb3c', '#2f8a6b'], what = [['flowerPink', 'flowerPurple', 'flowerBlue'].map((n) => geometry(M[n])), LEAVES.map((c) => geometry(dye(M.jungleLeaf, 'jungle', c)))]; // what bounces out: a hint of where the chest leads
+  const PER = 9, blooms = what[0].map((g) => { const m = new THREE.InstancedMesh(g, clay({ lump: 0.4, freq: 0.8, glow: 0.05 }), PER); m.frustumCulled = false; scene.add(m); return m; });
   const petals = []; let chest = { t: 0, lid: 0, vl: 0, hopT: 9 };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V();
   function bloom(n, up) { for (let i = 0; i < n; i++) petals.push({ x: (random() - 0.5) * 2.6, y: 2.4, z: (random() - 0.5) * 1.2, vx: (random() - 0.5) * 8, vy: up + random() * 4.5, vz: (random() - 0.35) * 6, r: random() * 6, w: (random() - 0.5) * 9, k: 0.55 + random() * 0.45, t: 0 }); while (petals.length > PER * 3) petals.shift(); }
   function stepChest(dt, t) {
     const on = G.mode !== 'title' && END - G.run < seen(); box.visible = cShade.visible = on; blooms.forEach((b) => { b.visible = on && petals.length > 0; }); if (!on) return;
-    const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt;
+    if (G.stage === 'gone') act.travel(); const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt;
     if (G.stage === 'go' && G.run >= CHEST_STOP - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
     let open = 0, y = 0, tilt = 0;
     if (G.stage === 'chest') { const w = chest.t % 1.5; y = w < 0.5 ? 0.45 * sin(w / 0.5 * PI) : 0; tilt = w < 0.5 ? 0.05 * sin(w * 38) : 0; open = w < 0.5 ? 0.12 * sin(w / 0.5 * PI) : 0; }
     if (G.stage === 'open') { open = 1.95; if (chest.t > 1.7) { G.stage = 'leap'; chest.t = 0; sound.whee(); } }
-    if (G.stage === 'leap') { open = chest.t > DIVE + 0.05 ? 0 : 1.95; if (chest.t > DIVE * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > DIVE + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(12, 5); } if (chest.t > DIVE + 1.4) { G.stage = 'end'; document.body.classList.remove('chest'); document.body.classList.add('end'); sound.hooray(); } }
+    if (G.stage === 'leap') { open = chest.t > DIVE + 0.05 ? 0 : 1.95; if (chest.t > DIVE * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > DIVE + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(12, 5); } if (chest.t > DIVE + 1.4) { if (G.place < PLACES - 1) { G.stage = 'gone'; return; } G.stage = 'end'; document.body.classList.remove('chest'); document.body.classList.add('end'); sound.hooray(); } }
     if (chest.hopT < 0.45) { y = 0.7 * sin(chest.hopT / 0.45 * PI); tilt = 0.07 * sin(chest.hopT * 40); }
     chest.vl += ((open - chest.lid) * 160 - chest.vl * 13) * dt; chest.lid = max(0, chest.lid + chest.vl * dt); lid.rotation.x = -chest.lid;
     box.position.set(x, y, z); box.rotation.z = tilt; cShade.position.x = x; cShade.position.z = z;
@@ -176,6 +183,8 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
       const px = wide + R - abs(a.x), pz = deep + R - abs(a.z); if (px > 0 && pz > 0) { if (px < pz) a.x += (a.x < 0 ? -px : px) * e * 1.6; else a.z += (a.z < 0 ? -pz : pz) * e * 1.6; } });
     blooms.forEach((b, j) => { for (let i = 0; i < PER; i++) { const p = petals[i * 3 + j]; if (!p) m4.makeScale(0, 0, 0); else { const rest = p.y <= 0.17 ? 1 : 0; p.flat = (p.flat || 0) + (rest - (p.flat || 0)) * ease(8, dt); m4.compose(tmp.set(x + p.x, p.y, z + p.z), q.setFromEuler(e.set(-1.35 * p.flat, 0, p.r)), sc.setScalar(p.k * min(1, p.t * 6))); } b.setMatrixAt(i, m4); } b.instanceMatrix.needsUpdate = true; });
   }
+
+  const critters = buildCritters({ scene, M, blob, G, act, X, Z, seen, camera });
 
   // one press of the button, from the remote or a controller
   function press(pointed) {
@@ -190,7 +199,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   return {
     press, skipShop() { if (shop && shop.done < 0) { shop = null; G.stage = 'go'; document.body.classList.remove('shop'); act.price(0); } }, // found a hat in the wardrobe instead
     pick(d) { if (shop && shop.done < 0) { ptr.seen = false; shop.pick = clamp(shop.pick + d, 0, 2); sound.swipe(); } },
-    fresh() { bite = null; cut = null; crossed.clear(); shop = null; flying.visible = snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
+    fresh() { blooms.forEach((b, i) => { b.geometry = what[G.place][i]; }); critters.root.visible = G.place === 1; critters.fresh(); bite = null; cut = null; crossed.clear(); shop = null; flying.visible = BEASTS[0].snack.visible = BEASTS[1].snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
     // how fast to go, and (when the ute drives itself, or must stop) where across the road
     speed(v) {
       if (G.stage !== 'go') return 0; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
@@ -198,17 +207,18 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     },
     edge(side) { // how far across the ute may go: wide open, but narrower beside the stall, the dinosaur and the river
       let e = 8.8; const near = (at, half, cap) => { const d = abs(at - G.run) - half; if (d < 28) e = min(e, mix(cap, 8.8, smooth(clamp(d / 28, 0, 1)))); };
-      for (const k of STALLS) if (side > 0) near(k.at, 5, 5); for (const d of DINOS) if (d.side === side) near(d.at, 9, 7.2); for (const r of RIVERS) near(r.at, 9, 7.2); return e;
+      for (const k of STALLS) if (side > 0) near(k.at, 5, 5); for (const d of DINOS) if (d.side === side) near(d.at, 9, 7.2); for (const r of rivers(G)) near(r.at, 9, 7.2); return e;
     },
     drift(o) {
       if (G.run > END - 45) return 0; if (G.lost) for (const k of STALLS) if (abs(k.at - 6 - G.run) < 16) return 3.3; if (G.mode !== 'collect') return o;
       DINOS.forEach((d, i) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * (G.plan.hat === i ? 2 : 3.5); });
-      RIVERS.forEach((r, i) => { const d = r.at - G.run; if (d < 40 && d > -4) { if (d > 38) G.dodge = sharks[0].o > 0 ? -1 : 1; o = G.plan.cut === i ? sharks[0].o : r.sharks > 1 ? 0 : 3.3 * G.dodge; } }); return o;
+      if (G.place) return critters.drift(o); RIVERS.forEach((r, i) => { const d = r.at - G.run; if (d < 40 && d > -4) { if (d > 38) G.dodge = sharks[0].o > 0 ? -1 : 1; o = G.plan.cut === i ? sharks[0].o : r.sharks > 1 ? 0 : 3.3 * G.dodge; } }); return o;
     },
-    get lookAtStall() { return !!shop; }, get friend() { return dino.visible && hp.z < Z(G.run - 6) ? hp : null; }, // the other dinosaur's head
+    get lookAtStall() { return !!shop; }, get friend() { return BEASTS[G.place].root.visible && hp.z < Z(G.run - 6) ? hp : null; }, // the other dinosaur's head
      get cutting() { return !!cut; },
-    step(dt, t) { stepDino(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
-    leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'end' ? 1 : -1; },
+    coinAt(run) { if (!G.place) return 0; const g = GRUBS.find((q) => run > q.at - 26 && run < q.at + 9); return g ? g.dir * 4.4 : 0; }, // near a caterpillar the coins show the way round it
+    step(dt, t) { stepBeast(dt, t); if (G.place) critters.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
+    leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'end' || G.stage === 'gone' ? 1 : -1; },
     // where a special moment wants the camera: position and what to look at
     camera(pos, look) {
       if (shop) { pos.set(X(shop.q.at) + 5.9, 3.1, Z(shop.q.at) + 7.6); look.set(X(shop.q.at) + 6.5, 1.95, Z(shop.q.at)); return true; }
@@ -219,7 +229,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
     hint(out) { // where a little hand should point, if anywhere
       if (G.stage === 'chest' && chest.t > 1) { out.set(X(END) + 0.4, 1.2, Z(END) + 1.6); return true; } if (shop && shop.done < 0 && shop.t > 2.5 && !ptr.seen) { hats[shop.pick].m.getWorldPosition(out); out.y += 0.4; return true; } return false;
     },
-    showAll(on) { for (const o of [dino, spot, ...dShade, ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, snack, box, cShade, ...blooms]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
-    test: { sharks, get bite() { return bite; }, get shop() { return shop; }, get chest() { return chest; }, petals, hats },
+    showAll(on) { critters.showAll(on); if (on) critters.root.visible = true; for (const o of [spot, ...BEASTS.flatMap((b) => [b.root, b.snack, ...b.shades]), ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, box, cShade, ...blooms]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
+    test: { sharks, critters, get bite() { return bite; }, get shop() { return shop; }, get chest() { return chest; }, petals, hats },
   };
 }

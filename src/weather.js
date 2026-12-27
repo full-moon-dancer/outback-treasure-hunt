@@ -1,6 +1,6 @@
 // Weather: most drives are sunny, but now and then it rains, or storms, for the whole level. Fog is rarer still.
 import * as THREE from 'three';
-import { clay, geometry, glue, shared, lin, FOG, BEND } from './clay.js';
+import { clay, geometry, glue, shared, lin, PLACES, BEND } from './clay.js';
 import { saved, keep, nextMist } from './saved.js';
 import { roadX } from './world.js';
 import * as sound from './sound.js';
@@ -9,7 +9,7 @@ const { min, max, sin, cos, random } = Math, clamp = (v) => (v < 0 ? 0 : v > 1 ?
 const V = (...a) => new THREE.Vector3(...a);
 const LIGHTS = { uSunC: V(0.56, 0.52, 0.54), uSkyC: V(0.46, 0.48, 0.58), uGndC: V(0.36, 0.25, 0.22), uRimC: V(0.34, 0.33, 0.42), uFogC: lin('#ad948f') }; // under heavy cloud
 const FOGGY = { uSunC: V(0.50, 0.46, 0.45), uSkyC: V(0.60, 0.59, 0.62), uGndC: V(0.46, 0.39, 0.36), uRimC: V(0.40, 0.38, 0.40), uFogC: lin('#dccdbb') }; // soft light from everywhere
-const SUNNY = Object.fromEntries(Object.keys(LIGHTS).map((k) => [k, k === 'uFogC' ? lin(FOG) : shared[k].value.clone()]));
+let SUNNY = PLACES[0].light;
 const DEEP = 40; // rain repeats every 40 metres, which fits the 480 metre loop of road exactly
 
 // Little pieces of clay that move by themselves on the graphics chip, so they cost the game nothing.
@@ -73,6 +73,7 @@ export function buildWeather({ scene, M, world, camera }) {
       else if (rain) { saved.dry = random() < 0.5 ? 4 : 5; set(random() < 0.55 ? 'rain' : 'storm'); } // once every five or six drives
       else set('sun'); keep();
     },
+    go(place) { SUNNY = PLACES[place].light; shared.uSky.value = PLACES[place].sky; }, // a different place has different light
     force: set, // for testing
     clear() { paint(0, 0, 0); sound.rain(0); }, // the dressing-up screen is always sunny
     step(dt) {

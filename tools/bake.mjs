@@ -6,7 +6,8 @@ import { Worker, isMainThread, parentPort } from 'worker_threads';
 import { cpus } from 'os';
 import { deflateSync } from 'zlib';
 import { mesh, shade, thin, scene, sunAt } from './sdf.mjs';
-import { MODELS, ICONS, CLOSE, SHADOWS, BIG_SHADOWS, bigShadowCasters, DINO_TURN, WHEELS, TRAY_SPOT, uteShadowCasters, C, BACKS } from './models.mjs';
+import { MODELS, GARDEN, ICONS, CLOSE, SHADOWS, BIG_SHADOWS, bigShadowCasters, DINO_TURN, WHEELS, TRAY_SPOT, uteShadowCasters, C, BACKS } from './models.mjs';
+import { GARDEN_SHADOWS } from './garden.mjs';
 
 const L = (() => { const v = [0.62, 0.72, 0.36], l = Math.hypot(...v); return v.map((x) => x / l); })();
 
@@ -22,7 +23,7 @@ function even(m, times) {
 }
 // one job = one coloured part of one model
 function makePart({ set, name, index }) {
-  const def = ({ icons: ICONS, models: MODELS, close: CLOSE })[set][name], parts = def.parts(), p = parts[index];
+  const def = ({ icons: ICONS, models: MODELS, garden: GARDEN, close: CLOSE })[set][name], parts = def.parts(), p = parts[index];
   const f = scene([...parts.map((q) => q.shape), ...(def.near ? def.near() : [])], !!def.floor || def.sink === 0);
   const m = p.made ? p.made() : mesh(p.shape, p.res), n = m.P.length / 3;
   if (!p.made) m.C = new Float32Array(n * 3);
@@ -37,7 +38,7 @@ function makePart({ set, name, index }) {
 // one job = a quarter of one shadow tile
 const T = 256;
 function makeShadow({ name, from, to }) {
-  const half = SHADOWS[name] || BIG_SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : bigShadowCasters[name] ? bigShadowCasters[name]() : MODELS[name].parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
+  const half = SHADOWS[name] || BIG_SHADOWS[name] || GARDEN_SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : bigShadowCasters[name] ? bigShadowCasters[name]() : (GARDEN[name] || MODELS[name]).parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
   for (let j = from; j < to; j++) for (let i = 0; i < T; i++) {
     const u = (i + 0.5) / T * 2 - 1, v = (j + 0.5) / T * 2 - 1, x = u * half, z = v * half;
     let s = 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 8 : 5, half * 2.2, 260);
@@ -95,9 +96,9 @@ if (!isMainThread) {
   const ask = process.argv.slice(2);
   mkdirSync(cacheDir, { recursive: true }); if (!existsSync(cacheDir + 'glyphs.json')) execFileSync('node', ['tools/glyphs.mjs'], { stdio: 'inherit' });
   const need = (file, name) => !ask.length || ask.includes(name) || !existsSync(cacheDir + file);
-  const jobs = [], sets = { models: MODELS, icons: ICONS, close: CLOSE };
+  const jobs = [], sets = { models: MODELS, garden: GARDEN, icons: ICONS, close: CLOSE };
   for (const set in sets) for (const name in sets[set]) if (need(`${set}-${name}.json`, name)) sets[set][name].parts().forEach((p, index) => { const b = p.shape.b; jobs.push({ kind: 'part', set, name, index, cost: (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) / p.res ** 3 * (name === 'ute' ? 4 : 1) }); });
-  for (const name in { ...SHADOWS, ...BIG_SHADOWS }) if (need(`shadow-${name}.bin`, name)) for (let q = 0; q < 4; q++) jobs.push({ kind: 'shadow', name, from: q * T / 4, to: (q + 1) * T / 4, index: q, cost: name === 'ute' ? 1e7 : 1e4 });
+  for (const name in { ...SHADOWS, ...BIG_SHADOWS, ...GARDEN_SHADOWS }) if (need(`shadow-${name}.bin`, name)) for (let q = 0; q < 4; q++) jobs.push({ kind: 'shadow', name, from: q * T / 4, to: (q + 1) * T / 4, index: q, cost: name === 'ute' ? 1e7 : 1e4 });
   jobs.sort((a, b) => b.cost - a.cost);
   const done = {};
   await Promise.all(Array.from({ length: Math.min(cpus().length, jobs.length) }, () => new Promise((ok, bad) => {
@@ -110,14 +111,14 @@ if (!isMainThread) {
     if (k.startsWith('shadow')) writeFileSync(cacheDir + k, Buffer.concat(done[k].map((x) => Buffer.from(x))));
     else { const m = assemble(done[k]); writeFileSync(cacheDir + k, JSON.stringify(m)); console.log(k.slice(0, -5).padEnd(18), String(m.I.length / 3).padStart(6), 'triangles'); }
   }
-  for (const set in sets) writeFileSync({ icons: 'tools/icons.bin', models: 'models.bin', close: 'people.bin' }[set], pack(Object.keys(sets[set]).map((n) => [n, JSON.parse(readFileSync(`${cacheDir}${set}-${n}.json`))])));
-  const W = T * 4, sheet = new Uint8Array(W * T * 4);
+  for (const set in sets) writeFileSync({ icons: 'tools/icons.bin', models: 'models.bin', garden: 'garden.bin', close: 'people.bin' }[set], pack(Object.keys(sets[set]).map((n) => [n, JSON.parse(readFileSync(`${cacheDir}${set}-${n}.json`))])));
+  const W = T * 4;
   // the ribs on the tray and the tyres give the ute's shadow a saw-toothed edge, so soften it
   const soften = (t, r = 2) => { for (let pass = 0; pass < 4; pass++) { const o = Uint8Array.from(t), step = pass % 2 ? T : 1; for (let y = r; y < T - r; y++) for (let x = r; x < T - r; x++) { let q = 0; for (let j = -r; j <= r; j++) q += o[y * T + x + j * step]; t[y * T + x] = Math.round(q / (2 * r + 1)); } } return t; };
-  Object.keys(SHADOWS).forEach((name, k) => { let t = readFileSync(`${cacheDir}shadow-${name}.bin`); if (name === 'ute') t = soften(new Uint8Array(t)); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });
-  writeFileSync('shadows.png', png(W, T * 4, sheet));
+  const small = (list, file) => { const sheet = new Uint8Array(W * T * 4); Object.keys(list).forEach((name, k) => { let t = readFileSync(`${cacheDir}shadow-${name}.bin`); if (name === 'ute') t = soften(new Uint8Array(t)); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); }); writeFileSync(file, png(W, T * 4, sheet)); };
+  small(SHADOWS, 'shadows.png'); small(GARDEN_SHADOWS, 'shadows3.png');
   const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T * 2); // four across, two down
   big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });
   writeFileSync('shadows2.png', png(W, T * 2, sheet2));
-  writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\nexport const BIG_SHADOWS = ${JSON.stringify(BIG_SHADOWS)};\nexport const DINO_TURN = ${JSON.stringify(DINO_TURN)};\nexport const BACKS = ${JSON.stringify(BACKS)};\nexport const CLAY = ${JSON.stringify(C)};\n`);
+  writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\nexport const BIG_SHADOWS = ${JSON.stringify(BIG_SHADOWS)};\nexport const GARDEN_SHADOWS = ${JSON.stringify(GARDEN_SHADOWS)};\nexport const DINO_TURN = ${JSON.stringify(DINO_TURN)};\nexport const BACKS = ${JSON.stringify(BACKS)};\nexport const CLAY = ${JSON.stringify(C)};\n`);
 }

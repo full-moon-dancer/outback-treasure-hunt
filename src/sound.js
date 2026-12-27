@@ -60,4 +60,13 @@ export const whee = () => { note(300, 0, 1.1, 0.25, 'triangle', 4); note(303, 0,
 export const step = (left) => { note(left ? 74 : 86, 0, 0.13, 0.42, 'sine', 0.55); rush(0, 0.06, 0.10, 420, 200, 1); }; // a soft, heavy dinosaur foot
 export const drum = () => { for (let i = 0; i < 11; i++) note(170 + i * 9, i * 0.085, 0.07, 0.10 + i * 0.018, 'triangle', 0.7); }; // the jar is full: something is about to happen
 export const present = () => { rush(0, 0.18, 0.5, 700, 2600, 1.5); [784, 988, 1175, 1568, 1976, 2349].forEach((f, i) => note(f, 0.04 + i * 0.055, 0.5, 0.15, 'triangle')); };
+let hum; // a fat bumblebee
+export function buzz(v) { // 0..1.4: how close it is
+  if (!ac || (!hum && v < 0.02)) return; if (!hum) { const o = ac.createOscillator(), w = ac.createOscillator(), wg = ac.createGain(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.value = 128; w.frequency.value = 7; wg.gain.value = 9; w.connect(wg); wg.connect(o.frequency); f.type = 'lowpass'; f.frequency.value = 620; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(out); o.start(); w.start(); hum = { o, g, v: 0 }; }
+  if (Math.abs(v - hum.v) < 0.015 && (v > 0 || hum.v === 0)) return; hum.v = v; hum.g.gain.setTargetAtTime(v * 0.075, ac.currentTime, 0.08); hum.o.frequency.setTargetAtTime(118 + v * 52, ac.currentTime, 0.1);
+}
+export const zoom = () => { note(190, 0, 0.5, 0.16, 'sawtooth', 1.9); note(196, 0.02, 0.5, 0.12, 'triangle', 1.9); };
+export const giggle = () => [620, 740, 660, 800, 700, 900].forEach((f, i) => note(f, 0.18 + i * 0.075, 0.09, 0.14, 'triangle', 1.25));
+export const gulp = () => { note(120, 0, 0.4, 0.26, 'sawtooth', 1.8); note(300, 0.3, 0.22, 0.2, 'triangle', 0.6); note(180, 0.46, 0.25, 0.22, 'triangle', 1.7); }; // the snapping plant says hello
+export const drop = () => note(900, 0, 0.75, 0.2, 'triangle', 0.3); // falling out of the sky into a new place
 export const boing = () => { note(210, 0, 0.32, 0.3, 'triangle', 2.4); note(330, 0.16, 0.22, 0.2, 'sine', 1.7); };

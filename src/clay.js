@@ -7,14 +7,17 @@ export { lin };
 export const SUN_DIR = new THREE.Vector3(Math.sin(1.08), 0.1, -Math.cos(1.08)).normalize(); // the sky glows from here: off to the right, the side the light and shadows come from
 export const FOG = '#f2b067';
 
+// Each place has its own sky and light. The desert: late afternoon, blue blended down into orange. The garden: a bright morning, blue blended down into pink
+const V3 = (...a) => new THREE.Vector3(...a);
+export const PLACES = [
+  { sky: [V3(0.957, 0.694, 0.396), V3(0.892, 0.700, 0.462), V3(0.725, 0.690, 0.625), V3(0.440, 0.655, 0.735), V3(0.285, 0.615, 0.755), V3(1.0, 0.885, 0.63)], light: { uSunC: V3(1.12, 0.9, 0.66), uSkyC: V3(0.40, 0.42, 0.56), uGndC: V3(0.46, 0.24, 0.16), uRimC: V3(1.0, 0.55, 0.22), uFogC: lin(FOG) }, dust: [0.80, 0.29, 0.12] },
+  { sky: [V3(0.985, 0.800, 0.765), V3(0.955, 0.795, 0.800), V3(0.825, 0.790, 0.860), V3(0.555, 0.745, 0.900), V3(0.360, 0.665, 0.880), V3(1.0, 0.945, 0.84)], light: { uSunC: V3(1.10, 0.97, 0.80), uSkyC: V3(0.44, 0.47, 0.60), uGndC: V3(0.30, 0.34, 0.17), uRimC: V3(0.95, 0.66, 0.46), uFogC: lin('#f3cbbd') }, dust: [0.50, 0.25, 0.12] },
+];
+
 export const shared = {
   uL: { value: new THREE.Vector3(...LIGHT) },
   uSunDir: { value: SUN_DIR },
-  uSunC: { value: new THREE.Vector3(1.12, 0.9, 0.66) },
-  uSkyC: { value: new THREE.Vector3(0.40, 0.42, 0.56) },
-  uGndC: { value: new THREE.Vector3(0.46, 0.24, 0.16) },
-  uRimC: { value: new THREE.Vector3(1.0, 0.55, 0.22) },
-  uFogC: { value: lin(FOG) },
+  uSunC: { value: PLACES[0].light.uSunC.clone() }, uSkyC: { value: PLACES[0].light.uSkyC.clone() }, uGndC: { value: PLACES[0].light.uGndC.clone() }, uRimC: { value: PLACES[0].light.uRimC.clone() }, uFogC: { value: PLACES[0].light.uFogC.clone() },
   uTex: { value: null },
   uDent: { value: null }, // thumb dents, see makeDentTexture
   uBend: { value: 0 }, // how much the land curves away, see BEND
@@ -25,6 +28,7 @@ export const shared = {
   uShade: { value: 1 }, // how strong shadows are
   uWet: { value: 0 }, // wet clay shines
   uMist: { value: 0 }, // 1 on a foggy day: see MIST
+  uSky: { value: PLACES[0].sky }, // the colours of the sky, from the horizon up, and last the glow round the sun: see PLACES
 };
 
 // a small repeating "lumpiness" picture, made once at start-up
@@ -132,6 +136,9 @@ void main() {
     vUv = w.xz * 0.05; // (bending leaves x and z alone)
   #else
     vUv = vec2(position.x - position.z * 0.3, position.y - position.z * 0.9) * uFreq; // laid on from above and behind, where it is seen from, so dents stay round
+    #ifdef BACKDROP
+      vUv += modelMatrix[0].xz * 3.7; // different dents in every slice
+    #endif
   #endif
   #ifdef ROUND
     vO = position; vM = nrm.xyz;
@@ -172,7 +179,14 @@ vec3 pattern(vec3 plain) {
   return mix(plain, vec3(0.075, 0.27, 0.045), smoothstep(w, -w, d));
 }
 #endif
+#ifdef MELT
+uniform float uMelt;
+#endif
 void main() {
+  #ifdef MELT
+  float melt = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); // one shape melts into another: this one shows in some dots, the other in the rest
+  if (uMelt > 0.0 ? melt >= uMelt : melt < -uMelt) discard;
+  #endif
   vec3 base = clamp(vC, 0.0, 1.2), lit = clamp(vS, 0.0, 1.0); // (and centroid, above) at the edge of a triangle the chip would otherwise guess past its end, which made white specks
   #ifdef PAINT
     base = pattern(base) * seam.x;
@@ -196,6 +210,9 @@ void main() {
       vec3 b = mat3(modelMatrix) * (vec3(0.0, 0.5 - tx.y, 0.5 - tx.x) * q.x + vec3(0.5 - ty.x, 0.0, 0.5 - ty.y) * q.y + vec3(0.5 - tz.x, 0.5 - tz.y, 0.0) * q.z) * 2.0;
     #else
       vec4 t = texture2D(uDent, vUv); vec2 g = 1.0 - 2.0 * t.xy; vec3 b = vec3(g.x, g.y, -0.3 * g.x - 0.9 * g.y);
+      #ifdef BACKDROP
+        b = mat3(modelMatrix) * b;
+      #endif
     #endif
     base *= (0.88 + 0.24 * t.z) * (0.93 + 0.14 * t.a);
     #ifdef FOAM
@@ -222,7 +239,7 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -236,6 +253,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (up) m.defines.UP = 1; // hangs in the sky, so it doesn't sink with the land
   if (tracks) m.defines.TRACKS = 1;
   if (foam) m.defines.FOAM = 1;
+  if (melt) { m.defines.MELT = 1; m.uniforms.uMelt = { value: 1 }; }
   return m;
 }
 
@@ -259,18 +277,18 @@ export function shadowMaterial(map, strength = 0.62) {
 export function skyMesh() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 18, 0, Math.PI * 2, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist },
+    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist, uSky: shared.uSky },
     vertexShader: /* glsl */`varying vec3 vD; varying vec2 vT; void main(){ vD = position; float across = atan(position.x, abs(position.z) + 1e-4); vT = vec2(across * 0.55 + position.y * 0.5, position.y * 1.35 + 0.42); // mirrored behind you, so there's no join
       vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist; uniform sampler2D uSoft;
+    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist; uniform vec3 uSky[6]; uniform sampler2D uSoft;
       void main(){
         vec3 d = vD; vec4 t = texture2D(uSoft, vT);
         float y = max(d.y + (t.a - 0.5) * 0.026 + (t.z - 0.55) * 0.012, 0.0);
-        vec3 c = mix(vec3(0.957,0.694,0.396), vec3(0.892,0.700,0.462), smoothstep(0.0, 0.07, y));
-        c = mix(c, vec3(0.725,0.690,0.625), smoothstep(0.05, 0.14, y));
-        c = mix(c, vec3(0.440,0.655,0.735), smoothstep(0.115, 0.215, y));
-        c = mix(c, vec3(0.285,0.615,0.755), smoothstep(0.20, 0.40, y));
-        float s = 0.5 + 0.5 * dot(d, uSunDir); s *= s; s *= s * s; c = mix(c, vec3(1.0, 0.885, 0.63), s * (1.0 - 0.62 * smoothstep(0.02, 0.55, y))); // no sun, just a warm glow painted on the side the light comes from
+        vec3 c = mix(uSky[0], uSky[1], smoothstep(0.0, 0.07, y));
+        c = mix(c, uSky[2], smoothstep(0.05, 0.14, y));
+        c = mix(c, uSky[3], smoothstep(0.115, 0.215, y));
+        c = mix(c, uSky[4], smoothstep(0.20, 0.40, y));
+        float s = 0.5 + 0.5 * dot(d, uSunDir); s *= s; s *= s * s; c = mix(c, uSky[5], s * (1.0 - 0.62 * smoothstep(0.02, 0.55, y))); // no sun, just a warm glow painted on the side the light comes from
         c = mix(c, mix(sqrt(uFogC), vec3(0.36, 0.39, 0.49), smoothstep(0.0, 0.30, y)), uStorm * 0.94) + uFlash * vec3(0.20, 0.19, 0.24); // clouds over; lightning glows softly
         c = mix(c, sqrt(uFogC) * (1.0 + smoothstep(0.03, 0.30, y) * (0.09 * s - 0.09 + (t.a - 0.5) * 0.20)), uMist); float still = 1.0 - uMist * (1.0 - smoothstep(0.10, 0.35, y)); // no brush marks low down in fog, where the land melts into it
         c *= 1.0 + (dot(vec2(0.5) - t.xy, vec2(-0.5, 0.86)) * 0.11 + (t.z - 0.55) * 0.05) * still;
