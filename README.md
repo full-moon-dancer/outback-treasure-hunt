@@ -1,1 +1,11 @@
-# outback-treasure-hunt
+# Outback Treasure Hunt
+
+A clay-style driving game for a TV web browser. Point left or right to steer, or click the coins to collect them.
+
+This is the first driving test.
+
+- `src/` is the game, `tools/` sculpts the clay models and builds the website files.
+- `npm install`, then `npm run build`. Use `npm run bake` after changing a model.
+- Raise the number in `src/version.js` for every release. It shows in the corner of the game.
+
+Uses [three.js](https://threejs.org) (MIT licence) and the [Chango](https://fonts.google.com/specimen/Chango) font (SIL Open Font Licence).
