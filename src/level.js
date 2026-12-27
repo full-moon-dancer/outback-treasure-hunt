@@ -17,6 +17,7 @@ const { min, max, abs, sin, cos, exp, atan2, asin, floor, PI, random, sign } = M
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (r, dt) => 1 - exp(-r * dt), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
+const SEEN = 275; // the furthest anything shows, where the haze has nearly swallowed it
 export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act }) {
   const mesh = (name, mat, parent) => { const m = new THREE.Mesh(geo[name] || (geo[name] = geometry(M[name])), mat); m.frustumCulled = false; parent.add(m); return m; };
   const shade = (name, k = 1) => { // a soft shadow from the second sheet
@@ -27,8 +28,8 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const X = (run) => roadX(G.s + run - G.run), Z = (run) => -(G.s + run - G.run);
 
   // ---------- the dinosaur ----------
-  const skin = clay({ lump: 0.45, freq: 0.3 }), fine = clay({ lump: 0.4, freq: 0.8 }), bend = [V(), V(), V(), V()];
-  const dino = new THREE.Group(); scene.add(dino); mesh('dinoBody', skin, dino); mesh('dinoNeck', clay({ lump: 0.45, freq: 0.3, neck: bend }), dino);
+  const skin = clay({ lump: 0.5, freq: 0.2, round: true }), fine = clay({ lump: 0.4, freq: 0.6, round: true }), bend = [V(), V(), V(), V()];
+  const dino = new THREE.Group(); scene.add(dino); mesh('dinoBody', skin, dino); mesh('dinoNeck', clay({ lump: 0.5, freq: 0.2, round: true, neck: bend }), dino);
   const dHead = new THREE.Group(); dHead.rotation.order = 'YXZ'; dino.add(dHead); mesh('dinoHead', fine, dHead);
   const jaw = mesh('dinoJaw', fine, dHead); jaw.position.set(0, -0.08, 0);
   const snack = mesh('hatBush', fine, dHead); snack.visible = false;
@@ -37,7 +38,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const hp = V(), aim = V(), eye = V(), tmp = V(), mateAt = V(); let bite = null; // hp: where the head is; eye: what it looks at
 
   function stepDino(dt, t) {
-    const title = G.mode === 'title', d = DINOS.find((q, i) => G.run < q.at + 34 && !(title && i)); dino.visible = !!d && d.at - G.run < 150 && (!title || abs(d.at - G.run) < 120);
+    const title = G.mode === 'title', d = DINOS.find((q, i) => G.run < q.at + 34 && !(title && i)); dino.visible = !!d && d.at - G.run < SEEN && (!title || abs(d.at - G.run) < 120);
     dShade.forEach((m, i) => { m.visible = dino.visible && (d.side < 0 ? i === 0 : i === 1); }); spot.visible = dino.visible; if (!dino.visible) { bite = null; return; }
     const S = d.side, bx = X(d.at) + S * 10.6, bz = Z(d.at + 2.6), cx = X(d.at); if (!bite || bite.d !== d) { bite = { d, t: 99, how: null, lock: null }; hp.set(cx + S * 6.5, 7.2, Z(d.at - 1)); snack.visible = false; }
     dino.position.set(bx, 0.06 * sin(t * 1.7), bz); dino.rotation.y = DINO_TURN[S > 0 ? 0 : 1]; dShade.forEach((m) => { m.position.x = bx; m.position.z = bz; });
@@ -80,7 +81,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   }
 
   // ---------- the sharks ----------
-  const sharkSkin = clay({ lump: 0.4, freq: 0.6 }), sharks = [0, 1].map(() => { const g = new THREE.Group(); mesh('shark', sharkSkin, g); scene.add(g); return { g, o: 4, dir: 1, y: -3, v: 0, dip: 0 }; });
+  const sharkSkin = clay({ lump: 0.45, freq: 0.35, round: true }), sharks = [0, 1].map(() => { const g = new THREE.Group(); mesh('shark', sharkSkin, g); scene.add(g); return { g, o: 4, dir: 1, y: -3, v: 0, dip: 0 }; });
   const SHUT = 1.95, WIDE = 1.75, SPLIT = 0.02; let cut = null; const crossed = new Set();
   function stepSharks(dt, t) {
     const title = G.mode === 'title', r = RIVERS.find((q) => G.run < q.at + 26), i = RIVERS.indexOf(r), near = r && r.at - G.run < 100; let inWater = false;
@@ -113,11 +114,11 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   }
 
   // ---------- the hat stall ----------
-  const stall = new THREE.Group(); scene.add(stall); mesh('stall', clay({ lump: 0.45, freq: 0.5 }), stall).scale.setScalar(STALL_K); const sShade = shade('stall', STALL_K);
+  const stall = new THREE.Group(); scene.add(stall); mesh('stall', clay({ lump: 0.45, freq: 0.4, round: true }), stall).scale.setScalar(STALL_K); const sShade = shade('stall', STALL_K);
   const hats = HATS.map((n, i) => { const m = mesh(n, fine, stall); return { n, m, k: 1.8, x: (i - 1) * 2.05 }; }); let shop = null;
   const flying = mesh('hatBush', fine, scene); flying.visible = false;
   function stepShop(dt, t) {
-    const q = STALLS.find((k) => G.run < k.at + 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && q.at - G.run < 120; if (!stall.visible) return;
+    const q = STALLS.find((k) => G.run < k.at + 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && q.at - G.run < SEEN; if (!stall.visible) return;
     stall.position.set(X(q.at) + STALL_O, 0, Z(q.at)); sShade.position.x = stall.position.x; sShade.position.z = stall.position.z;
     if (G.stage === 'go' && G.lost && !shop && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, G.count)); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
@@ -136,7 +137,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
 
   // ---------- the treasure chest ----------
   const box = new THREE.Group(), lid = new THREE.Group(); scene.add(box); box.scale.setScalar(CHEST_K); box.add(lid); lid.position.set(0, 1.4, -1);
-  const tub = mesh('chestBase', clay({ lump: 0.45, freq: 0.7 }), box); tub.geometry.computeBoundingBox(); const wide = tub.geometry.boundingBox.max.x * CHEST_K, deep = tub.geometry.boundingBox.max.z * CHEST_K; mesh('chestLid', clay({ lump: 0.45, freq: 0.7 }), lid); const cShade = shade('chest', CHEST_K);
+  const tub = mesh('chestBase', clay({ lump: 0.45, freq: 0.5, round: true }), box); tub.geometry.computeBoundingBox(); const wide = tub.geometry.boundingBox.max.x * CHEST_K, deep = tub.geometry.boundingBox.max.z * CHEST_K; mesh('chestLid', clay({ lump: 0.45, freq: 0.5, round: true }), lid); const cShade = shade('chest', CHEST_K);
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { map: { value: blob }, k: { value: 0 } },
     vertexShader: 'varying vec3 vT; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vT = vec3(uv, w.y); gl_Position = projectionMatrix * viewMatrix * w; }', // it fades out before it reaches the ground, which would cut it off in a straight line
     fragmentShader: 'uniform sampler2D map; uniform float k; varying vec3 vT; void main(){ gl_FragColor = vec4(vec3(1.0, 0.8, 0.4) * texture2D(map, vT.xy).r * k * smoothstep(0.1, 1.5, vT.z), 1.0); }' }));
@@ -146,7 +147,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V();
   function bloom(n, up) { for (let i = 0; i < n; i++) petals.push({ x: (random() - 0.5) * 2.6, y: 2.4, z: (random() - 0.5) * 1.2, vx: (random() - 0.5) * 8, vy: up + random() * 4.5, vz: (random() - 0.35) * 6, r: random() * 6, w: (random() - 0.5) * 9, k: 0.55 + random() * 0.45, t: 0 }); while (petals.length > PER * 3) petals.shift(); }
   function stepChest(dt, t) {
-    const on = G.mode !== 'title' && END - G.run < 140; box.visible = cShade.visible = on; glow.visible = on && chest.lid > 0.05; blooms.forEach((b) => { b.visible = on && petals.length > 0; }); if (!on) return;
+    const on = G.mode !== 'title' && END - G.run < SEEN; box.visible = cShade.visible = on; glow.visible = on && chest.lid > 0.05; blooms.forEach((b) => { b.visible = on && petals.length > 0; }); if (!on) return;
     const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt;
     if (G.stage === 'go' && G.run >= CHEST_STOP - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
     let open = 0, y = 0, tilt = 0;

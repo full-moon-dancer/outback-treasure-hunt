@@ -3,7 +3,7 @@
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, squash, noise } from './sdf.mjs';
 
 export const WEAR = { // extra clay colours; each one can be swapped for another in the game
-  suitWhite: '#eceef3', steel: '#b4bece', steelDark: '#8490a6', hero: '#7b4fc6', heroTrim: '#ffb21e', roo: '#b87a45', rooLight: '#eccb9c', cowHat: '#d8a05a', vest: '#7a4526', denim: '#4a78b8',
+  suitWhite: '#eceef3', steel: '#b4bece', steelDark: '#8490a6', hero: '#7b4fc6', heroTrim: '#ffb21e', roo: '#b87a45', rooLight: '#eccb9c', cowHat: '#d8a05a', felt: '#c39d72', plait: '#5a3a26', vest: '#7a4526', denim: '#4a78b8',
   fire: '#e2a52a', fireBand: '#f1f4d8', helmet: '#df3324', robe: '#5546b4', cat: '#f486b8', catTrim: '#a472dc', sharkSkin: '#75869a', sharkBelly: '#eaf0f5', spike: '#f7c52c', pirate: '#342c44', stripe: '#d8342c', boot: '#5b3a24', cuff: '#8a5a34', skirt: '#f58cc0', shoe: '#8e63cf', tie: '#ff6fae', sock: '#fbf3e4', leather: '#6b4128', kerchief: '#d93a2c', panel: '#8d98ab', button: '#3d8fe0',
 };
 const { cos, sin, sqrt, hypot, abs, max, min, PI } = Math;
@@ -85,6 +85,14 @@ export function wardrobe({ part, mir, pottery, c3 }) {
       part('spike', star([0, 0.63, -0.335], 0.085), 0.017, 0.0025),
     ];
   };
+  const hatFelt = () => { // an Australian stockman's hat: pinched crown, a dip along the top, and a wide brim that drops front and back
+    const crown = egg([0, 0.6, 0.01], [0.292, 0.35, 0.335]), R = 26;
+    return [
+      part('felt', lumpy(blend(0.055, brim(0.665, 0.655, (x, z) => 0.535 + 0.19 * x * x - (z < 0 ? 0.27 : 0.17) * z * z, 0.024),
+        carve(only(blend(0.05, crown, egg([0, 0.76, 0.03], [0.225, 0.17, 0.285])), box([0, 0.7, 0], [0.5, 0.24, 0.5], 0.05)), 0.09, limb([0, 1.03, -0.30], [0, 0.99, 0.26], 0.105, 0.09), ...mir(0.275).map((x) => egg([x, 0.86, -0.20], [0.105, 0.14, 0.15])))), 0.006, 5), 0.028, 0.004),
+      part('plait', blend(0.01, ...Array.from({ length: R }, (_, i) => { const a = i / R * PI * 2, b = a + 0.17, y = 0.012; return [limb([sin(a) * 0.303, 0.622 + y, 0.01 + cos(a) * 0.346], [sin(b) * 0.306, 0.603, 0.01 + cos(b) * 0.349], 0.021), limb([sin(a + 0.12) * 0.303, 0.584 - y, 0.01 + cos(a + 0.12) * 0.346], [sin(b + 0.12) * 0.306, 0.603, 0.01 + cos(b + 0.12) * 0.349], 0.021)]; }).flat()), 0.018, 0.003),
+    ];
+  };
   const hatFire = () => [
     part('helmet', lumpy(blend(0.04, only(egg([0, 0.45, 0.01], [0.42, 0.43, 0.42]), box([0, 0.9, 0], [0.6, 0.45, 0.6], 0.03)), egg([0, 0.46, 0.08], [0.5, 0.045, 0.57])), 0.008, 5), 0.032, 0.005),
     part('heroTrim', join(...[-0.75, 0, 0.75].map((r) => { const p = []; for (let i = 0; i <= 10; i++) { const a = -0.75 + i / 10 * 2.0; p.push([sin(r) * 0.42 * cos(a * 0.9), 0.45 + 0.435 * cos(a) * cos(r * 0.92), 0.01 + 0.425 * sin(a)]); } return path(p, 0.028, 0.01); })), 0.022, 0.003),
@@ -115,6 +123,9 @@ export function wardrobe({ part, mir, pottery, c3 }) {
     Curly: [[blend(0.03, egg([0, 0.4, 0.06], [0.36, 0.32, 0.33]), ...around(11, (i, a) => a).filter((a) => cos(a) > -0.75).map((a) => ball([sin(a) * 0.37, 0.4 + 0.06 * sin(a * 5), 0.07 + cos(a) * 0.33], 0.125)), ...around(7, (i, a) => ball([sin(a) * 0.24, 0.62, 0.02 + cos(a) * 0.24], 0.13)), ball([0, 0.7, 0.02], 0.14), ...[-0.5, 0, 0.5].map((a) => ball([sin(a) * 0.3, 0.16, 0.04 + cos(a) * 0.3], 0.12))), 0.012, 9]],
     Pigs: [[blend(0.05, cap, limb([-0.2, 0.57, -0.19], [0.2, 0.55, -0.23], 0.07, 0.055), ...mir(1).flatMap((s) => [limb([s * 0.36, 0.42, 0.08], [s * 0.5, 0.42, 0.1], 0.06), limb([s * 0.52, 0.4, 0.1], [s * 0.6, 0.12, 0.12], 0.115, 0.05)])), 0.018, 9], ['tie', join(...mir(1).map((s) => turn(ring(0, [s * 0.445, 0.42, 0.09], 0.065, 0.032), 2, 0)))]],
     Spiky: [[blend(0.05, cap, ...[[0, 0], [0.55, 0.3], [0.55, 1.35], [0.55, 2.4], [0.55, 3.45], [0.55, 4.5], [0.55, 5.55], [1.05, 0.9], [1.05, 1.9], [1.05, 2.9], [1.05, 3.6], [1.05, 4.5], [1.05, 5.4]].map(([u, a]) => cone([0.29 * sin(u) * sin(a), 0.36 + 0.28 * cos(u), 0.03 + 0.28 * sin(u) * cos(a)], [sin(u) * sin(a), cos(u) + 0.35, sin(u) * cos(a)], 0.22, 0.105, 0.016))), 0.006, 9]],
+    Pony: [[blend(0.05, cap, limb([-0.16, 0.58, -0.2], [0.21, 0.54, -0.24], 0.08, 0.055), limb([0, 0.52, 0.32], [0, 0.55, 0.47], 0.085, 0.10), path([[0, 0.55, 0.47], [0.02, 0.32, 0.56], [0.05, 0.02, 0.50]], [0.13, 0.12, 0.045], 0.05)), 0.018, 8], ['tie', turn(ring(2, [0, 0.545, 0.405], 0.085, 0.036), 0, 0.1, [0, 0.545, 0.405])]],
+    Bob: [[blend(0.06, cap, egg([0, 0.22, 0.17], [0.39, 0.31, 0.235]), ...mir(0.335).map((x) => limb([x, 0.42, 0.0], [x * 1.04, 0.1, -0.02], 0.115, 0.105)), limb([-0.22, 0.52, -0.245], [0.22, 0.52, -0.245], 0.085)), 0.014, 8]],
+    Mohawk: [[blend(0.04, ...[-0.75, -0.3, 0.15, 0.6, 1.05, 1.5].map((u) => cone([0, 0.35 + 0.29 * cos(u), 0.02 + 0.30 * sin(u)], [0, cos(u) + 0.12, sin(u)], 0.30, 0.115, 0.045)), path([-0.9, -0.3, 0.3, 0.9, 1.5, 2.0].map((u) => [0, 0.345 + 0.29 * cos(u), 0.02 + 0.30 * sin(u)]), 0.085, 0.03)), 0.012, 8]],
     Bun: [[blend(0.03, cap, limb([-0.18, 0.57, -0.2], [0.2, 0.54, -0.24], 0.075, 0.055), limb([0, 0.55, 0.24], [0, 0.62, 0.34], 0.09), ball([0, 0.68, 0.38], 0.155)), 0.018, 9], ['tie', turn(ring(1, [0, 0.6, 0.31], 0.1, 0.035), 0, 0.75, [0, 0.6, 0.31])]],
   };
   const hair = (k, under) => () => HAIR[k].map((h) => { const s = h.length > 2 ? lumpy(h[0], h[1], h[2]) : h[1], cut = under ? only(s, box([0, -0.2, 0], [1, 0.72, 1], 0.01)) : s; return part(h.length > 2 ? 'hair' : h[0], cut, h.length > 2 ? 0.032 : 0.02, h.length > 2 ? 0.006 : 0.003); });
@@ -163,7 +174,7 @@ export function wardrobe({ part, mir, pottery, c3 }) {
   };
 
   const NECK = [move(TORSO, [0, -0.98, 0])], UPPER = [ball([0, 1.28, 0], 0.33)], out = {};
-  const hats = { Dino: hatDino, Astro: hatAstro, Pirate: hatPirate, Hero: hatHero, Cow: hatCow, Roo: hatRoo, Fire: hatFire, Cat: hatCat, Shark: hatShark, Knight: hatKnight, Wizard: hatWizard };
+  const hats = { Dino: hatDino, Astro: hatAstro, Pirate: hatPirate, Hero: hatHero, Cow: hatCow, Felt: hatFelt, Roo: hatRoo, Fire: hatFire, Cat: hatCat, Shark: hatShark, Knight: hatKnight, Wizard: hatWizard };
   for (const k in hats) out['hat' + k] = { parts: hats[k], near: () => HEAD, evenSun: true };
   for (const k in HAIR) { out['hair' + k] = { parts: hair(k), near: () => HEAD, evenSun: true }; out[`hair${k}Hat`] = { parts: hair(k, true), near: () => [...HEAD, drum(1, [0, 0.55, 0], 0.5, 0.04)], evenSun: true }; }
   for (const k in bodies) out['body' + k] = { parts: bodies[k], near: () => [LEGS, ...UPPER], floor: true, evenSun: true };

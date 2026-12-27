@@ -16,10 +16,12 @@ export const shared = {
   uRimC: { value: new THREE.Vector3(1.0, 0.55, 0.22) },
   uFogC: { value: lin(FOG) },
   uTex: { value: null },
+  uDent: { value: null }, // thumb dents, see makeDentTexture
   uTime: { value: 0 },
   uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
   uFlash: { value: 0 }, // lightning lighting up the sky
   uShade: { value: 1 }, // how strong shadows are
+  uWet: { value: 0 }, // wet clay shines
 };
 
 // a small repeating "lumpiness" picture, made once at start-up
@@ -44,12 +46,30 @@ export function makeLumpTexture() {
   return t;
 }
 
+// Thumb dents and faint fingerprints, as a small repeating picture made once at start-up.
+// red, green: which way the surface leans; blue: how high it is; alpha: slow changes in colour
+export function makeDentTexture() {
+  const N = 512, M = N - 1, h = new Float32Array(N * N), slow = new Float32Array(N * N), d = new Uint8Array(N * N * 4); let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const waves = (out, f, amp) => { const g = Float32Array.from({ length: f * f }, R); for (let y = 0; y < N; y++) { const v = y / N * f, y0 = v | 0, y1 = (y0 + 1) % f; let ty = v - y0; ty = ty * ty * (3 - 2 * ty); for (let x = 0; x < N; x++) { const u = x / N * f, x0 = u | 0, x1 = (x0 + 1) % f; let tx = u - x0; tx = tx * tx * (3 - 2 * tx); const a = g[y0 * f + x0], b = g[y0 * f + x1], c = g[y1 * f + x0], e = g[y1 * f + x1], t = a + (b - a) * tx; out[y * N + x] += amp * (t + (c + (e - c) * tx - t) * ty - 0.5); } } };
+  waves(slow, 5, 0.75); waves(slow, 13, 0.45); waves(h, 7, 9); waves(h, 19, 1.9); waves(h, 53, 0.3);
+  for (let i = 0; i < 95; i++) { // each press leaves a shallow oval bowl with clay squeezed up around it
+    const a = R() * 6.283, c = Math.cos(a), q = Math.sin(a), rx = 24 + R() * R() * 36, ry = rx * (0.62 + R() * 0.25), cx = Math.floor(R() * N), cy = Math.floor(R() * N), deep = rx * (0.10 + R() * 0.09), print = i % 3 === 0, r = Math.ceil(rx * 1.4);
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const u = (x * c + y * q) / rx, v = (y * c - x * q) / ry, k = u * u + v * v; if (k > 1.9) continue; const o = ((cy + y) & M) * N + ((cx + x) & M), e = Math.sqrt(k), bowl = k < 1 ? (1 - k) * (1 - k) : 0, rim = Math.exp(-(e - 1.02) * (e - 1.02) * 42);
+      h[o] += deep * (0.15 * rim - bowl); if (print && k < 0.8) h[o] += 0.26 * (0.8 - k) * Math.sin(Math.hypot(u * rx + 0.25 * rx, v * ry * 1.25) * 1.25 + 0.6 * Math.sin(u * 3));
+    }
+  }
+  const put = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const o = y * N + x, gx = h[y * N + ((x + 1) & M)] - h[y * N + ((x - 1) & M)], gy = h[((y + 1) & M) * N + x] - h[((y - 1) & M) * N + x]; d[o * 4] = put(0.5 + gx * 0.42); d[o * 4 + 1] = put(0.5 + gy * 0.42); d[o * 4 + 2] = put(0.55 + h[o] * 0.045); d[o * 4 + 3] = put(0.5 + slow[o]); }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.needsUpdate = true; return t;
+}
+
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
 uniform vec3 uTint; uniform float uFreq; uniform float uHaze;
 invariant gl_Position; // so pieces drawn in different ways still meet exactly, with no pinholes between them
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
-#ifdef PAINT
+#ifdef ROUND
 varying vec3 vO; varying vec3 vM;
 #endif
 #ifdef NECK
@@ -81,18 +101,21 @@ void main() {
   #ifdef GROUND
     vUv = w.xz * 0.05;
   #else
-    vUv = vec2(position.x + position.z * 0.71, position.y + position.z * 0.53 - position.x * 0.31) * uFreq;
+    vUv = vec2(position.x - position.z * 0.3, position.y - position.z * 0.9) * uFreq; // laid on from above and behind, where it is seen from, so dents stay round
   #endif
-  #ifdef PAINT
+  #ifdef ROUND
     vO = position; vM = nrm.xyz;
   #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = /* glsl */`
-uniform sampler2D uTex; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime;
+uniform sampler2D uTex, uDent; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime, uFreq, uWet; uniform mat4 modelMatrix;
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
+#ifdef ROUND
+varying vec3 vO; varying vec3 vM;
+#endif
 #ifdef PAINT // patterns pressed into the ute's panels: 1 rainbow, 2 flames, 3 spots, 4 gold
-uniform float uKind; varying vec3 vO; varying vec3 vM;
+uniform float uKind;
 vec3 seam; // the soft groove where two colours of clay meet, and which way it leans
 float lick(float v, float h, float n, float seed) { // how far a row of flames reaches, at height v
   float a = v * n + seed + 0.10 * sin(h * 5.0 + seed), i = floor(a), f = abs(fract(a) - 0.5) * 2.0, l = 0.62 + 0.38 * sin(i * 2.4 + seed * 1.7);
@@ -125,9 +148,9 @@ void main() {
     base = pattern(base) * seam.x;
   #endif
   #ifdef GROUND
-    vec4 t1 = texture2D(uTex, vUv), t2 = texture2D(uTex, vUv * 4.0);
-    vec3 b = (t1.xyz - 0.5) * 0.9 + (t2.xyz - 0.5) * 0.8;
-    b.y = 0.0; base *= 0.86 + 0.3 * t1.a;
+    vec4 t1 = texture2D(uDent, vUv), t2 = texture2D(uDent, vUv * 3.0);
+    vec2 g = (0.5 - t1.xy) * 1.2 + (0.5 - t2.xy) * 1.1; vec3 b = vec3(g.x, 0.0, g.y) * 2.0;
+    base *= (0.84 + 0.32 * t1.a) * (0.87 + 0.26 * t2.z);
     #ifdef WATER // ripples like long rolls of pale clay, drifting along the river
       vec2 p = vUv * 20.0; vec4 slow = texture2D(uTex, vUv * 0.35 + vec2(uTime * 0.004, 0.0), 3.0);
       float h = p.y * 2.5 + 1.1 * sin(p.x * 0.42 + uTime * 0.5) + 7.0 * (slow.r - 0.5), row = floor((h + 1.5708) / 6.2832);
@@ -137,11 +160,18 @@ void main() {
       base = mix(base * (1.0 - 0.22 * shade), vec3(0.40, 0.72, 0.92), roll * 0.85); b *= 0.7; b.z -= cos(h) * roll * 1.6 * fine;
     #endif
   #else
-    vec3 b = texture2D(uTex, vUv).xyz - 0.5;
+    #ifdef ROUND // dents pressed in from the side, the top and the front, for things that turn and are seen from all around
+      vec3 q = vM * vM; q *= q; q /= q.x + q.y + q.z + 1e-5; vec3 o = vO * uFreq;
+      vec4 tx = texture2D(uDent, o.zy), ty = texture2D(uDent, o.xz + 0.37), tz = texture2D(uDent, o.xy + 0.71), t = tx * q.x + ty * q.y + tz * q.z;
+      vec3 b = mat3(modelMatrix) * (vec3(0.0, 0.5 - tx.y, 0.5 - tx.x) * q.x + vec3(0.5 - ty.x, 0.0, 0.5 - ty.y) * q.y + vec3(0.5 - tz.x, 0.5 - tz.y, 0.0) * q.z) * 2.0;
+    #else
+      vec4 t = texture2D(uDent, vUv); vec2 g = 1.0 - 2.0 * t.xy; vec3 b = vec3(g.x, g.y, -0.3 * g.x - 0.9 * g.y);
+    #endif
+    base *= (0.88 + 0.24 * t.z) * (0.93 + 0.14 * t.a);
   #endif
   vec3 N = normalize(vN + b * uLump);
   vec3 V = normalize(vV);
-  float sun = clamp(dot(N, uL) * 0.82 + 0.18, 0.0, 1.0) * lit.y;
+  vec3 sun = clamp(dot(N, uL) * vec3(0.74, 0.80, 0.83) + vec3(0.26, 0.20, 0.17), 0.0, 1.0) * lit.y; // light sinks a little way into clay, so its shady edge glows warm
   vec3 c = base * (uSunC * sun + mix(uGndC, uSkyC, N.y * 0.5 + 0.5) * lit.x + uGlow);
   float f = 1.0 - max(dot(N, V), 0.0);
   #ifndef GROUND
@@ -152,11 +182,14 @@ void main() {
       if (uKind > 3.5) { float g = max(dot(N, normalize(uL + V)), 0.0); g *= g; g *= g; c = c * 0.92 + vec3(1.0, 0.72, 0.25) * (0.22 * g * lit.y + 0.16 * smoothstep(0.35, 0.95, N.y) + 0.30 * f * f * lit.x); }
     #endif
   #endif
+  #ifdef GROUND
+    c += (uSkyC + uFogC * 0.5) * (uWet * lit.x * (0.01 + 0.13 * f * f * f * f) * smoothstep(0.35, 0.85, t1.z)); // wet ground catches the sky, mostly on its high spots
+  #endif
   c = mix(c, uFogC, lit.z);
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, backdrop = false, haze = 0.3 } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, haze = 0.3 } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -165,6 +198,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (water) m.defines.WATER = 1;
   if (neck) { m.defines.NECK = 1; m.uniforms.uP = { value: neck }; }
   if (paint) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; }
+  if (round) m.defines.ROUND = 1;
   if (backdrop) m.defines.BACKDROP = 1;
   return m;
 }
@@ -181,7 +215,7 @@ export function dustMaterial(tint, strength = 0.8) {
 // whatever stands on them (see the note about painting order in world.js)
 export function shadowMaterial(map, strength = 0.62) {
   return new THREE.ShaderMaterial({
-    blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, // the picture itself must stay solid, or the page shows through
+    blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, // darkens the clay underneath, so its dents still show. The picture itself must stay solid, or the page shows through
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
     uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade },
     vertexShader: /* glsl */`varying vec3 vT; void main(){ mat4 m = modelMatrix;
@@ -189,7 +223,7 @@ export function shadowMaterial(map, strength = 0.62) {
         m = m * instanceMatrix;
       #endif
       vec4 w = m * vec4(position,1.0); vT = vec3(uv, 1.0 - smoothstep(60.0, 200.0, length(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; varying vec3 vT; void main(){ gl_FragColor = vec4(0.36, 0.10, 0.13, texture2D(map, vT.xy).r * k * uShade * vT.z); }`,
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; varying vec3 vT; void main(){ gl_FragColor = vec4(mix(vec3(1.0), vec3(0.36, 0.15, 0.27), texture2D(map, vT.xy).r * k * uShade * vT.z), 1.0); }`,
   });
 }
 

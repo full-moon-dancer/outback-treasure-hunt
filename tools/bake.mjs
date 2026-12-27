@@ -29,8 +29,8 @@ function makeShadow({ name, from, to }) {
   const half = SHADOWS[name] || BIG_SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : bigShadowCasters[name] ? bigShadowCasters[name]() : MODELS[name].parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
   for (let j = from; j < to; j++) for (let i = 0; i < T; i++) {
     const u = (i + 0.5) / T * 2 - 1, v = (j + 0.5) / T * 2 - 1, x = u * half, z = v * half;
-    let s = 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 10 : 8, half * 2.2, 260);
-    s = Math.max(s, 0.85 * Math.exp(-Math.max(0, f(x, 0.05, z)) * (name === 'ute' ? 5 : 6)));   // dark where it touches the ground
+    let s = 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 8 : 5, half * 2.2, 260);
+    s = Math.max(s, 0.9 * Math.exp(-Math.max(0, f(x, 0.05, z)) * (name === 'ute' ? 4 : name === 'dune' ? 1.6 : 3.4)));   // dark where it touches the ground
     img[(j - from) * T + i] = Math.round(255 * s * Math.min(1, (1 - Math.max(Math.abs(u), Math.abs(v))) * 8));
   }
   return img;
@@ -100,11 +100,11 @@ if (!isMainThread) {
     else { const m = assemble(done[k]); writeFileSync(cacheDir + k, JSON.stringify(m)); console.log(k.slice(0, -5).padEnd(18), String(m.I.length / 3).padStart(6), 'triangles'); }
   }
   for (const set in sets) writeFileSync({ icons: 'tools/icons.bin', models: 'models.bin', close: 'people.bin' }[set], pack(Object.keys(sets[set]).map((n) => [n, JSON.parse(readFileSync(`${cacheDir}${set}-${n}.json`))])));
-  const W = T * 4, sheet = new Uint8Array(W * T * 2);
+  const W = T * 4, sheet = new Uint8Array(W * T * 4);
   // the ribs on the tray and the tyres give the ute's shadow a saw-toothed edge, so soften it
   const soften = (t, r = 2) => { for (let pass = 0; pass < 4; pass++) { const o = Uint8Array.from(t), step = pass % 2 ? T : 1; for (let y = r; y < T - r; y++) for (let x = r; x < T - r; x++) { let q = 0; for (let j = -r; j <= r; j++) q += o[y * T + x + j * step]; t[y * T + x] = Math.round(q / (2 * r + 1)); } } return t; };
   Object.keys(SHADOWS).forEach((name, k) => { let t = readFileSync(`${cacheDir}shadow-${name}.bin`); if (name === 'ute') t = soften(new Uint8Array(t)); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });
-  writeFileSync('shadows.png', png(W, T * 2, sheet));
+  writeFileSync('shadows.png', png(W, T * 4, sheet));
   const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T);
   big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), j * W + k * T); });
   writeFileSync('shadows2.png', png(W, T, sheet2));

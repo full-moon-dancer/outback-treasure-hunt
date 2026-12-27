@@ -15,14 +15,15 @@ export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { a: { value: 1.78 } }, vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: `uniform float a; varying vec2 p; void main(){ float d = length((p - vec2(-0.49, 0.05)) * vec2(a, 1.15)); vec3 c = mix(vec3(1.0, 0.90, 0.66), vec3(0.95, 0.66, 0.40), smoothstep(0.1, 1.5, d)); c = mix(c, vec3(0.86, 0.50, 0.33), smoothstep(-0.55, -1.25, p.y) * 0.8);
       c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 160.0; gl_FragColor = vec4(c, 1.0); }` })); wall.renderOrder = -10; wall.frustumCulled = false; scene.add(wall);
-  const mat = clay({ lump: 0.4, freq: 1.1 }), me = makePerson(near, mat), stand = new THREE.Mesh(kit.get('stand'), clay({ lump: 0.4, freq: 0.7 })); scene.add(me.root, stand);
+  const mat = clay({ lump: 0.4, freq: 0.7, round: true }), me = makePerson(near, mat), stand = new THREE.Mesh(kit.get('stand'), clay({ lump: 0.4, freq: 0.4, round: true })); scene.add(me.root, stand);
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const shade = new THREE.Mesh(flat, shadowMaterial(blob, 0.8)); shade.position.y = 0.012; shade.renderOrder = -4; stand.renderOrder = -8; scene.add(shade);
   const DOWN = new THREE.Vector3(0, -1, 0), dir = new THREE.Vector3(), q = new THREE.Quaternion(), look = new THREE.Vector3();
-  const S = { on: false, who: 0, t: 0, pop: 9, party: 0, home: null, look: null, before: null, ute: 'teal', turn: 0 };
+  const S = { on: false, who: 0, t: 0, air: 0, up: 0, pop: 9, party: 0, home: null, look: null, before: null, ute: 'teal', turn: 0 };
 
   // ---------- the buttons ----------
   const el = (html, parent) => { const d = document.createElement('div'); d.innerHTML = html; const e = d.firstElementChild; parent.appendChild(e); return e; };
   const arrows = ROWS.flatMap((k, i) => [-1, 1].map((d) => { const b = el(`<button class="arr r${i} ${d < 0 ? 'l' : ''}" aria-label="${d < 0 ? 'previous' : 'next'} ${k}"><img src="${page.dataset.arrow}" alt=""></button>`, page); b.onclick = () => flip(k, d); return b; }));
+  ROWS.forEach((k, i) => { const p = el(`<img class="what r${i}" src="${page.dataset[k]}" alt="">`, page); p.onclick = () => flip(k, 1); }); // a picture of what each pair of arrows changes
   const tiles = Array.from({ length: 12 }, (_, i) => { const b = el('<button class="tile"><i></i><span></span></button>', $('shelf')); b.onclick = () => take(i); return b; });
   const pots = ['skin', 'tint', 'dye'].map((k) => { const b = $('pot-' + k); b.onclick = () => dip(k); return b; });
   const brew = pots.map((b) => { // the pots are coloured once, when they change, so the TV has nothing extra to do for every picture
@@ -50,15 +51,14 @@ export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
   }
   const changed = () => { if (S.look) me.wear(S.look); else paint.set(S.ute); S.pop = 0; fresh(); };
   function flip(k, d) { // one piece at a time
-    if (k === 'hair' && (HATS[S.look.hat] || {}).over === 'all') S.look.hat = 'none'; // a hood hides your hair, so take it off to choose
-    else { const list = Object.keys(TABLE[k]).filter((id) => !locked(id)), i = list.indexOf(S.look[k]); S.look[k] = list[(i + d + list.length) % list.length]; }
-    sound.swipe(); changed();
+    { const list = Object.keys(TABLE[k]).filter((id) => !locked(id)), i = list.indexOf(S.look[k]); S.look[k] = list[(i + d + list.length) % list.length]; }
+    S.air = k === 'hair' ? 4 : 0; sound.swipe(); changed(); // the hat floats up while you choose hair
   }
   function take(i) { // a whole costume, or a coat of paint
     if (S.who === 2) { const p = PAINTS[i]; if (S.ute === p.id && !owns(p)) return buy(); S.ute = p.id; } else { const c = COSTUMES[i]; if (!owns(c) && ROWS.every((k) => k === 'hair' || S.look[k] === c.wear[k])) return buy(); Object.assign(S.look, c.wear, { dye: i ? 0 : S.look.dye }); }
-    sound.squelch(); changed();
+    S.air = 0; sound.squelch(); changed();
   }
-  function dip(k) { const n = { skin: SKINS, tint: HAIRS, dye: DYES }[k].length; if (k === 'tint' && ((HATS[S.look.hat] || {}).over === 'all' || S.look.hair === 'bald')) { S.look.hat = 'none'; if (S.look.hair === 'bald') S.look.hair = 'short'; } else S.look[k] = (S.look[k] + 1) % n; sound.squelch(); changed(); }
+  function dip(k) { const n = { skin: SKINS, tint: HAIRS, dye: DYES }[k].length; S.air = k === 'tint' ? 4 : 0; if (k === 'tint' && S.look.hair === 'bald') S.look.hair = 'short'; else S.look[k] = (S.look[k] + 1) % n; sound.squelch(); changed(); }
   function buy() {
     const w = wanted(); if (!w) return; const wag = (e) => { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); };
     if (saved.coins < w.price) { sound.oops(); wag($('buy')); wag($('jar').parentNode); return; }
@@ -67,14 +67,14 @@ export function makeBuilder({ kit, near, blob, ute, paint, onDone, onCoins }) {
 
   return {
     S, scene, camera, redress() { if (S.look) me.wear(S.look); },
-    open(who = 0) { S.on = true; S.t = 0; S.home = ute.parent; scene.add(ute); ute.position.set(0, 0, 0); ute.rotation.set(0, 0, 0); ute.scale.set(1, 1, 1); for (const h of ute.children) { h.position.z = 0; h.rotation.x = 0; } document.body.classList.add('build'); show(who); },
+    open(who = 0) { S.on = true; S.t = 0; S.air = S.up = 0; S.home = ute.parent; scene.add(ute); ute.position.set(0, 0, 0); ute.rotation.set(0, 0, 0); ute.scale.set(1, 1, 1); for (const h of ute.children) { h.position.z = 0; h.rotation.x = 0; } document.body.classList.add('build'); show(who); },
     close() { S.on = false; S.home.add(ute); ute.visible = true; document.body.classList.remove('build'); },
     step(dt) {
       S.t += dt; S.pop += dt; S.party = max(0, S.party - dt); const t = S.t, car = S.who === 2, H = innerHeight, u = min(H / 100, innerWidth / 178), size = car ? 8.4 : 3.3, D = car ? 28.7 : 11.3; shared.uTime.value = t;
       const hop = S.pop < 0.55 ? sin(S.pop / 0.55 * PI) : 0, squash = S.pop < 0.9 ? 0.1 * sin(S.pop * 16) * exp(-S.pop * 4) : 0;
       if (!car) { // a hop and a twirl, so you see the back as well
         const k = min(1, S.pop / 0.75), spin = (1 - (1 - k) * (1 - k)) * PI * 2, party = S.party > 0; me.root.rotation.y = PI + 0.35 + 0.42 * sin(t * 0.6) + (S.pop < 0.75 ? spin : 0); me.root.position.y = 0.24 * hop + (party ? 0.18 * abs(sin(t * 9)) : 0); me.root.scale.set(1 - squash * 0.5, 1 + squash, 1 - squash * 0.5);
-        me.head.rotation.set(0, 0.1 * sin(t * 0.9), 0.05 * sin(t * 1.7)); me.legs.rotation.y = 0; me.sway(t, 3 + 4 * hop);
+        me.head.rotation.set(0, 0.1 * sin(t * 0.9), 0.05 * sin(t * 1.7)); me.legs.rotation.y = 0; me.sway(t, 3 + 4 * hop); S.air = max(0, S.air - dt); S.up += ((S.air > 0 ? 1 : 0) - S.up) * ease(S.air > 0 ? 9 : 12, dt); if (!S.air && S.up < 0.02) S.up = 0; me.air(S.up, t);
         me.arms.forEach((a, i) => { const s = i ? 1 : -1; if (party || S.pop < 0.5) dir.set(s * (0.6 + 0.2 * sin(t * 16)), 1, 0.1); else if (i && t % 9 < 1.6) dir.set(0.7 + 0.3 * sin(t * 9), 1, -0.15); else dir.set(s * 0.62, -0.8 + 0.05 * sin(t * 2.2), -0.05); q.setFromUnitVectors(DOWN, dir.normalize()); a.quaternion.slerp(q, ease(12, dt)); });
       } else { ute.position.y = 0.22 * hop + (S.party > 0 ? 0.2 * abs(sin(t * 9)) : 0); ute.scale.set(1 - squash * 0.3, 1 + squash * 0.7, 1 - squash * 0.3); }
       const r = car ? 3.75 : 0.86; stand.scale.set(r, car ? 1.6 : 1, r); shade.scale.set(car ? 4.6 : 1.35, 1, car ? 7.6 : 1.35); shade.position.y = car ? 0.03 : 0.014;
