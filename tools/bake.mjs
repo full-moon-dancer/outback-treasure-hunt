@@ -5,7 +5,7 @@ import { Worker, isMainThread, parentPort } from 'worker_threads';
 import { cpus } from 'os';
 import { deflateSync } from 'zlib';
 import { mesh, shade, thin, scene, sunAt } from './sdf.mjs';
-import { MODELS, ICONS, SHADOWS, WHEELS, TRAY_SPOT, uteShadowCasters } from './models.mjs';
+import { MODELS, ICONS, SHADOWS, BIG_SHADOWS, bigShadowCasters, DINO_TURN, WHEELS, TRAY_SPOT, uteShadowCasters } from './models.mjs';
 
 const L = (() => { const v = [0.62, 0.72, 0.36], l = Math.hypot(...v); return v.map((x) => x / l); })();
 
@@ -19,12 +19,13 @@ function makePart({ set, name, index }) {
   shade(m, f, L, { reach: p.reach || def.o?.reach || 1.4, start: p.start || 0.03, far: p.far || 9 });
   if (def.evenSun) m.sun.fill(1);
   if (p.made) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] };
+  if (p.raw) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] }; // keep every triangle, for shapes that bend
   return thin(m, p.err, 0, p.care);
 }
 // one job = a quarter of one shadow tile
 const T = 256;
 function makeShadow({ name, from, to }) {
-  const half = SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : MODELS[name].parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
+  const half = SHADOWS[name] || BIG_SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : bigShadowCasters[name] ? bigShadowCasters[name]() : MODELS[name].parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
   for (let j = from; j < to; j++) for (let i = 0; i < T; i++) {
     const u = (i + 0.5) / T * 2 - 1, v = (j + 0.5) / T * 2 - 1, x = u * half, z = v * half;
     let s = 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 10 : 8, half * 2.2, 260);
@@ -74,7 +75,7 @@ if (!isMainThread) {
   const need = (file, name) => !ask.length || ask.includes(name) || !existsSync(cacheDir + file);
   const jobs = [], sets = { models: MODELS, icons: ICONS };
   for (const set in sets) for (const name in sets[set]) if (need(`${set}-${name}.json`, name)) sets[set][name].parts().forEach((p, index) => { const b = p.shape.b; jobs.push({ kind: 'part', set, name, index, cost: (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) / p.res ** 3 * (name === 'ute' ? 4 : 1) }); });
-  for (const name in SHADOWS) if (need(`shadow-${name}.bin`, name)) for (let q = 0; q < 4; q++) jobs.push({ kind: 'shadow', name, from: q * T / 4, to: (q + 1) * T / 4, index: q, cost: name === 'ute' ? 1e7 : 1e4 });
+  for (const name in { ...SHADOWS, ...BIG_SHADOWS }) if (need(`shadow-${name}.bin`, name)) for (let q = 0; q < 4; q++) jobs.push({ kind: 'shadow', name, from: q * T / 4, to: (q + 1) * T / 4, index: q, cost: name === 'ute' ? 1e7 : 1e4 });
   jobs.sort((a, b) => b.cost - a.cost);
   const done = {};
   await Promise.all(Array.from({ length: Math.min(cpus().length, jobs.length) }, () => new Promise((ok, bad) => {
@@ -91,5 +92,8 @@ if (!isMainThread) {
   const W = T * 4, sheet = new Uint8Array(W * T * 2);
   Object.keys(SHADOWS).forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });
   writeFileSync('shadows.png', png(W, T * 2, sheet));
-  writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\n`);
+  const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T);
+  big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), j * W + k * T); });
+  writeFileSync('shadows2.png', png(W, T, sheet2));
+  writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\nexport const BIG_SHADOWS = ${JSON.stringify(BIG_SHADOWS)};\nexport const DINO_TURN = ${JSON.stringify(DINO_TURN)};\n`);
 }

@@ -18,6 +18,12 @@ const pics = {
   padstick: [[{ n: 'padStick' }], 0.76, 0.76, 360, 360],
   padbutton: [[{ n: 'padButton' }], 0.76, 0.76, 360, 360],
   pads: [[{ n: 'padTeal' }, { n: 'padStick', x: -0.86, y: 0.32, z: 0.72 }, { n: 'padButton', x: 0.86, y: 0.32, z: 0.66 }], 4.2, 3, 700, 500],
+  both: [[{ n: 'slabPurple' }, { n: 'bigWheel', x: -0.95, y: 0.45, k: 0.82, rx: -0.2, rz: -0.22 }, { n: 'coin', x: 1.0, y: 0.45, z: 0.35, k: 1.2, ry: -0.3, rz: -0.1 }], 5.7, 3.8, 1440, 960],
+  again: [[{ n: 'slabTeal' }, { n: 'again', y: 0.35, k: 0.98 }], 5.7, 3.8, 1440, 960],
+  hand: [[{ n: 'bigHand', rz: 0.5 }], 2.2, 2.2, 480, 480],
+  flower1: [[{ n: 'flowerPink', ry: 0.25, rx: 0.15 }], 1.7, 1.7, 480, 480],
+  flower2: [[{ n: 'flowerPurple', ry: -0.3, rx: 0.1, rz: 0.4 }], 1.7, 1.7, 480, 480],
+  flower3: [[{ n: 'flowerBlue', ry: 0.1, rx: -0.2, rz: 0.2 }], 1.7, 1.7, 480, 480],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 400, 400],
 };
 for (const k in pics) {

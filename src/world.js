@@ -4,6 +4,9 @@ import { clay, shadowMaterial, geometry, glue, skyMesh } from './clay.js';
 import { SHADOWS, LIGHT } from './baked.js';
 
 export const LOOP = 480, CHUNK = 60, ROAD = 4.7;
+// Places along the loop that must stay clear of trees and rocks
+export const RIVER = 450, RIVER_HALF = 8, DINO = 205, SHOP = 275, CHEST = 160;
+const reserved = (s, o) => { s = ((s % LOOP) + LOOP) % LOOP; return Math.abs(s - RIVER) < 17 || (Math.abs(s - DINO) < 17 && Math.abs(o) < 24) || (Math.abs(s - SHOP) < 14 && o > 2 && o < 15) || (Math.abs(s - CHEST) < 14 && Math.abs(o) < 9); };
 const W = Math.PI * 2 / LOOP;
 export const roadX = (s) => 15 * Math.sin(W * s) + 6 * Math.sin(3 * W * s + 1);
 export const roadSlope = (s) => 15 * W * Math.cos(W * s) + 18 * W * Math.cos(3 * W * s + 1);
@@ -30,6 +33,19 @@ function groundChunk(k) {
   return { n, pos, nrm, col, idx: new Uint16Array(idx) };
 }
 
+// The river runs right across the road: two clay banks with water between them
+function river(water) {
+  const half = [230, 185, 145, 115, 92, 75, 60, 48, 38, 30, 24, 18, 14, 11, 8, 6, ROAD + 0.01, ROAD, 3, 1.5], os = [...half.map((o) => -o), 0, ...half.slice().reverse()];
+  const WET = hex('#c98350'), MUD = hex('#9c4a30'), BLUE = hex('#3f9fd8'), DEEP = hex('#2f86c6');
+  const mid = (o) => RIVER + 6 * Math.sin(o * 0.03) * Math.min(1, Math.abs(o) / 14), wide = (o) => RIVER_HALF + 1.4 * Math.sin(o * 0.06 + 1) * Math.min(1, Math.abs(o) / 10);
+  const pos = [], nrm = [], col = [], idx = [], put = (s, o, y, slope, c) => { const e = Math.abs(o) < ROAD + 0.1 && Math.abs(o) > ROAD - 0.1; pos.push(roadX(s) + o + (e ? wobble(s, o < 0 ? 1 : 2) : 0), y, -(s - 420)); const l = Math.hypot(1, slope); nrm.push(0, 127 / l, slope / l * 127, 127); col.push(...c, 255); };
+  const strip = (rows) => { const base = pos.length / 3; rows.forEach((row, r) => os.forEach((o, i) => { row(o); if (r && i) { const b = base + r * os.length + i, a = b - os.length; const up = pos[(b) * 3 + 2] < pos[a * 3 + 2]; idx.push(...(up ? [a - 1, a, b - 1, a, b, b - 1] : [a - 1, b - 1, a, a, b - 1, b])); } })); };
+  const onRoad = (o) => Math.abs(o) <= ROAD;
+  if (water) strip([-1, -0.6, 0, 0.6, 1].map((k) => (o) => put(mid(o) + k * (wide(o) - 0.1), o, 0.075, 0, Math.abs(k) === 1 ? BLUE : DEEP)));
+  else for (const g of [-1, 1]) strip([[3.6, -0.03, 0], [2.2, 0.1, -0.1], [1.1, 0.2, 0], [0.3, 0.13, 0.35], [-0.5, -0.06, 0.3]].map(([d, y, slope], r) => (o) => put(mid(o) + g * (wide(o) + d), o, y < 0 ? y : y * (onRoad(o) ? 0.45 : 1), slope * g * (onRoad(o) ? 0.5 : 1), onRoad(o) ? (r > 2 ? MUD : DIRT) : (r > 2 ? WET : SAND))));
+  return { n: pos.length / 3, pos: new Float32Array(pos), nrm: new Int8Array(nrm), col: new Uint8Array(col), idx: new Uint16Array(idx) };
+}
+
 function patches(list, tiles) { // soft shadows for everything standing in one stretch of desert
   const n = list.length, p = new Float32Array(n * 12), u = new Float32Array(n * 8), ix = new Uint16Array(n * 6);
   list.forEach(({ name, x, z, s }, i) => {
@@ -49,7 +65,7 @@ export function buildWorld(scene, models, shadowMap) {
       for (let tries = 0; tries < 12; tries++) {
         const d = R() * CHUNK, s = k * CHUNK + d, o = side * (near + (far - near) * Math.pow(R(), 1.4)), size = smin + (smax - smin) * R();
         const x = roadX(s) + o, z = -d, room = (name.startsWith('gum') ? 5.5 : 1.6) * size;
-        if (Math.abs(o) - Math.abs(roadSlope(s)) * 2 < near - 0.5 || items.some((i) => Math.hypot(i.x - x, i.z - z) < room + i.room)) continue;
+        if (reserved(s, o) || Math.abs(o) - Math.abs(roadSlope(s)) * 2 < near - 0.5 || items.some((i) => Math.hypot(i.x - x, i.z - z) < room + i.room)) continue;
         items.push({ m: models[name], x, z, s: size, r: (R() - 0.5) * spin * 2, tint: 0.94 + R() * 0.1, room: room * 0.6 });
         if (SHADOWS[name]) dark.push({ name, x, z, s: size });
         return;
@@ -61,7 +77,7 @@ export function buildWorld(scene, models, shadowMap) {
     for (let i = 0; i < 4; i++) put(pick(['rock1', 'rock2']), i % 2 ? 1 : -1, 6.6, 26, 0.7, 1.7);
     put('mound', side(), 9, 24, 0.9, 1.3);
     for (let i = 0; i < 26; i++) { // little stones along the edge make it feel fast
-      const d = R() * CHUNK, s = k * CHUNK + d, sd = side(), o = sd * (ROAD + 0.5 + R() * R() * 5), q = 0.12 + R() * 0.24, c = R() < 0.5 ? [205, 98, 62] : [240, 188, 138];
+      const d = R() * CHUNK, s = k * CHUNK + d, sd = side(), o = sd * (ROAD + 0.5 + R() * R() * 5), q = 0.12 + R() * 0.24, c = R() < 0.5 ? [205, 98, 62] : [240, 188, 138]; if (Math.abs(s - RIVER) < 13) continue;
       const m = { ...models.crumb, col: models.crumb.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) };
       items.push({ m, x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
@@ -69,6 +85,7 @@ export function buildWorld(scene, models, shadowMap) {
     const floor = new THREE.Mesh(geometry(groundChunk(k)), mats.ground); floor.renderOrder = -7;
     g.add(floor, new THREE.Mesh(geometry(glue(items)), mats.stuff));
     const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = 6; g.add(sh);
+    if (k === Math.floor(RIVER / CHUNK)) for (const wet of [false, true]) { const r = new THREE.Mesh(geometry(river(wet)), wet ? clay({ water: true, lump: 0.5 }) : mats.ground); r.renderOrder = wet ? -5 : -6; g.add(r); }
     scene.add(g); chunks.push(g);
   }
 

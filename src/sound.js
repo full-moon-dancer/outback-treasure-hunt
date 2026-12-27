@@ -28,3 +28,22 @@ export const thud = () => note(150, 0, 0.12, 0.2, 'sine', 0.6);
 export const click = () => { note(420, 0, 0.09, 0.3, 'triangle', 1.5); note(840, 0.06, 0.16, 0.2, 'triangle'); };
 export const hooray = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { note(f, 0.18 + i * 0.1, i === 6 ? 0.6 : 0.16, 0.24, 'triangle'); note(f / 2, 0.18 + i * 0.1, 0.16, 0.12, 'square'); });
 export const sleep = (on) => { if (ac) on ? ac.suspend() : ac.resume(); };
+let hiss;
+function rush(at, len, vol, from, to, q = 1) { // a burst of filtered noise: splashes, chomps, sawing
+  if (!ac) return; const t = ac.currentTime + at;
+  if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = hiss; n.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02);
+}
+export const splash = () => { rush(0, 0.7, 0.5, 1800, 500, 0.7); rush(0.08, 0.5, 0.25, 3500, 1200, 0.8); };
+export const moo = () => { note(150, 0, 0.55, 0.3, 'sawtooth', 0.7); note(226, 0.02, 0.5, 0.14, 'triangle', 0.7); }; // the dinosaur says hello
+export const chomp = () => { rush(0, 0.12, 0.7, 900, 300, 2); note(120, 0, 0.14, 0.4, 'triangle', 0.5); rush(0.14, 0.08, 0.4, 700, 300, 2); };
+export const munch = () => { for (let i = 0; i < 4; i++) rush(0.45 + i * 0.32, 0.12, 0.35, 650, 350, 2); };
+export const saw = () => { for (let i = 0; i < 6; i++) rush(i * 0.07, 0.07, 0.35, i % 2 ? 2600 : 1700, i % 2 ? 1800 : 2600, 5); };
+export const squelch = () => { rush(0, 0.25, 0.4, 400, 1500, 3); note(180, 0.02, 0.2, 0.35, 'sine', 2.6); note(520, 0.2, 0.12, 0.25, 'triangle', 1.5); };
+export const oops = () => { note(440, 0, 0.16, 0.22, 'triangle', 0.8); note(330, 0.15, 0.3, 0.22, 'triangle', 0.7); };
+export const scatter = (n) => { for (let i = 0; i < n; i++) note(1500 + (i * 379) % 900, 0.06 + i * 0.07, 0.14, 0.12, 'triangle'); };
+export const pay = (n) => { for (let i = 0; i < n; i++) note(1100 - i * 60, i * 0.11, 0.12, 0.2, 'triangle'); note(1320, n * 0.11 + 0.05, 0.4, 0.25, 'triangle'); note(1980, n * 0.11 + 0.05, 0.35, 0.12); };
+export const creak = () => { note(190, 0, 0.6, 0.12, 'sawtooth', 1.7); rush(0, 0.5, 0.12, 500, 900, 6); };
+export const sparkle = () => [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => note(f, 0.35 + i * 0.07, 0.5, 0.13));
+export const whee = () => { note(300, 0, 1.1, 0.25, 'triangle', 4); note(303, 0, 1.1, 0.15, 'sine', 4); };

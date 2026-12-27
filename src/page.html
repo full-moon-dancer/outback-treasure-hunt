@@ -21,13 +21,24 @@ button:active { transform: scale(.95); }
 #drive { left: 4vw; } #collect { right: 4vw; }
 #pads { left: 50%; margin-left: -14vh; bottom: 5vh; width: 28vh; aspect-ratio: 7 / 5; }
 @media (max-aspect-ratio: 13 / 10) { #pads { bottom: 34vw; } }
+.pad .pick { width: min(52vh, 30vw); } .pad .pick span { font-size: min(6.4vh, 3.6vw); } #both { display: none; left: 50%; margin-left: max(-26vh, -15vw); } .pad .title #both { display: block; } .pad #drive { left: 2.6vw; } .pad #collect { right: 2.6vw; }
+.pad #pads { left: auto; right: 2.6vw; margin: 0; bottom: auto; top: 20vh; width: 20vh; }
+#wipe { position: fixed; inset: 0; background: #eeb067; opacity: 0; pointer-events: none; transition: opacity .22s linear; z-index: 9; } #wipe.on { opacity: 1; pointer-events: auto; }
+#hint { position: fixed; left: 0; top: 0; display: none; pointer-events: none; z-index: 3; } #hint img { display: block; width: 19vh; height: 19vh; margin: -2vh 0 0 -7vh; animation: tap 1s ease-in-out infinite; }
+@keyframes tap { 0%, 100% { transform: translate(3vh, 5vh); } 45% { transform: none; } }
+#price { position: fixed; left: 24%; bottom: 5vh; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4vh; padding: 1vh 4vh 1vh 2vh; font-size: 11vh; line-height: 1; background: #a33c22; border-radius: 8vh; text-shadow: 0 .06em 0 #5d1d12; } #price img { width: 13vh; height: 13vh; }
+#end { position: fixed; inset: 0; pointer-events: none; } #end p { position: absolute; top: 25vh; left: 0; right: 0; text-align: center; font-size: min(8.6vh, 5.6vw); line-height: 1.12; text-shadow: 0 .05em 0 #a33c22, 0 .1em 0 #7a2a19; } #end p small { display: block; font-size: .5em; margin-top: .5em; text-shadow: 0 .08em 0 #7a2a19; }
+#end div { position: absolute; top: 6vh; left: 0; right: 0; display: flex; justify-content: center; gap: 2vh; } #end div img { width: 17vh; height: 17vh; animation: sway 2.4s ease-in-out infinite; } #end div img:nth-child(2) { animation-delay: -.8s; } #end div img:nth-child(3) { animation-delay: -1.6s; }
+@keyframes sway { 50% { transform: rotate(14deg) scale(1.08); } }
+#end button { pointer-events: auto; } .end #again { display: block; left: 12vw; } #home2 { right: 12vw; bottom: 4.5vh; width: min(40vh, 24vw); aspect-ratio: 1; }
+body:not(.shop) #price, body:not(.end) #end, .end #home { display: none; }
 #home { top: 4vh; right: 2.6vw; width: 15vh; aspect-ratio: 1; }
 #counter { position: fixed; top: 4vh; left: 2.6vw; display: flex; align-items: center; gap: 1.6vh; font-size: 13vh; line-height: 1; text-shadow: 0 .05em 0 #a5521a, 0 .09em 0 #7a2a19; }
 #counter img { width: 15vh; height: 15vh; }
 #counter.bump { animation: bump .28s ease-out; transform-origin: 20% 50%; }
 @keyframes bump { 40% { transform: scale(1.22); } }
 #corner { position: fixed; left: 2.6vw; bottom: 1.2vh; font: 600 max(13px, 2.1vh)/1.25 Arial, sans-serif; color: #fff; text-shadow: 0 0 4px #000a, 0 1px 2px #000c; pointer-events: none; }
-body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.title) #about, body:not(.drive):not(.collect) #home, body:not(.drive):not(.collect) #counter { display: none; }
+body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.title) #about, body.title #home, body.title #counter, body:not([class]) #home, body:not([class]) #counter { display: none; }
 @media (prefers-reduced-motion: reduce) { #counter.bump { animation: none; } button { transition: none; } }
 </style>
 </head>
@@ -37,10 +48,16 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 <h1>Outback Treasure Hunt</h1>
 <button id="drive" class="pick"><img src="{{img/drive.webp}}" alt=""><span>Drive</span></button>
 <button id="collect" class="pick"><img src="{{img/collect.webp}}" alt=""><span>Collect</span></button>
+<button id="both" class="pick"><img src="{{img/both.webp}}" alt=""><span>Together</span></button>
 <button id="pads" aria-label="Controller check"><img src="{{img/pads.webp}}" alt=""></button>
 <div id="counter"><img src="{{img/coin.webp}}" alt="Coins"><span id="count">0</span></div>
 <button id="home" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button>
+<div id="price"><img src="{{img/coin.webp}}" alt=""><span id="cost">5</span></div>
+<div id="hint"><img src="{{img/hand.webp}}" alt=""></div>
+<div id="end"><div><img src="{{img/flower1.webp}}" alt=""><img src="{{img/flower2.webp}}" alt=""><img src="{{img/flower3.webp}}" alt=""></div><p>Next stop:<br>the flower place!<small>We’re still making it.</small></p>
+<button id="again" class="pick"><img src="{{img/again.webp}}" alt=""><span>Again</span></button><button id="home2" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button></div>
 <div id="corner"><div id="stats"></div><div id="about"></div></div>
+<div id="wipe"></div>
 {{script}}
 </body>
 </html>

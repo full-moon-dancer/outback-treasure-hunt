@@ -97,6 +97,8 @@ export const turn = (a, axis, ang, pivot = [0, 0, 0]) => {
   return S((x, y, z) => { const p = rot([x - pivot[0], y - pivot[1], z - pivot[2]], -1); return a.f(p[0] + pivot[0], p[1] + pivot[1], p[2] + pivot[2]); }, nb);
 };
 export const move = (a, t) => S((x, y, z) => a.f(x - t[0], y - t[1], z - t[2]), a.b.map((v, i) => v + t[i % 3]));
+// squeeze a shape thinner from side to side
+export const squash = (a, k) => S((x, y, z) => a.f(x * k, y, z) / k, [a.b[0] / k, a.b[1], a.b[2], a.b[3] / k, a.b[4], a.b[5]]);
 export const mirrorX = (a) => join(a, S((x, y, z) => a.f(-x, y, z), [-a.b[3], a.b[1], a.b[2], -a.b[0], a.b[4], a.b[5]]));
 
 // ---------- turn a shape into triangles (surface nets) ----------

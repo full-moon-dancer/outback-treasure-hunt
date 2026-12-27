@@ -16,6 +16,7 @@ export const shared = {
   uRimC: { value: new THREE.Vector3(1.0, 0.55, 0.22) },
   uFogC: { value: lin(FOG) },
   uTex: { value: null },
+  uTime: { value: 0 },
 };
 
 // a small repeating "lumpiness" picture, made once at start-up
@@ -44,13 +45,24 @@ const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
 uniform vec3 uTint; uniform float uFreq; uniform float uHaze;
 varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
+#ifdef NECK
+uniform vec3 uP[4];
+#endif
 void main() {
-  mat4 m = modelMatrix;
+  mat4 m = modelMatrix; vec3 pos = position, nor = nrm.xyz;
+  #ifdef NECK // wrap a straight 8 metre tube around a curve
+    float t = clamp(position.y / 8.0, 0.0, 1.0), k = 1.0 - t;
+    vec3 mid = uP[0] * (k * k * k) + uP[1] * (3.0 * k * k * t) + uP[2] * (3.0 * k * t * t) + uP[3] * (t * t * t);
+    vec3 along = normalize((uP[1] - uP[0]) * (k * k) + (uP[2] - uP[1]) * (2.0 * k * t) + (uP[3] - uP[2]) * (t * t));
+    vec3 side = normalize(vec3(1.0, 0.0, 0.0) - along * along.x), back = cross(side, along);
+    pos = mid + side * position.x + back * position.z + along * (position.y - t * 8.0);
+    nor = side * nrm.x + along * nrm.y + back * nrm.z;
+  #endif
   #ifdef USE_INSTANCING
     m = m * instanceMatrix;
   #endif
-  vec4 w = m * vec4(position, 1.0);
-  vN = normalize(mat3(m) * nrm.xyz);
+  vec4 w = m * vec4(pos, 1.0);
+  vN = normalize(mat3(m) * nor);
   vC = col.rgb * col.rgb * uTint;
   vV = cameraPosition - w.xyz;
   #ifdef BACKDROP
@@ -67,7 +79,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = /* glsl */`
-uniform sampler2D uTex; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow;
+uniform sampler2D uTex; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime;
 varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
 void main() {
   vec3 base = max(vC, 0.0);
@@ -75,6 +87,10 @@ void main() {
     vec4 t1 = texture2D(uTex, vUv), t2 = texture2D(uTex, vUv * 4.0);
     vec3 b = (t1.xyz - 0.5) * 0.9 + (t2.xyz - 0.5) * 0.8;
     b.y = 0.0; base *= 0.86 + 0.3 * t1.a;
+    #ifdef WATER // slow clay ripples
+      vec4 r1 = texture2D(uTex, vUv * vec2(1.6, 3.4) + vec2(uTime * 0.045, uTime * 0.02)), r2 = texture2D(uTex, vUv * vec2(3.1, 5.0) + vec2(uTime * 0.07, -uTime * 0.03));
+      base = mix(base, vec3(0.42, 0.74, 0.92), 0.55 * smoothstep(0.50, 0.64, r1.a * 0.6 + r2.a * 0.4)); b += (r1.xyz - 0.5) * 0.8; b.y = 0.0;
+    #endif
   #else
     vec3 b = texture2D(uTex, vUv).xyz - 0.5;
   #endif
@@ -92,12 +108,14 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, backdrop = false, haze = 0.3 } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, backdrop = false, haze = 0.3 } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
   });
-  if (ground) m.defines.GROUND = 1;
+  if (ground || water) m.defines.GROUND = 1;
+  if (water) m.defines.WATER = 1;
+  if (neck) { m.defines.NECK = 1; m.uniforms.uP = { value: neck }; }
   if (backdrop) m.defines.BACKDROP = 1;
   return m;
 }
