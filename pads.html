@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controller check</title>
+<style>
+@font-face { font-family: Chunky; src: url("img/font.woff2?v=2") format("woff2"); font-display: block; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+body { font-family: Chunky, "Arial Rounded MT Bold", Arial, sans-serif; color: #fff6e6; background: linear-gradient(#5aa7bd, #b7ab9a 26%, #efb261 46%, #ff9d5c 46.2%, #e9824a); }
+h1 { position: absolute; top: 5vh; left: 4vw; right: 22vh; font-weight: 400; font-size: min(7vh, 4.4vw); line-height: 1.12; min-height: 2.3em; color: #fff3dc; text-shadow: 0 .05em 0 #a33c22, 0 .1em 0 #7a2a19; }
+#home { position: absolute; top: 4vh; right: 2.6vw; width: 15vh; height: 15vh; display: block; transition: transform .12s ease-out; }
+#home:hover { transform: scale(1.09); }
+#home img { width: 100%; height: 100%; }
+main { position: absolute; top: 23vh; left: 0; right: 0; display: flex; justify-content: center; gap: 5vw; }
+.player { width: min(43vw, 74vh); text-align: center; opacity: .42; transition: opacity .3s; }
+.player.on { opacity: 1; }
+.pad { position: relative; aspect-ratio: 7 / 5; }
+.pad img { position: absolute; }
+.pad .body { inset: 0; width: 100%; height: 100%; }
+.pad .stick, .pad .button { width: 18.1%; height: 25.33%; top: 26.67%; }
+.pad .stick { left: 20.5%; } .pad .button { left: 61.4%; }
+.player.press .button { transform: scale(.82); filter: brightness(1.5); }
+.ticks { display: flex; justify-content: center; gap: 3vw; font-size: min(5vh, 3.2vw); line-height: 1.1; margin-top: 1vh; text-shadow: 0 .06em 0 #7a2a19; }
+.ticks span::before { content: ""; display: inline-block; width: .62em; height: .62em; border-radius: 50%; border: .13em solid #fff6e6; margin-right: .3em; }
+.ticks span.ok { color: #fff27a; } .ticks span.ok::before { background: #fff27a; border-color: #fff27a; }
+#info { position: absolute; left: 2.6vw; right: 2.6vw; bottom: 1.4vh; font: 600 max(13px, 2.15vh)/1.35 Arial, sans-serif; text-shadow: 0 0 4px #000a, 0 1px 2px #000c; white-space: pre-line; pointer-events: none; }
+.done h1 { color: #fff27a; }
+</style>
+</head>
+<body>
+<h1 id="say"></h1>
+<a id="home" href="./" aria-label="Back to the game"><img src="img/home.webp?v=2" alt=""></a>
+<main>
+<section class="player"><div class="pad"><img class="body" src="img/padteal.webp?v=2" alt="Controller 1"><img class="stick" src="img/padstick.webp?v=2" alt=""><img class="button" src="img/padbutton.webp?v=2" alt=""></div><div class="ticks"><span>Stick</span><span>Button</span></div></section>
+<section class="player"><div class="pad"><img class="body" src="img/padred.webp?v=2" alt="Controller 2"><img class="stick" src="img/padstick.webp?v=2" alt=""><img class="button" src="img/padbutton.webp?v=2" alt=""></div><div class="ticks"><span>Stick</span><span>Button</span></div></section>
+</main>
+<div id="info"></div>
+<script src="pads.js?v=2"></script>
+</body>
+</html>

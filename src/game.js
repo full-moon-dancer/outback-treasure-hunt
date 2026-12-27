@@ -117,6 +117,7 @@ async function start() {
   const choose = (mode) => { sound.wake(); sound.click(); if (mode !== 'title') fullScreen(); go(mode); };
   const fullScreen = () => { try { if (!document.fullscreenElement) { const p = document.documentElement.requestFullscreen(); if (p) p.catch(() => {}); } } catch (e) { /* not available: play in the page */ } };
   $('drive').onclick = () => choose('drive'); $('collect').onclick = () => choose('collect'); $('home').onclick = () => choose('title');
+  $('pads').onclick = () => { sound.wake(); sound.click(); setTimeout(() => { location.href = `pads.html?v=${VERSION}`; }, 150); };
   addEventListener('keydown', (e) => { // arrow buttons work too, as a backup
     const k = e.key; if (k === 'ArrowLeft') keys.l = 1; else if (k === 'ArrowRight') keys.r = 1; else return;
     e.preventDefault(); if (G.mode === 'title') $(keys.r && k === 'ArrowRight' ? 'collect' : 'drive').focus();

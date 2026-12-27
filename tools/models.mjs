@@ -179,6 +179,15 @@ const house = () => [part('cream', lumpy(join(box([0, -0.35, 0.2], [0.85, 0.65, 
   part('red', lumpy(blend(0.1, limb([-1.15, 0.2, 0.25], [0, 1.1, 0.25], 0.2), limb([1.15, 0.2, 0.25], [0, 1.1, 0.25], 0.2), only(turn(box([0, 0.3, 0.2], [0.72, 0.72, 0.2], 0.05), 2, Math.PI / 4, [0, 0.3, 0.2]), box([0, 1, 0.2], [2, 0.8, 0.5], 0.02))), 0.03, 3), 0.05, 0.004, { floats: true }),
   part('teal', lumpy(box([0, -0.62, 0.42], [0.26, 0.4, 0.14], 0.1), 0.02, 4), 0.045, 0.004, { floats: true })];
 
+// a chunky controller of our own design: one stick, one big button
+const padBody = (color) => () => [
+  part(color, lumpy(lumpy(blend(0.35, box([0, 0.28, 0], [1.25, 0.52, 0.3], 0.28), limb([-1.02, 0.3, 0], [-1.42, -0.78, 0.02], 0.55, 0.4), limb([1.02, 0.3, 0], [1.42, -0.78, 0.02], 0.55, 0.4)), 0.04, 1.3, color.length), 0.018, 3.5), 0.055, 0.004, { floats: true }),
+  part('dark', lumpy(join(ring(2, [-0.86, 0.32, 0.56], 0.42, 0.085), ring(2, [0.86, 0.32, 0.56], 0.4, 0.085)), 0.012, 4), 0.034, 0.004, { floats: true }),
+  part('dark', join(drum(2, [-0.86, 0.32, 0.3], 0.41, 0.27, 0.02), drum(2, [0.86, 0.32, 0.3], 0.39, 0.27, 0.02)), 0.045, 0.004, { floats: true }),
+];
+const padStick = () => [part('hub', lumpy(carve(drum(2, [0, 0, 0], 0.32, 0.14, 0.1), 0.08, egg([0, 0, 0.2], [0.21, 0.21, 0.13])), 0.012, 4), 0.034, 0.003, { floats: true })];
+const padButton = () => [part('gold', lumpy(egg([0, 0, 0], [0.3, 0.3, 0.2]), 0.016, 4), 0.034, 0.003, { floats: true })];
+
 const at = (parts, t) => parts.map((p) => move(p.shape, t));
 
 // name -> how to make it, and what else is around it to cast soft shading on it
@@ -200,7 +209,7 @@ export const MODELS = {
 };
 export const ICONS = {
   slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') },
-  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house }, coin: { parts: coin },
+  bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin },
 };
 // soft shadows on the ground: name -> [half width, half length] of the patch
 export const SHADOWS = { ute: 5.2, gum1: 11, gum2: 11, gum3: 8, spinifex: 1.7, rock1: 1.9, rock2: 1.9, mound: 3.4 };

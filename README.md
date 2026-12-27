@@ -2,7 +2,7 @@
 
 A clay-style driving game for a TV web browser. Point left or right to steer, or click the coins to collect them.
 
-This is the first driving test.
+So far: the first driving test, and a controller check page (the little controller on the start screen).
 
 - `src/` is the game, `tools/` sculpts the clay models and builds the website files.
 - `npm install`, then `npm run build`. Use `npm run bake` after changing a model.

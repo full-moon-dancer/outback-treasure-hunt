@@ -1,18 +1,23 @@
-// Renders the button pictures into img/. Needs a local web server on port 8123. Run: node tools/icons.mjs
+// Renders the button pictures into img/. Run: node tools/icons.mjs
 import { createRequire } from 'module';
 import { build } from 'esbuild';
-import { writeFileSync, rmSync } from 'fs';
+import { writeFileSync, rmSync, readFileSync } from 'fs';
 import { execFileSync } from 'child_process';
 const { chromium } = createRequire('/')('playwright');
 await build({ entryPoints: ['tools/icons.js'], bundle: true, outfile: 'tools/icons.bundle.js', format: 'iife' });
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const p = await b.newPage(); p.on('pageerror', (e) => console.log(e.message));
-await p.route('**/tools/icons.js', (r) => r.fulfill({ path: 'tools/icons.bundle.js' }));
-await p.goto('http://localhost:8123/tools/icons.html'); await p.waitForFunction(() => window.shoot);
+await p.route('http://localhost/**', (r) => { const f = new URL(r.request().url()).pathname.slice(1); r.fulfill({ body: readFileSync(f === 'tools/icons.js' ? 'tools/icons.bundle.js' : f), contentType: f.endsWith('html') ? 'text/html' : f.endsWith('js') ? 'text/javascript' : 'application/octet-stream' }); });
+await p.goto('http://localhost/tools/icons.html'); await p.waitForFunction(() => window.shoot);
 const pics = {
   drive: [[{ n: 'slabTeal' }, { n: 'bigWheel', y: 0.42, k: 1.02, rx: -0.25, rz: -0.22 }], 5.7, 3.8, 1440, 960],
   collect: [[{ n: 'slabRed' }, { n: 'coin', x: -0.52, y: 0.62, z: 0.35, k: 1.25, ry: 0.3, rz: 0.12 }, { n: 'bigHand', x: 0.98, y: 0.3, z: 0.4, k: 0.98, rz: 0.42 }], 5.7, 3.8, 1440, 960],
   coin: [[{ n: 'coin', ry: 0.38, rx: 0.1 }], 1.36, 1.36, 400, 400],
+  padteal: [[{ n: 'padTeal' }], 4.2, 3, 1400, 1000],
+  padred: [[{ n: 'padRed' }], 4.2, 3, 1400, 1000],
+  padstick: [[{ n: 'padStick' }], 0.76, 0.76, 360, 360],
+  padbutton: [[{ n: 'padButton' }], 0.76, 0.76, 360, 360],
+  pads: [[{ n: 'padTeal' }, { n: 'padStick', x: -0.86, y: 0.32, z: 0.72 }, { n: 'padButton', x: 0.86, y: 0.32, z: 0.66 }], 4.2, 3, 700, 500],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 400, 400],
 };
 for (const k in pics) {
