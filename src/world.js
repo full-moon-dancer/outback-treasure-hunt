@@ -170,7 +170,7 @@ export function buildWorld(scene, models, shadowMap) {
     update(s, cam, time, looksBack = false) { // looksBack: the start screen looks back down the road, so that's where the land has to reach
       const behind = looksBack ? 380 : 200, near = looksBack ? -240 : -CHUNK - 40;
       for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < near; c.g.position.z = -(s + d); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
-      const fz = foam.parent.position.z - cam.z; foam.visible = all || (looksBack ? fz > -62 && fz < 160 : fz > -100 && fz < 62); // too far away to see, or behind us
+      const fz = foam.parent.position.z - cam.z; foam.visible = all || (looksBack ? fz > -62 && fz < 220 : fz > -220 && fz < 62); // too far away to see, or behind us
       sun.position.copy(cam).addScaledVector(SUN_DIR, 290);
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z);
       clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
