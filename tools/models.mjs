@@ -123,11 +123,23 @@ const arm = () => [ // pivot at the shoulder, hanging down
 ];
 
 // ---------- things to collect ----------
-const coin = () => [part((x, y, z) => {
-  const r = Math.hypot(x, y); return (r < 0.45 && r > 0 && Math.abs(z) < 0.088) ? c3('goldDeep') : c3('gold');
-}, lumpy(blend(0.03,
-  carve(drum(2, [0, 0, 0], 0.6, 0.13, 0.07), 0.04, drum(2, [0, 0, 0.13], 0.44, 0.06, 0.02), drum(2, [0, 0, -0.13], 0.44, 0.06, 0.02)),
-  limb([0, -0.2, 0], [0, 0.2, 0], 0.115)), 0.012, 4), 0.045, 0.007, { care: 4 })];
+// Turned like pottery on a wheel, so every edge is a clean circle.
+const coinBody = blend(0.02, carve(drum(2, [0, 0, 0], 0.6, 0.13, 0.055), 0.025, drum(2, [0, 0, 0.135], 0.445, 0.065, 0.012), drum(2, [0, 0, -0.135], 0.445, 0.065, 0.012)));
+const turned = () => { // [radius, height, colour, direction it faces: outwards, up]
+  const A = c3('gold'), B = c3('goldDeep'), D = c3('#b8730a');
+  const rows = [...[0.02, 0.09, 0.13, 0.17, 0.215, 0.26, 0.31, 0.36, 0.405].map((r) => [r, 0.071, B, 0, 1]), [0.436, 0.071, D, -0.3, 1], [0.445, 0.082, D, -1, 0.35], [0.446, 0.084, A, -1, 0.35], [0.452, 0.112, A, -1, 0.45], [0.474, 0.129, A, -0.5, 1], [0.51, 0.132, A, 0, 1], [0.548, 0.13, A, 0.15, 1], [0.58, 0.112, A, 0.75, 1], [0.597, 0.078, A, 1, 0.3], [0.602, 0, A, 1, 0]];
+  const all = [...rows, ...rows.slice(0, -1).reverse().map(([r, z, c, n, u]) => [r, -z, c, n, -u])], K = 40, P = [], N = [], C = [], I = [];
+  all.forEach(([r, z, c, n, u], j) => { for (let i = 0; i <= K; i++) {
+    const a = i / K * Math.PI * 2, q = 1 + 0.014 * noise(Math.cos(a) * 1.7 + 3, Math.sin(a) * 1.7, 5) * (r > 0.44 ? 1 : 0), l = Math.hypot(n, u), x = Math.cos(a), y = Math.sin(a);
+    P.push(x * r * q, y * r * q, z + 0.006 * noise(x * r * 5, y * r * 5, z > 0 ? 2 : 7)); N.push(x * n / l, y * n / l, u / l); C.push(...c);
+    if (j < all.length - 1 && i < K) { const p = j * (K + 1) + i, s = p + K + 1; I.push(p, s, p + 1, p + 1, s, s + 1); }
+  } });
+  return { P: new Float32Array(P), N: new Float32Array(N), C: new Float32Array(C), I: new Uint32Array(I) };
+};
+const coin = () => [
+  { ...part('gold', coinBody), made: turned },
+  ...[1, -1].map((s) => part('gold', only(lumpy(limb([0, -0.19, s * 0.055], [0, 0.19, s * 0.055], 0.105), 0.006, 5), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.021, 0.0025, { care: 4 })),
+];
 
 // ---------- the desert ----------
 function gum(seed, trunk, forks, clumps, cool) {

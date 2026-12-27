@@ -66,7 +66,8 @@ export function buildWorld(scene, models, shadowMap) {
       items.push({ m, x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(geometry(groundChunk(k)), mats.ground), new THREE.Mesh(geometry(glue(items)), mats.stuff));
+    const floor = new THREE.Mesh(geometry(groundChunk(k)), mats.ground); floor.renderOrder = -7;
+    g.add(floor, new THREE.Mesh(geometry(glue(items)), mats.stuff));
     const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = 6; g.add(sh);
     scene.add(g); chunks.push(g);
   }
@@ -81,9 +82,12 @@ export function buildWorld(scene, models, shadowMap) {
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, lump: 0.6, freq: 0.09, haze: 0.12, glow: 0.1 })); clouds.frustumCulled = false;
   const N = 40, pos = [], nr = [], cl = [], ix = [], rings = [30, 70, 130, 200, 320];
   rings.forEach((r, j) => { for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.sin(a) * r, -0.14, -Math.cos(a) * r); nr.push(0, 127, 0, 127); cl.push(...SAND, 255); if (j < rings.length - 1 && i < N) { const p = j * (N + 1) + i, q = p + N + 1; ix.push(p, p + 1, q, q, p + 1, q + 1); } } });
-  const plain = new THREE.Mesh(geometry({ pos: new Float32Array(pos), nrm: new Int8Array(nr), col: new Uint8Array(cl), idx: new Uint16Array(ix) }), mats.ground); plain.frustumCulled = false; plain.renderOrder = 2;
+  const plain = new THREE.Mesh(geometry({ pos: new Float32Array(pos), nrm: new Int8Array(nr), col: new Uint8Array(cl), idx: new Uint16Array(ix) }), mats.ground); plain.frustumCulled = false; plain.renderOrder = -8;
   const sky = skyMesh();
-  back.renderOrder = clouds.renderOrder = 3;
+  // Paint from the back to the front: sky, hills, far sand, near sand, then everything else.
+  // The TV's chip can smooth edges before a frame is finished, and anything not yet painted
+  // behind an edge then shows through as a flickering dashed line.
+  back.renderOrder = clouds.renderOrder = -9;
   scene.add(back, clouds, plain, sky);
 
   return {

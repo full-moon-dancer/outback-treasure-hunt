@@ -24,7 +24,7 @@ async function start() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); }
   catch (e) { $('loading').innerHTML = 'This browser can’t draw 3D pictures.'; $('stats').textContent = `no 3D · v${VERSION} · ${navigator.userAgent}`; return; }
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the clay shader does its own colour
-  renderer.setPixelRatio(1); renderer.info.autoReset = true;
+  renderer.setPixelRatio(1); renderer.setClearColor(0xf0a868, 1); // sand, never black
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.5, 700);
   shared.uTex.value = makeLumpTexture();
 
@@ -55,7 +55,7 @@ async function start() {
   // ---------- coins, dust and gold crumbs ----------
   const COINS = 10, DUST = 56, GOLD = 40;
   const many = (g, mat, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
-  const coinMesh = many(geo.coin, clay({ lump: 0.3, freq: 0.8, glow: 0.14 }), COINS);
+  const coinMesh = many(geo.coin, clay({ lump: 0.2, freq: 0.8, glow: 0.07 }), COINS);
   const dustMesh = many(geo.puff, dustMaterial([0.86, 0.40, 0.22], 0.62), DUST); dustMesh.renderOrder = 8;
   const goldMesh = many(geo.crumb, clay({ tint: [1, 0.62, 0.05], lump: 0.4, glow: 0.25 }), GOLD);
   const blob = (() => { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = hypot((i % n) - 15.5, floor(i / n) - 15.5) / 15.5; d[i * 4] = 255 * clamp(1 - r, 0, 1) ** 1.3 * 1.0; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
@@ -213,7 +213,7 @@ async function start() {
         if (G.mode === 'drive' && abs(d) < 2.3 && abs(c.o - G.o) < 2.7) grabCoin(c, true);
         else if (d < -10) { placeCoin(c); }
         c.big += ((c === hover ? 1.4 : G.mode === 'collect' ? 1.12 : 1) - c.big) * ease(14, dt);
-        sz = c.big * clamp((95 - d) / 15, 0, 1);
+        sz = G.mode === 'title' ? 0 : c.big * clamp((95 - d) / 15, 0, 1); // no coins on the start screen
       }
       if (c.fly >= 0) {
         const far = c.from.distanceTo(hand); c.dur = c.dur && c.fly > 0 ? c.dur : clamp(far * 0.018, 0.2, 0.5);

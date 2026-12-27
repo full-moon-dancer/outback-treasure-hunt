@@ -13,11 +13,12 @@ const L = (() => { const v = [0.62, 0.72, 0.36], l = Math.hypot(...v); return v.
 function makePart({ set, name, index }) {
   const def = (set === 'icons' ? ICONS : MODELS)[name], parts = def.parts(), p = parts[index];
   const f = scene([...parts.map((q) => q.shape), ...(def.near ? def.near() : [])], !!def.floor || def.sink === 0);
-  const m = mesh(p.shape, p.res), n = m.P.length / 3;
-  m.C = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) m.C.set(typeof p.color === 'function' ? p.color(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]) : p.color, i * 3);
+  const m = p.made ? p.made() : mesh(p.shape, p.res), n = m.P.length / 3;
+  if (!p.made) m.C = new Float32Array(n * 3);
+  if (!p.made) for (let i = 0; i < n; i++) m.C.set(typeof p.color === 'function' ? p.color(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]) : p.color, i * 3);
   shade(m, f, L, { reach: p.reach || def.o?.reach || 1.4, start: p.start || 0.03, far: p.far || 9 });
   if (def.evenSun) m.sun.fill(1);
+  if (p.made) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] };
   return thin(m, p.err, 0, p.care);
 }
 // one job = a quarter of one shadow tile

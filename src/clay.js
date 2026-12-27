@@ -70,7 +70,7 @@ const FRAG = /* glsl */`
 uniform sampler2D uTex; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow;
 varying vec3 vN; varying vec3 vC; varying vec3 vV; varying vec3 vS; varying vec2 vUv;
 void main() {
-  vec3 base = vC;
+  vec3 base = max(vC, 0.0);
   #ifdef GROUND
     vec4 t1 = texture2D(uTex, vUv), t2 = texture2D(uTex, vUv * 4.0);
     vec3 b = (t1.xyz - 0.5) * 0.9 + (t2.xyz - 0.5) * 0.8;
@@ -88,8 +88,8 @@ void main() {
     float h = max(dot(N, normalize(uL + V)), 0.0); h *= h; h *= h; h *= h; h *= h;
     c += uSunC * (h * 0.10 * vS.y);
   #endif
-  c = mix(c, uFogC, vS.z);
-  gl_FragColor = vec4(sqrt(c), 1.0);
+  c = mix(c, uFogC, clamp(vS.z, 0.0, 1.0));
+  gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
 export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, backdrop = false, haze = 0.3 } = {}) {
@@ -106,7 +106,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
 export function dustMaterial(tint, strength = 0.8) {
   const m = clay({ tint, lump: 0.25, freq: 0.4, glow: 0.42 });
   m.transparent = true; m.depthWrite = false; m.uniforms.uK = { value: strength };
-  m.fragmentShader = FRAG.replace('uniform float uLump', 'uniform float uK; uniform float uLump').replace('sqrt(c), 1.0', 'sqrt(c), smoothstep(0.05, 0.75, dot(normalize(vN), V)) * uK');
+  m.fragmentShader = FRAG.replace('uniform float uLump', 'uniform float uK; uniform float uLump').replace('sqrt(max(c, 0.0)), 1.0', 'sqrt(max(c, 0.0)), smoothstep(0.05, 0.75, dot(normalize(vN), V)) * uK');
   return m;
 }
 
@@ -145,7 +145,7 @@ export function skyMesh() {
         gl_FragColor = vec4(c, 1.0);
       }`,
   }));
-  m.frustumCulled = false; m.renderOrder = 5; return m;
+  m.frustumCulled = false; m.renderOrder = -10; return m; // always painted first, see world.js
 }
 
 // ---------- models.bin -> geometry ----------
