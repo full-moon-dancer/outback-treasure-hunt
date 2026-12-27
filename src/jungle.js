@@ -12,6 +12,7 @@ export const TREES = [{ at: 120, dir: 1 }, { at: 370, dir: -1 }, { at: 590, dir:
 export const SNEEZES = [{ at: 205 }, { at: 685 }];
 export const TAILS = [{ at: 450, side: 1 }, { at: 812, side: -1 }, { at: 985, side: 1 }]; // where its tail swishes over the road, and which side it comes from
 export const NOSE = 13.8; // from the treasure chest to the middle of its head
+const VINES = [35, 70, 104, 228, 318, 408, 432]; // where vines hang across
 const near = (s, at) => { const d = abs(((s - at) % LOOP + LOOP) % LOOP); return Math.min(d, LOOP - d); };
 const FACE = CHEST + NOSE + 3, reserved = (s, o) => (near(s, SHOP) < 14 && o > 2 && o < 15) || (near(s, FACE) < 25 && abs(o) < 14) || TREES.some((t) => near(s, t.at) < 6 && abs(o) < 20) || TAILS.some((t) => near(s, t.at) < 7 && o * t.side > 0 && abs(o) < 26);
 const DYES = { hibiscus: ['hib', '#ff7fbe', '#a77bf2', '#62aef8', '#ff7fbe'] };
@@ -29,7 +30,7 @@ export function buildJungle(scene, models, shadowMap) {
   const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.02, haze: 0.26 }), shade: shadowMaterial(shadowMap, 0.6), melt: [0, 1, 2, 3].map(() => clay({ lump: 0.5, freq: 0.24, melt: true })) };
   mats.shade.depthTest = false; mats.floor.uniforms.uTint = mats.ground.uniforms.uTint;
   const blue = clay({ ground: true, lump: 0.4 }), chunks = [], pools = [], POOL = hex('#3f7fcc'), FOAM = hex('#86a8ea'), kinds = {};
-  for (const n of ['fig', 'fanpalm', 'treefern', 'bigleaf', 'fern', 'hibiscus', 'scute']) for (const far of ['', 'Far', 'Dot']) { const d = DYES[n]; kinds[n + far] = d ? d.slice(1).map((c) => dye(models[n + far], d[0], c)) : [models[n + far]]; }
+  for (const n of ['fig', 'fanpalm', 'treefern', 'bigleaf', 'fern', 'hibiscus', 'scute', 'thicket', 'garland', 'banana']) for (const far of ['', 'Far', 'Dot']) { const d = DYES[n]; kinds[n + far] = d ? d.slice(1).map((c) => dye(models[n + far], d[0], c)) : [models[n + far]]; }
   for (let k = 0; k < LOOP / CHUNK; k++) {
     const R = rng(5200 + k * 97), Q = rng(1700 + k * 149), items = [], dark = [], wet = [], side = () => (R() < 0.5 ? -1 : 1);
     const put = (n, sd, from, to, smin, smax, room, look) => {
@@ -43,17 +44,21 @@ export function buildJungle(scene, models, shadowMap) {
       const d = (i + 0.5 + (sd > 0 ? 0.25 : -0.1)) * 5, s = k * CHUNK + d, o = sd * (11.6 + 0.25 * sin(i * 2.1 + k)), size = 0.98 + 0.26 * sin(i * 1.9 + k * 2 + sd); if (reserved(s, o)) continue;
       items.push({ n: 'scute', v: 0, x: roadX(s) + o, z: -d, s: size, r: -Math.atan(roadSlope(s)) + 0.10 * sin(i * 3.3), tint: 0.96 + 0.06 * sin(i * 2.7), room: 0.7 }); dark.push({ name: 'scute', x: roadX(s) + o, z: -d, s: size });
     }
-    const pads = (far) => { const out = [], N = far === 'Dot' ? 3 : far ? 5 : 7, K = far === 'Dot' ? 5 : far ? 6 : 12; // its scales, laid in rows like bricks, bigger further out
+    const pads = (far) => { const out = [], N = far === 'Dot' ? 3 : far ? 4 : 5, K = far === 'Dot' ? 5 : far ? 6 : 12; // its scales, laid in rows like bricks, bigger further out
       for (let row = 0; row < 18; row++) for (const sd of [-1, 1]) for (let c = 0; c < N; c++) {
         const T = rng(k * 5000 + row * 40 + c * 2 + (sd > 0 ? 1 : 0) + 3), d = (row + 0.25 + (c % 2) * 0.5) * CHUNK / 18, s = k * CHUNK + d, r = 1.72 + 0.20 * T(), o = sd * (7.5 + c * 3.15 + 0.2 * T()); out.push({ m: scale(row * 31 + c * 7 + k, SCALES[floor(T() * 5)], K, 0.17 / r), x: roadX(s) + o, z: -d, s: r, r: (T() - 0.5) * 0.3 }); } return out; };
     for (let i = 0; i < 5; i++) { // puddles, only there when it rains
       const d = (i + 0.2 + Q() * 0.6) * CHUNK / 5, s = k * CHUNK + d, r = 0.7 + Q() * 0.9, o = (Q() - 0.5) * 2 * 3.6; if (reserved(s, o)) continue;
       wet.push({ m: pad(k * 9 + i + 1100, POOL, 0.06 / r, FOAM), x: roadX(s) + o, z: -d, s: r, r: Q() * 6, y: 0.012 }); pools.push({ s, o, r });
     }
-    const tall = ['fig', 'fanpalm', 'treefern', 'fig', 'fanpalm', 'treefern', 'fanpalm']; for (let i = 0; i < 12; i++) put(tall[(i * 2 + k) % 7], i % 2 ? 1 : -1, i < 8 ? 14.4 : 24, i < 8 ? 25 : 44, 0.85, 1.15, 3.3, 1.2);
-    for (let i = 0; i < 4; i++) put('bigleaf', i % 2 ? 1 : -1, 13.8, 26, 0.8, 1.15, 2.2, 1.0);
-    for (let i = 0; i < 4; i++) put('hibiscus', i % 2 ? 1 : -1, 13.4, 22, 0.8, 1.15, 1.7, 0.9);
-    for (let i = 0; i < 7; i++) put('fern', side(), 13.2, 30, 0.8, 1.25, 1.4);
+    const add = (n, s, o, size, r, room = 0, shade = true) => { const x = roadX(s) + o, z = -(s - k * CHUNK); items.push({ n, away: false, v: 0, x, z, s: size, r: r - Math.atan(roadSlope(s)), tint: 0.95 + R() * 0.08, room }); if (shade) dark.push({ name: n, x, z, s: size }); };
+    const strung = VINES.filter((s) => floor(s / CHUNK) === k); for (const s of strung) { add('garland', s, 0, 1, 0, 0, false); for (const sd of [-1, 1]) add('fig', s, sd * (15.4 + 0.4 * sin(s)), 1.12 + 0.08 * sin(s * sd), sd + s, 2.6); } // vines right over the road, tied to a tree on each side
+    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) { const s = k * CHUNK + (i + 0.5) * CHUNK / 7; add('thicket', s, sd * (21.8 + 0.9 * sin(i * 2.4 + k + sd)), 1.04 + 0.16 * sin(i * 1.7 + k * 3 + sd), -sd * PI / 2 + 0.12 * sin(i * 3.1), 0); } // solid leaves all the way along, so there's nowhere to look but down the road
+    const tall = ['fig', 'fanpalm', 'treefern', 'banana', 'fanpalm', 'treefern', 'banana']; for (let i = 0; i < 12 - strung.length * 2; i++) put(tall[(i * 2 + k) % 7], i % 2 ? 1 : -1, 13.9, 18.2, 0.95, 1.25, 2.3, 1.2);
+    for (let i = 0; i < 4; i++) put(['fig', 'fanpalm', 'fig'][i % 3], i % 2 ? 1 : -1, 25, 33, 1.1, 1.4, 2.6, 1.2); // treetops looking over the wall
+    for (let i = 0; i < 6; i++) put('bigleaf', i % 2 ? 1 : -1, 13.2, 18.6, 0.9, 1.35, 1.5, 1.0);
+    for (let i = 0; i < 4; i++) put('hibiscus', i % 2 ? 1 : -1, 13.2, 17, 0.8, 1.15, 1.5, 0.9);
+    for (let i = 0; i < 8; i++) put('fern', side(), 13.0, 18.5, 0.8, 1.35, 1.1);
     for (let i = 0; i < 14; i++) { // pebbles beside the road
       const d = R() * CHUNK, s = k * CHUNK + d, o = side() * (ROAD + 0.4 + R() * R() * 4.5), q = 0.14 + R() * 0.22; items.push({ n: 'crumb', c: [[214, 176, 200], [170, 140, 180], [232, 205, 214]][floor(R() * 3)], x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
@@ -69,5 +74,5 @@ export function buildJungle(scene, models, shadowMap) {
   for (let i = 0; i < 64; i++) { const a = i * 2.39996, e = 0.055 + 0.62 * Math.pow(R(), 1.5), r = 330; stars.push({ m: models.star, x: sin(a) * cos(e) * r, y: sin(e) * r, z: -cos(a) * cos(e) * r, s: 1.5 + R() * 1.7, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.10 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
   const sky = new THREE.Mesh(geometry(glue(stars)), clay({ backdrop: true, up: true, round: true, lump: 0.4, freq: 0.3, haze: 0, glow: 0.42 })); sky.frustumCulled = false; sky.renderOrder = -9.6;
-  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, mats, chunks, pools, back, clouds, plain, sky });
+  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, mats, chunks, pools, back, clouds, plain, sky, lod: [32, 98, 262, -70, -262] }); // the leaves hide whatever is far off
 }

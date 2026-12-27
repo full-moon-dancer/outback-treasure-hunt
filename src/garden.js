@@ -13,7 +13,7 @@ const reserved = (s, o) => (near(s, DINO) < 17 && abs(o) < 24) || (near(s, SHOP)
 export const dye = (m, from, to) => { // the same model, with one of its clays swapped for another colour
   const a = hex(CLAY[from]), b = hex(to), col = m.col.slice(); for (let i = 0; i < col.length; i += 4) if (abs(col[i] - a[0]) + abs(col[i + 1] - a[1]) + abs(col[i + 2] - a[2]) < 24) { col[i] = b[0]; col[i + 1] = b[1]; col[i + 2] = b[2]; } return { ...m, col };
 };
-const PINK = '#f37fb4', PURPLE = '#a67be2', BLUE = '#5ea9ee', CLOSE = 24, NEAR = 54, FAR = 150; // CLOSE: further from the path than this, the lighter copies will do. NEAR and FAR: how far off lighter copies take over
+const PINK = '#f37fb4', PURPLE = '#a67be2', BLUE = '#5ea9ee', CLOSE = 24; // further from the path than this, the lighter copies will do
 const DYES = { bloom: ['petal', PINK, PURPLE, BLUE, '#ff9d4d'], tulip: ['tulip', '#ea4a5e', '#ffca3c', '#f58cc2', '#8f6fe0'], toadstool: ['toad', '#e2382d', '#9b62d2', '#f08a3c'], daisy: ['petalWhite', '#fbf3e8', '#ffd9ea'] };
 
 const all = (m, c) => ({ ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) }); // one colour all over
@@ -87,14 +87,15 @@ export function buildGarden(scene, models, shadowMap) {
 }
 
 // what game.js needs from a green place
-export function handles({ root, mats, chunks, pools, back, clouds, plain, sky = null }) { // sky: stars, if it's evening there
+// sky: stars, if it's evening there. lod: where the lighter copies take over, near and far, where nothing more can be seen, and the same three looking back from the start screen
+export function handles({ root, mats, chunks, pools, back, clouds, plain, sky = null, lod: [NEAR, FAR, END, BACK, GONE] = [54, 150, 330, -240, -370] }) {
   let every = false, murky = false; const MELT = 0.35, busy = [null, null];
   return {
     root, ground: mats.ground, clouds: clouds.material, pools,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; if (sky && on) sky.visible = false; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; if (sky) sky.visible = every || !on; },
     update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
-      const behind = looksBack ? 380 : 130, back0 = looksBack ? -240 : -CHUNK - 40, gone = looksBack ? -370 : -CHUNK - 18;
-      for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < 330 && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
+      const behind = looksBack ? 380 : 130, back0 = looksBack ? BACK : -CHUNK - 40, gone = looksBack ? GONE : -CHUNK - 18;
+      for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < END && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
         c.halves.forEach((q, j) => { // one shape melts into the next, so nothing jumps. It takes a moment, wherever the ute is, so nothing stays half melted when they stop
           const e = d + (turned ? 1 - j : j) * CHUNK / 2, use = e > FAR || e < back0 - 60 ? 2 : e > NEAR || e < back0 ? 1 : 0, show = e > gone + CHUNK / 2;
           if (use !== q.use) { const p = min(use, q.use); q.melt = null; if (e > 0 && abs(use - q.use) === 1) { if (busy[p]) busy[p].melt = null; busy[p] = q; q.melt = { p, t: time }; } q.use = use; }

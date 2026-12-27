@@ -16,6 +16,7 @@ export const HATS = {
   hero: { m: 'hatHero', dye: { heroTrim: 1 } }, cow: { m: 'hatCow', over: 'top', dye: { cowHat: 1 } }, roo: { m: 'hatRoo', over: 'all', dye: { roo: 1, rooLight: 1.5 } }, fire: { m: 'hatFire', over: 'top', dye: { helmet: 1 } },
   cat: { m: 'hatCat', over: 'all', dye: { cat: 1 } }, shark: { m: 'hatShark', over: 'all', dye: { sharkSkin: 1 } }, knight: { m: 'hatKnight', over: 'all', dye: { stripe: 1 } }, wizard: { m: 'hatWizard', over: 'top', dye: { robe: 1 } },
 };
+export const HAT_MODELS = Object.values(HATS).filter((h) => h.m).map((h) => h.m), hatLike = (m) => Object.values(HATS).find((h) => h.m === m) || {}; // everything the hat stall can sell
 export const STYLES = { short: 'hairShort', long: 'hairLong', curly: 'hairCurly', pigs: 'hairPigs', spiky: 'hairSpiky', bun: 'hairBun', pony: 'hairPony', bob: 'hairBob', mohawk: 'hairMohawk', bald: null };
 export const TOPS = {
   tee: { m: 'body', arm: ['shirt'], dye: { shirt: 1 } }, stripes: { m: 'bodyStripes', arm: ['shirt'], dye: { shirt: 1 } }, overalls: { m: 'bodyOveralls', arm: ['shirt'], dye: { shirt: 1 } },

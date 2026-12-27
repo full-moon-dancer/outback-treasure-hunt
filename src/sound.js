@@ -32,8 +32,8 @@ let hiss, shower;
 const noise = () => { if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = ac.createBufferSource(); n.buffer = hiss; n.loop = true; return n; };
 export function rain(v) { // 0..1: pattering, for as long as it lasts
   if (!ac || (!shower && v < 0.01)) return;
-  if (!shower) { const n = noise(), lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter(), g = ac.createGain(); hi.type = 'highpass'; hi.frequency.value = 700; lo.type = 'lowpass'; lo.frequency.value = 4200; g.gain.value = 0; n.connect(hi); hi.connect(lo); lo.connect(g); g.connect(out); n.start(); shower = { g, v: 0 }; }
-  if (Math.abs(v - shower.v) < 0.02 && (v > 0 || shower.v === 0)) return; shower.v = v; shower.g.gain.setTargetAtTime(v * 0.13, ac.currentTime, 0.25);
+  if (!shower) { const n = noise(), lo = ac.createBiquadFilter(), hi = ac.createBiquadFilter(), g = ac.createGain(); hi.type = 'highpass'; hi.frequency.value = 260; lo.type = 'lowpass'; lo.frequency.value = 1500; lo.Q.value = 0.2; g.gain.value = 0; n.connect(hi); hi.connect(lo); lo.connect(g); g.connect(out); n.start(); shower = { g, v: 0 }; }
+  if (Math.abs(v - shower.v) < 0.02 && (v > 0 || shower.v === 0)) return; shower.v = v; const g = shower.g.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(v * 0.055, t, 0.4); if (v > 0) g.setTargetAtTime(v * 0.016, t + 4, 2.5); // it says hello, then settles down to a whisper, because it goes on for a whole drive
 }
 export function thunder(vol = 1) { // a deep, rolling rumble, never a sudden crack
   if (!ac) return; const t = ac.currentTime, n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); n.playbackRate.value = 0.5; f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(90, t + 3);

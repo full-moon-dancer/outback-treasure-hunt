@@ -48,6 +48,29 @@ export function jungle({ part, mir, c3, patches }) {
     part('hib', lumpy(join(...BLOOMS.map(([x, y, z, R, ry]) => face(blend(0.05, ...[0, 1, 2, 3, 4].map((i) => { const a = i * 1.2566 + 0.31 + x; return turn(egg([R * 0.56, 0, 0.10], [R * 0.52, R * 0.40, 0.14]), 2, a); })), x, y, z, ry))), 0.015, 2), 0.07, 0.022, { care: 3, floats: true }),
     part('hibDeep', join(...BLOOMS.map(([x, y, z, R, ry]) => face(egg([0, 0, 0.17], [R * 0.24, R * 0.24, 0.13]), x, y, z, ry))), 0.06, 0.016, { floats: true }),
     part('yellow', join(...BLOOMS.map(([x, y, z, R, ry]) => face(blend(0.04, limb([0, 0, 0.2], [0.05, 0.05, 0.2 + R * 0.55], 0.075, 0.07), ball([0.05, 0.06, 0.24 + R * 0.6], 0.135)), x, y, z, ry))), 0.05, 0.014, { floats: true })]; };
+  // a wall of leaves, nine metres long, with no seeing past it: dark lumps behind, big leaves and straps pushing out in front, and vines hanging down. It looks the same from both sides
+  const LUMPS = [[-3.7, 1.5, 0, 1.9, 2.3], [-1.9, 2.3, 0.2, 2.0, 2.9], [0.2, 1.8, -0.2, 2.1, 2.5], [2.2, 2.6, 0.1, 2.0, 3.0], [3.9, 1.6, 0, 1.8, 2.4], [-3.0, 4.1, 0, 1.6, 1.4], [0.8, 4.2, 0.1, 1.9, 1.5], [3.0, 5.0, -0.1, 1.5, 1.3]].map(([x, y, z, r, h]) => egg([x, y, z], [r, h, 1.45]));
+  const POKE = [[-3.9, 2.3, 0.5, -0.5, 1.10], [-2.2, 3.9, 0.2, -0.35, 1.25], [-0.5, 1.9, -0.6, -0.45, 1.15], [1.2, 3.4, 0.45, -0.3, 1.30], [2.7, 1.8, -0.3, -0.5, 1.10], [4.0, 3.5, -0.55, -0.35, 1.05]];
+  const thicket = () => [ // only its front has leaves, on the +Z side
+    part(tufty(LUMPS, 'palmDark', 'canopy'), only(lumpy(blend(0.3, ...LUMPS), 0.16, 0.8, 4), box([0, 4, 0.8], [7, 4.02, 2.2], 0.02)), 0.21, 0.085, { care: 2.4, reach: 2.4 }),
+    part(mixed('frondDark', 'canopyLight', (x, y, z) => 0.55 + 1.6 * noise(x * 0.6 + 3, y * 0.6, z * 0.4)), lumpy(join(...POKE.map(([x, y, rz, rx, R]) => move(turn(turn(heart(R), 2, rz), 0, rx), [x, y, 1.62]))), 0.015, 1.8), 0.115, 0.055, { care: 2.2, floats: true }),
+    part('frond', join(...[-3.1, 0.4, 3.3].map((x, i) => move(join(...[-0.45, 0.45, 1.5, 2.6, 3.6].map((a, j) => strap(-a, 1.7 + 0.25 * sin(j * 2 + i), 1.6 + 0.3 * sin(j * 3 + i), 0.9, 0.38))), [x, 0.05, 1.25]))), 0.125, 0.055, { care: 2, floats: true }),
+    part('hib', join(...[[-1.3, 1.5], [3.4, 2.6], [-3.3, 3.6]].map(([x, y]) => egg([x, y, 2.05], [0.36, 0.36, 0.22]))), 0.09, 0.045, { floats: true })];
+  // a vine strung right across the road from treetop to treetop, with leaves all along it and strands hanging down
+  const SAG = (x) => 8.6 + 1.4 * (x / 14.5) ** 2 + 0.25 * sin(x * 0.7), HANG = [-11.2, -8.3, -5.4, -2.6, 1.2, 4.3, 7.4, 10.6];
+  const garland = () => { const N = 15, at = Array.from({ length: N }, (_, i) => -14.5 + i * 29 / (N - 1)), leaf = (x, y, z, a, L, tip = 0) => { const c = [cos(a) * L * 0.5, -0.30 * L, sin(a) * L * 0.5]; return blend(0.08, egg([x + c[0], y + c[1], z + c[2]], [0.42 * L, 0.34 * L, 0.22 * L + 0.06]), limb([x, y, z], [x + c[0] * 1.9, y + c[1] * 2.6 - tip, z + c[2] * 1.4], 0.13, 0.10)); };
+    return [
+    part('bark2Pale', lumpy(path(at.map((x, i) => [x, SAG(x), 0.12 * sin(i * 1.9)]), at.map((x, i) => 0.24 + 0.05 * sin(i * 2.3)), 0.1), 0.03, 1.2), 0.12, 0.060, { care: 2.4, floats: true }),
+    part('vine', lumpy(join(...HANG.map((x, i) => { const l = (1.3 + 0.8 * abs(sin(i * 2.7))) * (abs(x) < 6 ? 0.8 : 1.35), y = SAG(x); return blend(0.05, path([[x, y, 0], [x + 0.16 * sin(i * 3), y - l * 0.5, 0.1], [x - 0.08, y - l, 0]], [0.15, 0.13, 0.12], 0.1), ...[0.35, 0.68, 1].map((k, j) => leaf(x, y - l * k + 0.2, 0, i + j * 2.4, 0.78))); })), 0.015, 2), 0.11, 0.060, { care: 2, floats: true }),
+    part(mixed('frondDark', 'canopyLight', (x, y, z) => 0.5 + 0.5 * sin(x * 2.1)), join(...Array.from({ length: 26 }, (_, i) => { const x = -13.6 + i * 1.09; return leaf(x, SAG(x) + 0.12, 0.1 * sin(i * 2), i * 2.4, 1.25); })), 0.12, 0.060, { care: 2, floats: true }),
+    part('hib', join(...HANG.filter((_, i) => i % 2).map((x) => ball([x, SAG(x) + 0.2, 0.32], 0.34))), 0.10, 0.050, { floats: true })]; };
+  // a banana palm: long floppy paddles, and a fat bunch of bananas
+  const PADS = [[0.2, 3.5, 2.7, 1.9], [1.35, 3.2, 3.1, 1.8], [2.5, 3.6, 2.5, 2.0], [3.7, 3.3, 2.9, 1.8], [4.9, 3.5, 2.7, 1.9], [5.75, 2.6, 3.4, 1.4]]; // [which way, how long, how far up, how much it droops]
+  const banana = () => [
+    part(mixed('vine', 'bark2Pale', (x, y, z) => 0.25 + 0.35 * sin(y * 4.2)), lumpy(blend(0.16, path([[0, 0, 0], [0.12, 1.7, 0], [0, 3.3, 0]], [0.56, 0.44, 0.34], 0.2), egg([0, 0.1, 0], [0.8, 0.35, 0.8])), 0.03, 1.4), 0.12, 0.050, { care: 3 }),
+    part(mixed('canopy', 'frond', (x, y, z) => (hypot(x, z) - 0.6) * 0.35 + 0.3 * noise(x, y, z)), lumpy(move(join(...PADS.map(([a, L, up, drop]) => strap(a, L, up, drop, 0.74))), [0, 3.1, 0]), 0.03, 1.1), 0.115, 0.050, { care: 2.4, floats: true }),
+    part('yellow', lumpy(join(...[0, 1, 2].flatMap((row) => Array.from({ length: 6 - row }, (_, i) => { const a = i / (6 - row) * 2 * PI + row, x = 0.72 + 0.34 * cos(a), z = 0.62 + 0.34 * sin(a), y = 2.75 - row * 0.42; return path([[0.72 + 0.16 * cos(a), y - 0.16, 0.62 + 0.16 * sin(a)], [x, y - 0.05, z], [x + 0.06 * cos(a), y + 0.26, z + 0.06 * sin(a)]], [0.12, 0.145, 0.07], 0.05); }))), 0.01, 2), 0.075, 0.034, { floats: true }),
+    part('bark2', path([[0, 3.2, 0.1], [0.5, 3.35, 0.45], [0.72, 2.9, 0.62], [0.72, 1.6, 0.62]], [0.16, 0.14, 0.13, 0.10], 0.06), 0.07, 0.036, { floats: true })];
   // the ridges down the crocodile's back
   const scute = () => [part(mixed('crocDark', 'crocPale', (x, y) => (y - 0.75) * 0.95), only(lumpy(blend(0.45, egg([0, 0.05, 0], [1.05, 0.62, 1.55]), limb([0, 0.35, 0.55], [0, 1.28, -0.35], 0.62, 0.30), limb([0, 0.35, -0.6], [0, 0.9, -0.7], 0.55, 0.28)), 0.06, 1.0), box([0, 1.5, 0], [3, 1.52, 3], 0.01)), 0.13, 0.036, { care: 3 })];
   // far away: the rest of the crocodile, humps of it, with ridges along the top
@@ -104,15 +127,17 @@ export function jungle({ part, mir, c3, patches }) {
     part('petalWhite', join(...mir(0.105).map((x) => egg([x, 0.86, -0.785], [0.075, 0.085, 0.05]))), 0.025, 0.004, { floats: true }), part('ink', join(...mir(0.10).map((x) => ball([x, 0.86, -0.825], 0.038))), 0.016, 0.003, { floats: true }), part('petal', egg([0, 0.735, -0.918], [0.055, 0.04, 0.035]), 0.018, 0.003, { floats: true })]; };
 
   const g = {
-    fig: { parts: fig, floor: true }, fanpalm: { parts: fanpalm, floor: true }, treefern: { parts: treefern, floor: true }, bigleaf: { parts: bigleaf, floor: true }, fern: { parts: fern, floor: true }, hibiscus: { parts: hibiscus, floor: true }, scute: { parts: scute, floor: true },
+    fig: { parts: fig, floor: true }, fanpalm: { parts: fanpalm, floor: true }, treefern: { parts: treefern, floor: true }, bigleaf: { parts: bigleaf, floor: true }, fern: { parts: fern, floor: true }, hibiscus: { parts: hibiscus, floor: true }, scute: { parts: scute, floor: true }, thicket: { parts: thicket, floor: true }, garland: { parts: garland }, banana: { parts: banana, floor: true },
     ridge1: { parts: ridge(1, 44, 13), floor: true }, ridge2: { parts: ridge(4, 34, 17), floor: true }, star: { parts: star, evenSun: true },
     moonCat: { parts: moonCat }, moonShut: { parts: moonShut, evenSun: true }, moonOpen: { parts: moonOpen, evenSun: true }, moonTail: { parts: moonTail, evenSun: true },
     crocFace: { parts: crocFace, floor: true }, crocEye: { parts: crocEye, evenSun: true }, crocLid: { parts: crocLid, evenSun: true }, crocTail: { parts: crocTail, evenSun: true }, zed: { parts: zed, evenSun: true },
     walker: { parts: walker, floor: true, evenSun: true }, walkerEyes: { parts: walkerEyes, evenSun: true }, walkerLids: { parts: walkerLids, evenSun: true }, walkerLeg: { parts: walkerLeg, evenSun: true }, walkerArm: { parts: walkerArm, evenSun: true }, curl: { parts: curl, evenSun: true }, lamb: { parts: lamb, evenSun: true },
   };
-  const FINE = { fig: 1.15, fanpalm: 1.3, treefern: 1.6, bigleaf: 1.0, fern: 1.0, hibiscus: 1.0, scute: 0.6 };
-  for (const [n, k] of Object.entries({ fig: 3.6, fanpalm: 4.2, treefern: 4.6, bigleaf: 3, fern: 2.8, hibiscus: 3.6, scute: 3 })) { const plain = g[n].parts; g[n + 'Far'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, err: p.err * k, care: 2 })) }; g[n + 'Dot'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * k * 3, care: 1.2 })) }; g[n] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * 0.65, err: p.err * FINE[n] })) }; } // lighter copies for further off, and for the far distance
+  const FINE = { fig: 1.15, fanpalm: 1.3, treefern: 1.6, bigleaf: 1.0, fern: 1.0, hibiscus: 1.0, scute: 0.6, thicket: 2.0, garland: 1.9, banana: 1.7 };
+  const BIG = { thicket: 1, garland: 0.9, banana: 0.9 }; // these are big and shaggy, and don't need such a fine start
+  for (const [n, k] of Object.entries({ fig: 3.6, fanpalm: 4.2, treefern: 4.6, bigleaf: 3, fern: 2.8, hibiscus: 3.6, scute: 3, thicket: 8.5, garland: 5.2, banana: 5.6 })) { const plain = g[n].parts; g[n + 'Far'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, err: p.err * k, care: 2 })) }; g[n + 'Dot'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * k * 3, care: 1.2 })) }; g[n] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * (BIG[n] || 0.65), err: p.err * FINE[n] })) }; } // lighter copies for further off, and for the far distance
+  for (const n of ['thicket', 'banana']) { const plain = { thicket, banana }[n]; g[n + 'Dot'] = { ...g[n], parts: () => plain().slice(0, 2).map((p) => ({ ...p, res: p.res * 2, err: p.err * 8, care: 1 })) }; } // from far away only the lumps and the big leaves show
   const whole = g.crocFace.parts; g.crocFaceFar = { ...g.crocFace, parts: () => whole().map((p) => ({ ...p, err: p.err * 4, care: 1.6 })) };
   return { models: g, casters: { walker: () => walker().map((p) => p.shape), crocFace: () => crocFace().map((p) => p.shape) } };
 }
-export const JUNGLE_SHADOWS = { fig: 14, fanpalm: 12, treefern: 8.5, bigleaf: 5, fern: 2.6, hibiscus: 4, scute: 2.8, walker: 9, crocFace: 24 };
+export const JUNGLE_SHADOWS = { fig: 14, fanpalm: 12, treefern: 8.5, bigleaf: 5, fern: 2.6, hibiscus: 4, scute: 2.8, walker: 9, crocFace: 24, thicket: 8, banana: 6.5 };

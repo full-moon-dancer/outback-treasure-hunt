@@ -6,6 +6,7 @@ import { BIG_SHADOWS, GARDEN_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
 import { roadX, LOOP, RIVER, DINO, SHOP, CHEST } from './world.js';
 import { BEES, GRUBS, dye } from './garden.js';
 import { saved } from './saved.js';
+import { HAT_MODELS } from './people.js';
 import { buildCritters } from './critters.js';
 import { TREES, SNEEZES, TAILS } from './jungle.js';
 import { buildWild, RISE } from './wild.js';
@@ -15,7 +16,6 @@ export const END = LOOP * 2 + CHEST; // where the chest sits
 export const DINOS = [{ at: DINO, side: -1 }, { at: DINO + LOOP, side: 1 }];
 export const RIVERS = [{ at: RIVER, sharks: 1 }, { at: RIVER + LOOP, sharks: 2 }];
 export const STALLS = [{ at: SHOP }, { at: SHOP + LOOP }];
-export const HATS = ['hatBush', 'hatCap', 'hatPink'];
 export const PLACES = 3; // the desert, then the giant garden, then the jungle
 export const rivers = (G) => (G.place ? [] : RIVERS);
 const CHEST_STOP = END - 8.5, CHEST_K = 1.7, STALL_K = 1, STALL_O = 8.5, DIVE = 2.5, PRICE = 5;
@@ -149,16 +149,18 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
 
   // ---------- the hat stall ----------
   const stall = new THREE.Group(); scene.add(stall); mesh('stall', clay({ lump: 0.45, freq: 0.4, round: true }), stall).scale.setScalar(STALL_K); const sShade = shade('stall', STALL_K);
-  const hats = HATS.map((n, i) => { const m = mesh(n, fine, stall); return { n, m, up: 0, x: (i - 1) * 1.42 }; }); let shop = null;
+  const bush = geo.hatBush; bush.computeBoundingBox(); const REST = 0.91 + bush.boundingBox.min.y; // the top of the counter
+  const hats = HAT_MODELS.slice(0, 3).map((n, i) => { const m = mesh(n, fine, stall); return { n, m, up: 0, x: (i - 1) * 1.42 }; }); let shop = null, stocked = null;
+  const restock = () => { const old = hats.map((h) => h.n), l = HAT_MODELS.filter((n) => !old.includes(n) && n !== G.hat); hats.forEach((h) => { h.n = l.splice(floor(random() * l.length), 1)[0]; }); }; // three different hats every time, and never the ones that were there before
   const flying = mesh('hatBush', fine, scene); flying.visible = false;
   function stepShop(dt, t) {
-    const q = next(STALLS, 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && shows(q); if (!stall.visible) return;
+    const q = next(STALLS, 30); if (q !== stocked) { stocked = q; if (q) restock(); } stall.visible = sShade.visible = G.mode !== 'title' && !!q && shows(q); if (!stall.visible) return;
     stall.position.set(X(q.at) + STALL_O, 0, Z(q.at)); sShade.position.x = stall.position.x; sShade.position.z = stall.position.z;
     if (G.stage === 'go' && G.lost && !shop && onward() && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, saved.coins)); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
     hats.forEach((h, i) => {
-      const hot = on && shop.pick === i; h.up += ((hot ? 1 : 0) - h.up) * ease(12, dt); h.m.geometry = geo[h.n]; h.m.visible = !(shop && shop.done >= 0 && shop.pick === i);
-      h.m.position.set(h.x, 0.91 + h.up * (0.30 + 0.14 * abs(sin(t * 5))), 0.12); h.m.rotation.set(-0.16, PI + mix(0.2 * sin(t + i), 0.55 * sin(t * 3), h.up), 0); // the same size as on your head
+      const hot = on && shop.pick === i; h.up += ((hot ? 1 : 0) - h.up) * ease(12, dt); const g = h.m.geometry = geo[h.n], b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox); h.low = REST - b.min.y; h.mid = (b.min.y + b.max.y) / 2; h.m.visible = !(shop && shop.done >= 0 && shop.pick === i);
+      h.m.position.set(h.x, h.low + h.up * (0.30 + 0.14 * abs(sin(t * 5))), 0.12); h.m.rotation.set(-0.16, PI + mix(0.2 * sin(t + i), 0.55 * sin(t * 3), h.up), 0); // the same size as on your head
     });
     if (shop && shop.done >= 0) { // the hat flies over, and lands on the collector's head
       const a = shop.done; shop.done += dt; const k = clamp((shop.done - 0.35) / 0.7, 0, 1); act.mateHead(mateAt, true); const h = hats[shop.pick];
@@ -167,7 +169,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       if (shop.done > 1.9) { shop = null; G.stage = 'go'; document.body.classList.remove('shop'); }
     }
   }
-  const hatAt = () => { let best = -1, bd = 0.34; hats.forEach((h, i) => { h.m.getWorldPosition(tmp); tmp.y += 0.62 + lift(tmp.x, tmp.z, camera.position); tmp.project(camera); const d = Math.hypot((tmp.x - ptr.x) * camera.aspect, tmp.y - ptr.y); if (d < bd) { bd = d; best = i; } }); return best; };
+  const hatAt = () => { let best = -1, bd = 0.34; hats.forEach((h, i) => { h.m.getWorldPosition(tmp); tmp.y += (h.mid || 0.6) + lift(tmp.x, tmp.z, camera.position); tmp.project(camera); const d = Math.hypot((tmp.x - ptr.x) * camera.aspect, tmp.y - ptr.y); if (d < bd) { bd = d; best = i; } }); return best; };
 
   // ---------- the treasure chest ----------
   const box = new THREE.Group(), lid = new THREE.Group(); scene.add(box); box.scale.setScalar(CHEST_K); box.add(lid); lid.position.set(0, 1.4, -1);
@@ -240,7 +242,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   return {
     press, skipShop() { if (shop && shop.done < 0) { shop = null; G.stage = 'go'; document.body.classList.remove('shop'); act.price(0); } }, // found a hat in the wardrobe instead
     pick(d) { if (shop && shop.done < 0) { ptr.seen = false; shop.pick = clamp(shop.pick + d, 0, 2); sound.swipe(); } },
-    fresh() { blooms.forEach((b, i) => { b.geometry = what[G.place][i]; }); G.high = G.place > 1 ? RISE : 0; critters.root.visible = G.place === 1; critters.fresh(); wild.fresh(); met.clear(); toss = null; held = 0; last = null; G.hold = false; for (const k in FOOD) FOOD[k].visible = false; bite = null; cut = null; crossed.clear(); shop = null; flying.visible = BEASTS[0].snack.visible = BEASTS[1].snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
+    fresh() { blooms.forEach((b, i) => { b.geometry = what[G.place][i]; }); G.high = G.place > 1 ? RISE : 0; critters.root.visible = G.place === 1; critters.fresh(); wild.fresh(); met.clear(); toss = null; held = 0; last = null; G.hold = false; for (const k in FOOD) FOOD[k].visible = false; bite = null; cut = null; crossed.clear(); shop = stocked = null; flying.visible = BEASTS[0].snack.visible = BEASTS[1].snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
     // how fast to go, and (when the ute drives itself, or must stop) where across the road
     speed(v) {
       if (G.stage !== 'go') return 0; if (G.f < 0) return v; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };

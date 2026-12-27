@@ -3,6 +3,7 @@ import { WEAR, wardrobe, BACKS } from './wardrobe.mjs';
 import { EXTRA, extras } from './extras.mjs';
 import { GARDEN_CLAY, garden } from './garden.mjs';
 import { JUNGLE_CLAY, jungle } from './jungle.mjs';
+import { FARM_CLAY, farm } from './farm.mjs';
 import { readFileSync } from 'fs';
 import { LETTERS } from './words.mjs';
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, mirrorX, squash, noise } from './sdf.mjs';
@@ -13,7 +14,7 @@ export const C = {
   seat: '#8a5a3c', shirt: '#dd2f26', navy: '#2c2f5c', skin: '#f3b48e', cheek: '#ee8a76', hair: '#5d3520', hat: '#a96a35', band: '#4a2c1c',
   yellow: '#f4bd1e', gold: '#f7bb1c', goldDeep: '#d98f0c', black: '#1d1820', bark: '#f0dcc0', barkPink: '#d9a583', leaf: '#7f9f4c', leafCool: '#8aa86a',
   dino: '#6fae45', dinoDark: '#4b8f3a', dinoBelly: '#a9cf6d', shark: '#74808f', wood: '#9a5a2c', woodDark: '#7c4522', pink: '#f27fb2', purple: '#9b6bd3', blue: '#4b9be0', tongue: '#ec7f8c', spin: '#cdb552', spinTip: '#e6d58a', rock: '#efb888', rockRed: '#cf6a43', mound: '#c9592f', hill: '#e0704a', hillFar: '#df7f58', hillPale: '#ec8d5e', sand: '#ff9d5c', sandDeep: '#f58c4e', cloud: '#fbe0cc', orange: '#f58a1f',
-  cape: '#ff9a1c', tray: '#c3c3d1', ...WEAR, ...EXTRA, ...GARDEN_CLAY, ...JUNGLE_CLAY,
+  cape: '#ff9a1c', tray: '#c3c3d1', ...WEAR, ...EXTRA, ...GARDEN_CLAY, ...JUNGLE_CLAY, ...FARM_CLAY,
 };
 const c3 = (c) => (typeof c === 'string' ? hex(C[c] || c) : c);
 const part = (color, shape, res = 0.04, err = 0.006, o = {}) => ({ color: c3(color), shape, res, err, ...o });
@@ -353,7 +354,7 @@ export { BACKS };
 const dressing = wardrobe({ part, mir, pottery, c3 });
 const more = extras({ part, mir, c3, grown, dino: { plump, patches, skinned, BODY_SPOTS } });
 const green = garden({ part, mir, c3, patches });
-const wild = jungle({ part, mir, c3, patches });
+const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches });
 export const GARDEN = green.models, JUNGLE = wild.models;
 // name -> how to make it, and what else is around it to cast soft shading on it
 export const MODELS = {

@@ -6,7 +6,7 @@ import { buildWorld, bends, roadX, roadSlope, LOOP, ROAD } from './world.js';
 import { buildGarden } from './garden.js';
 import { buildJungle } from './jungle.js';
 import { buildLevel, rivers, DINOS, STALLS, END } from './level.js';
-import { makeKit, makePerson, splitUte, utePaint, hatOf, HATS, PAINTS, TOYS, JAR, FILL } from './people.js';
+import { makeKit, makePerson, splitUte, utePaint, hatOf, hatLike, HATS, HAT_MODELS, PAINTS, TOYS, JAR, FILL } from './people.js';
 import { makeRide, SEATS } from './ride.js';
 import { makeToys } from './toys.js';
 import { saved, keep, keepNow, nextRide } from './saved.js';
@@ -42,7 +42,7 @@ async function start() {
   const box = async (name) => { if (window.ASSETS) return unpack(Uint8Array.from(atob(window.ASSETS[name].split(',')[1]), (c) => c.charCodeAt(0)).buffer); const r = await fetch(asset(name)); if (!r.ok) throw new Error(`${name} ${r.status}`); return unpack(await r.arrayBuffer()); };
   const [common, green, jungle, shadowMap, bigShadow, greenShadow, wildShadow] = await Promise.all([box('models.bin'), box('garden.bin'), box('jungle.bin'), sheet('shadows.png'), sheet('shadows2.png'), sheet('shadows3.png'), sheet('shadows4.png')]);
   const M = { ...common, ...green, ...jungle }, geo = {}; for (const k of ['coin', 'coinFar', 'puff', 'loon']) geo[k] = geometry(M[k]);
-  const kit = makeKit(M); for (const k of ['hatBush', 'hatCap', 'hatPink']) geo[k] = kit.get(k);
+  const kit = makeKit(M); for (const k of HAT_MODELS) geo[k] = kit.get(k);
   const lands = [buildWorld(scene, M, shadowMap), buildGarden(scene, M, greenShadow), buildJungle(scene, M, wildShadow)]; let land = lands[0]; // the places they can drive in
   scene.add(skyMesh()); const weather = buildWeather({ scene, M, camera, world: { get ground() { return land.ground; }, get clouds() { return land.clouds; }, rainy: (on) => land.rainy(on), foggy: (on) => land.foggy(on) } });
 
@@ -62,9 +62,9 @@ async function start() {
     driver.root.position.set(...(on ? SEATS.driver : [0.44, 0.85, -0.5])); driver.root.scale.setScalar(on ? 1 : 0.82); dim.uniforms.uTint.value.set(...(on ? [1, 1, 1] : DIM)); driver.open = on; if (driver.look) driver.wear(driver.look);
   };
   const G = { stage: 'go', run: 20, hat: null, lost: false, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, slowV: 0, peek: 0, dodge: 1, wet: false, plan: { hat: 0, cut: 1 }, tally: {}, toys: [], mode: 'title', s: 20, o: 0, vo: 0, skid: 0, drift: 0, place: 0, nose: 0, tilt: 0, speed: 8, wheel: 0, steer: 0, yaw: 0, lean: 0, count: 0, grab: 0, party: 0, view: 0, time: 0, camYaw: roadSlope(20), puffT: 0, face: 0.5,
-    f: 1, turn: 0, spin: 0, look: 0, from0: 0, swing: 1, tapped: -9, whirl: 0, quake: 0, high: 0, brace: false, five: 0 }; // f: which way they're driving; -1 is back for the coins they missed. turn: how much of the turn is left. spin and look: how far round the ute and the camera have come
+    f: 1, turn: 0, spin: 0, look: 0, from0: 0, swing: 1, tapped: -9, whirl: 0, quake: 0, high: 0, brace: false, five: 0, bump: 0 }; // f: which way they're driving; -1 is back for the coins they missed. turn: how much of the turn is left. spin and look: how far round the ute and the camera have come
   mount(false);
-  const polish = (on) => { on = on && !!closeUp; if (on === fine) return; fine = on; for (const k of ['hatBush', 'hatCap', 'hatPink']) geo[k] = mateKit.get(k); geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); shownHat = undefined; }; // at the hat stall
+  const polish = (on) => { on = on && !!closeUp; if (on === fine) return; fine = on; for (const k of HAT_MODELS) geo[k] = mateKit.get(k); geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); shownHat = undefined; }; // at the hat stall
   const dress = () => { geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); driver.wear(saved.looks[1]); driver.arms.forEach((a, i) => { const s = i ? 1 : -1; a.quaternion.setFromUnitVectors(V(0, -1, 0), V(-s * 0.06, -0.16, -1).normalize()); }); paint.set(saved.ute); toys.show(worn()); const c = PAINTS.find((p) => p.id === saved.ute); ride.colour([1, 3, 5].map((i) => parseInt((c.id === 'rainbow' ? '#f07db0' : c.c).slice(i, i + 2), 16))); shownHat = undefined; };
   dress();
   const uteShade = (() => {
@@ -121,7 +121,7 @@ async function start() {
     G.paused = false; G.mode = mode; G.stage = 'go'; document.body.className = mode; const play = mode !== 'title';
     // Once every 22 to 35 drives they ride a dinosaur instead of the ute. The start screen already shows it, and it's used up once they've gone a fair way
     const on = trip ? riding : G.next === 'ride' || saved.ride === 0; if (!trip) { G.rode = G.next === 'ride'; if (play && !on) saved.ride--; } if (on !== riding) mount(on); G.riding = on; if (G.gift) { G.gift = null; gift.visible = false; } $('prize').className = ''; $('counter').classList.remove('full'); tip(); if (!trip) G.toys = [...saved.toys]; toys.show(worn()); // a bare ute again: the presents are there to be won
-    Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, skid: 0, drift: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, nose: 0, tilt: 0, f: 1, turn: 0, spin: 0, look: 0, tapped: -9, whirl: 0, quake: 0, brace: false, chestT: 0, target: null, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1, bee: floor(random() * 3), grub: floor(random() * 3) } });
+    Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, skid: 0, drift: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, nose: 0, tilt: 0, f: 1, turn: 0, spin: 0, look: 0, tapped: -9, whirl: 0, quake: 0, bump: 0, brace: false, chestT: 0, target: null, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1, bee: floor(random() * 3), grub: floor(random() * 3) } });
     if (trip) Object.assign(G, { hat, lost }); if (through) { Object.assign(G, { y: 10.5, vy: -1, party: 1.6 }); sound.drop(); } // they drop in out of the sky
     G.camYaw = roadSlope(G.s); if (play && G.next && !on) weather.force(G.next); else weather.plan(play, on); if (play) { G.next = null; about(); } for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0); spring.t = -1; spring.long = LONG; stick.pad = null;
     setCount(trip ? G.count : 0, true); layCoins(); stats.fresh(); ptr.x = 0; ptr.seen = false; hover = null; ute.visible = true;
@@ -136,6 +136,7 @@ async function start() {
     mateHead(v, exact) { head.updateWorldMatrix(true, false); v.set(0, exact ? 0 : 0.3, 0).applyMatrix4(head.matrixWorld); },
     leap(tb) { spring.t = 0; spring.got = true; spring.kind = 0; spring.long = clamp(tb + LONG / 2, LONG, 1.9); sound.hop(); act.count('jump'); }, // a big slow jump, highest in tb seconds
     hang(tb) { if (spring.t >= 0) spring.long = max(spring.long, spring.t + tb + LONG / 2); }, // stay up there until it has gone by
+    bump() { G.bump = 14; G.speed = 0; G.vy = 3.4; G.y = max(G.y, 0.01); G.nose = 0.10; G.shock = 0.9; sound.boing(); }, // into something soft, and bounced back off it
     slow(v, t) { G.slowV = v; G.slowT = t; }, hop(v) { G.vy = v; G.y = max(G.y, 0.01); },
     party(t) { G.party = t; }, count(k) { G.tally[k] = (G.tally[k] || 0) + 1; },
     price(n) { $('price').style.display = n ? '' : 'none'; putNumber($('cost'), n); },
@@ -324,7 +325,7 @@ async function start() {
     let go = G.mode === 'drive' ? 13 : G.mode === 'both' ? 10 : G.mode === 'collect' ? 8.5 : 8; G.slowT = max(0, G.slowT - dt); G.shock = max(0, G.shock - dt);
     if (G.wet) go = min(go, 8.5); if (G.slowT > 0) go = min(go, G.slowV); const calm = go; if (playing) go = level.speed(go); const turning = G.turn > 0; if (turning) go = min(go, 4.2);
     G.speed += (go - G.speed) * ease(G.slowT > 0 || go < calm ? 7 : 1.7, dt); if (go === 0 && G.speed < 0.05) G.speed = 0;
-    if (leap >= 0) G.speed = 0; const jump = leap >= 0 ? dive(leap) : null; if (!jump) G.from = null; else if (!G.from) G.from = { o: G.o, run: G.run };
+    if (G.bump > 0) { G.speed = 0; G.bump = G.bump < 0.6 ? 0 : G.bump * exp(-4.6 * dt); if (!G.bump) G.nose = 0; } if (leap >= 0) G.speed = 0; const jump = leap >= 0 ? dive(leap) : null; if (!jump) G.from = null; else if (!G.from) G.from = { o: G.o, run: G.run };
     if (jump) { G.vo = 0; G.o = mix(G.from.o, 0, jump.along); }
     // where should the ute be across the road?
     let want = 1.2 * sin(G.time * 0.5), push = null; // push: how hard the stick is held over
@@ -344,7 +345,7 @@ async function start() {
     G.look += (G.spin - G.look) * ease(turning ? 3.2 : 4.5, dt); G.back = playing && cos(G.look) < 0; // the camera comes round a little later
     if (G.f < 0 && !turning && (G.run < 14 || !coins.some((c) => !c.gone && ahead(c) > -3 && ahead(c) < 170))) { if ((G.done1 = (G.done1 || 0) + dt) > 0.35) { G.done1 = 0; turnRound(); } } else G.done1 = 0; // nothing left to go back for
     G.drift += (clamp(G.skid * G.f * 0.055, -0.26, 0.26) * slip - G.drift) * ease(6, dt);
-    G.vo = clamp(G.vo + acc * dt, -11, 11); if (G.stage === 'go' || leap >= 0) G.o += G.vo * dt; else G.vo = 0; G.s += G.speed * along * dt; G.run += G.speed * along * dt;
+    G.vo = clamp(G.vo + acc * dt, -11, 11); if (G.stage === 'go' || leap >= 0) G.o += G.vo * dt; else G.vo = 0; { const go = (G.speed * along - G.bump * G.f) * dt; G.s += go; G.run += go; }
     const lap = G.s > LOOP ? 1 : G.s < 0 ? -1 : 0; if (lap) { const m = lap * LOOP; G.s -= m; if (!playing) G.run -= m; for (const c of coins) { if (c.from) c.from.z += m; if (c.to) c.to.z += m; } for (const l of [dust, gold, drops]) for (const d of l) d.z += m; level.shift(m); }
     if (G.y > 0 || G.vy > 0) { G.vy -= 17 * dt; G.y += G.vy * dt; if (G.y <= 0) { G.y = 0; if (G.vy < -2.4) { G.vy *= -0.38; G.y = 0.01; sound.thud(); if (abs(G.o) < ROAD && !G.wet) act.puffs(at.set(roadX(G.s) + G.o, 0, -G.s + 1), 5); } else G.vy = 0; } }
 
@@ -378,7 +379,7 @@ async function start() {
     if (G.mode === 'title') ang = sin(t * 0.7) * 0.5;
     if (level.lookAtStall) { ang = 1.25; up = 0.15; reach = 0; } else if (G.stage === 'chest' || G.stage === 'open' || G.stage === 'end') { ang = 0; reach = 0; }
     if (G.party > 0) { ang = G.party > 0.5 ? PI - 0.35 : 0; }
-    polish(G.stage === 'shop'); if (G.hat !== shownHat) { shownHat = G.hat; buddy.setHat(G.hat ? geo[G.hat] : null, G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).over : 'top', G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).m : G.hat); }
+    polish(G.stage === 'shop'); if (G.hat !== shownHat) { shownHat = G.hat; buddy.setHat(G.hat ? geo[G.hat] : null, G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).over : hatLike(G.hat).over, G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).m : G.hat); }
     buddy.sway(t, G.speed * 0.5); driver.head.rotation.y = clamp(-G.steer * 0.7, -0.4, 0.4);
     G.face += (ang - G.face) * ease(G.party ? 7 : 8, dt);
     chest.rotation.y = -G.face; head.rotation.set(-up * 0.6, 0, 0.05 * sin(t * 3)); buddy.legs.rotation.y = -G.face * 0.75;

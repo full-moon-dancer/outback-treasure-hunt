@@ -103,17 +103,14 @@ if (!isMainThread) {
   for (const set in sets) for (const name in sets[set]) if (need(`${set}-${name}.json`, name)) sets[set][name].parts().forEach((p, index) => { const b = p.shape.b; jobs.push({ kind: 'part', set, name, index, cost: (b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]) / p.res ** 3 * (name === 'ute' ? 4 : 1) }); });
   for (const name in { ...SHADOWS, ...BIG_SHADOWS, ...GARDEN_SHADOWS, ...JUNGLE_SHADOWS }) if (need(`shadow-${name}.bin`, name)) for (let q = 0; q < 4; q++) jobs.push({ kind: 'shadow', name, from: q * T / 4, to: (q + 1) * T / 4, index: q, cost: name === 'ute' ? 1e7 : 1e4 });
   jobs.sort((a, b) => b.cost - a.cost);
-  const done = {};
+  const done = {}, left = {}, fileOf = (job) => (job.kind === 'part' ? `${job.set}-${job.name}.json` : `shadow-${job.name}.bin`); for (const j of jobs) left[fileOf(j)] = (left[fileOf(j)] || 0) + 1;
+  const store = (k) => { if (k.startsWith('shadow')) writeFileSync(cacheDir + k, Buffer.concat(done[k].map((x) => Buffer.from(x)))); else { const m = assemble(done[k]); writeFileSync(cacheDir + k, JSON.stringify(m)); console.log(k.slice(0, -5).padEnd(18), String(m.I.length / 3).padStart(6), 'triangles'); } delete done[k]; }; // kept as soon as it's finished, so stopping halfway loses nothing
   await Promise.all(Array.from({ length: Math.min(cpus().length, jobs.length) }, () => new Promise((ok, bad) => {
     const w = new Worker(new URL(import.meta.url)); w.on('error', bad);
     const next = () => { const j = jobs.shift(); if (!j) { w.terminate(); ok(); } else w.postMessage(j); };
-    w.on('message', ({ job, res }) => { const k = job.kind === 'part' ? `${job.set}-${job.name}.json` : `shadow-${job.name}.bin`; (done[k] ||= [])[job.index] = res; next(); });
+    w.on('message', ({ job, res }) => { const k = fileOf(job); (done[k] ||= [])[job.index] = res; if (!--left[k]) store(k); next(); });
     next();
   })));
-  for (const k in done) {
-    if (k.startsWith('shadow')) writeFileSync(cacheDir + k, Buffer.concat(done[k].map((x) => Buffer.from(x))));
-    else { const m = assemble(done[k]); writeFileSync(cacheDir + k, JSON.stringify(m)); console.log(k.slice(0, -5).padEnd(18), String(m.I.length / 3).padStart(6), 'triangles'); }
-  }
   for (const set in sets) writeFileSync({ icons: 'tools/icons.bin', models: 'models.bin', garden: 'garden.bin', jungle: 'jungle.bin', close: 'people.bin' }[set], pack(Object.keys(sets[set]).map((n) => [n, JSON.parse(readFileSync(`${cacheDir}${set}-${n}.json`))])));
   const W = T * 4;
   // the ribs on the tray and the tyres give the ute's shadow a saw-toothed edge, so soften it
