@@ -1,6 +1,6 @@
 // The desert: a winding dirt road that loops back on itself without you noticing.
 import * as THREE from 'three';
-import { clay, shadowMaterial, geometry, glue, skyMesh } from './clay.js';
+import { clay, shadowMaterial, geometry, glue, skyMesh, MURK } from './clay.js';
 import { SHADOWS, LIGHT } from './baked.js';
 
 export const LOOP = 480, CHUNK = 60, ROAD = 4.7;
@@ -157,7 +157,7 @@ export function buildWorld(scene, models, shadowMap) {
   const N = 40, pos = [], nr = [], cl = [], ix = [], rings = [30, 50, 70, 90, 110, 130, 155, 190, 240, 320];
   rings.forEach((r, j) => { for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; pos.push(Math.sin(a) * r, -0.3, -Math.cos(a) * r); nr.push(0, 127, 0, 127); cl.push(...SAND, 255); if (j < rings.length - 1 && i < N) { const p = j * (N + 1) + i, q = p + N + 1; ix.push(p, p + 1, q, q, p + 1, q + 1); } } });
   const plain = new THREE.Mesh(geometry({ pos: new Float32Array(pos), nrm: new Int8Array(nr), col: new Uint8Array(cl), idx: new Uint16Array(ix) }), mats.ground); plain.frustumCulled = false; plain.renderOrder = -8;
-  const sky = skyMesh(); let all = false;
+  const sky = skyMesh(); let all = false, murky = false;
   // Paint from the back to the front: sky, hills, far sand, near sand, then everything else.
   // The TV's chip can smooth edges before a frame is finished, and anything not yet painted
   // behind an edge then shows through as a flickering dashed line.
@@ -166,15 +166,16 @@ export function buildWorld(scene, models, shadowMap) {
 
   return {
     ground: mats.ground, clouds: clouds.material, pools,
+    foggy(on) { murky = on; back.visible = clouds.visible = !on; }, // nothing that far away can be seen
     rainy(on) { for (const c of chunks) c.pool.visible = all || on; },
     update(s, cam, time, looksBack = false) { // looksBack: the start screen looks back down the road, so that's where the land has to reach
       const behind = looksBack ? 380 : 130, near = looksBack ? -240 : -CHUNK - 40;
       // (more than 300 m ahead is out of sight behind the curve of the land)
-      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < near; c.g.position.z = -(s + d); c.g.visible = all || (d < 300 && d > -360); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
+      for (let k = 0; k < chunks.length; k++) { let d = k * CHUNK - s; d -= Math.floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < near; c.g.position.z = -(s + d); c.g.visible = all || (murky ? d < MURK + 8 && d > -CHUNK - 30 : d < 300 && d > -360); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
       const fz = foam.parent.position.z - cam.z; foam.visible = all || (looksBack ? fz > -62 && fz < 220 : fz > -220 && fz < 62); // too far away to see, or behind us
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z);
       clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
     },
-    showAll(on) { all = on; for (const c of chunks) { c.pool.visible = on; } for (const c of chunks) c.g.traverse((m) => { m.frustumCulled = !on; }); },
+    showAll(on) { all = on; if (on) back.visible = clouds.visible = true; for (const c of chunks) { c.pool.visible = on; } for (const c of chunks) c.g.traverse((m) => { m.frustumCulled = !on; }); },
   };
 }

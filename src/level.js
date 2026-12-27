@@ -1,7 +1,7 @@
 // Everything that happens along the desert road: the dinosaur, the hat stall, the river with its
 // saw-finned sharks, and the treasure chest at the end. Distances are metres from the start.
 import * as THREE from 'three';
-import { clay, shadowMaterial, geometry } from './clay.js';
+import { clay, shadowMaterial, geometry, shared, MURK } from './clay.js';
 import { BIG_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
 import { roadX, LOOP, RIVER, DINO, SHOP, CHEST } from './world.js';
 import * as sound from './sound.js';
@@ -18,12 +18,12 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 const LAST = [[DINOS[0], { ...DINOS[0], at: DINO - LOOP }], [RIVERS[0], { ...RIVERS[0], at: RIVER - LOOP }]], inView = (d, ahead, behind) => d < ahead && d > -behind; // the start screen looks back at what it has passed
-const SEEN = 290; // the furthest anything shows, where it's still hidden behind the curve of the land
+const seen = () => (shared.uMist.value ? MURK + 12 : 290); // the furthest anything shows, where it's still hidden behind the curve of the land, or by fog
 export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act }) {
   const mesh = (name, mat, parent) => { const m = new THREE.Mesh(geo[name] || (geo[name] = geometry(M[name])), mat); m.frustumCulled = false; parent.add(m); return m; };
   const shade = (name, k = 1) => { // a soft shadow from the second sheet
     const h = BIG_SHADOWS[name] * k, g = new THREE.PlaneGeometry(h * 2, h * 2), i = Object.keys(BIG_SHADOWS).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2);
-    for (let j = 0; j < 4; j++) u.setXY(j, (i + u.getX(j)) / 4, u.getY(j));
+    for (let j = 0; j < 4; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (1 - floor(i / 4) + u.getY(j)) / 2); // the sheet is four across and two down
     const m = new THREE.Mesh(g, shadowMaterial(bigShadow, 0.66)); m.position.y = 0.06; m.renderOrder = -4; m.frustumCulled = false; scene.add(m); return m;
   };
   const X = (run) => roadX(G.s + run - G.run), Z = (run) => -(G.s + run - G.run);
@@ -39,13 +39,15 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const hp = V(), aim = V(), eye = V(), tmp = V(), mateAt = V(); let bite = null; // hp: where the head is; eye: what it looks at
 
   function stepDino(dt, t) {
-    const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, SEEN)) : DINOS.find((q) => G.run < q.at + 34); dino.visible = !!d && d.at - G.run < SEEN;
+    const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, seen())) : DINOS.find((q) => G.run < q.at + 34); dino.visible = !!d && d.at - G.run < seen();
     dShade.forEach((m, i) => { m.visible = dino.visible && (d.side < 0 ? i === 0 : i === 1); }); spot.visible = dino.visible; if (!dino.visible) { bite = null; return; }
     const S = d.side, bx = X(d.at) + S * 10.6, bz = Z(d.at + 2.6), cx = X(d.at); if (!bite || bite.d !== d) { bite = { d, t: 99, how: null, lock: null }; hp.set(cx + S * 6.5, 7.2, Z(d.at - 1)); snack.visible = false; }
     dino.position.set(bx, 0.06 * sin(t * 1.7), bz); dino.rotation.y = DINO_TURN[S > 0 ? 0 : 1]; dShade.forEach((m) => { m.position.x = bx; m.position.z = bz; });
     const tb = (d.at + 1.3 - G.run) / max(G.speed, 4); act.mateHead(mateAt);
     let rate = 3, open = 0.08 + 0.05 * sin(t * 2), wag = 0; aim.set(cx + S * (6.2 + 0.7 * sin(t * 0.9)), 7.1 + 0.35 * sin(t * 1.3), Z(d.at - 1)); eye.copy(mateAt);
-    if (!title && !bite.how) {
+    if (!title && G.riding) { // two dinosaurs: it bends down to say hello, nose to nose, and watches its friend go by
+      const close = smooth((26 - (d.at - G.run)) / 14) * smooth((G.run - d.at + 24) / 6 + 1); if (tb < 2.6 && !bite.said) { bite.said = true; sound.moo(); } eye.set(X(G.run + 3) + G.o, 4.0, Z(G.run + 3)); aim.lerp(tmp.set(cx + S * max(4.4, S * G.o + 2.6), 4.9 + 0.25 * sin(t * 5), Z(d.at - 1)), close); rate = 4.5; open += 0.3 * close * abs(sin(t * 6)); wag = 0.12 * close * sin(t * 7);
+    } else if (!title && !bite.how) {
       const reach = (o) => S * clamp(S * o, 0, 4.5);
       if (tb < 2.7 && tb > 0.72) { if (!bite.said) { bite.said = true; sound.moo(); } aim.set(cx + reach(G.o) + S * 0.5, 5.3 + 0.2 * sin(t * 6), Z(d.at - 0.6)); rate = 4.5; open = 0.35 + 0.15 * sin(t * 7); }
       else if (tb <= 0.72) {
@@ -114,7 +116,8 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
       k.f.visible = froth > 0.02; k.f.position.set(x, 0.06, Z(s)); k.f.rotation.y = k.turn; k.f.scale.set(froth * (1 + 0.08 * sin(t * 9)), froth * (1 + 0.25 * sin(t * 7 + j)), froth * (1 + 0.05 * sin(t * 8 + 1)));
       k.drip = (k.drip || 0) - dt; if (k.drip < 0 && k.y > -2.2) { k.drip = 0.07; act.drops(tmp.set(x + (random() - 0.5) * 1.4, 0.15, Z(s) + (random() - 0.5) * 0.5), 1, 1.6, true); }
       if (!title && !cut && !crossed.has(i) && G.run >= r.at - 0.25 && j === r.sharks - 1) { // is a fin right under us?
-        crossed.add(i); const hit = sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit) { cut = { k: hit, t: 0 }; sound.saw(); act.slow(1.3, 2.4); G.shock = 2.6; act.count('cut'); } else act.count('swim');
+        crossed.add(i); const hit = sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.riding) { // (sharks leave dinosaurs alone)
+          cut = { k: hit, t: 0 }; sound.saw(); act.slow(1.3, 2.4); G.shock = 2.6; act.count('cut'); } else act.count('swim');
       }
     });
     if (r && abs(r.at - G.run) < 10) { inWater = true; }
@@ -131,7 +134,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const hats = HATS.map((n, i) => { const m = mesh(n, fine, stall); return { n, m, up: 0, x: (i - 1) * 1.42 }; }); let shop = null;
   const flying = mesh('hatBush', fine, scene); flying.visible = false;
   function stepShop(dt, t) {
-    const q = STALLS.find((k) => G.run < k.at + 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && q.at - G.run < SEEN; if (!stall.visible) return;
+    const q = STALLS.find((k) => G.run < k.at + 30); stall.visible = sShade.visible = G.mode !== 'title' && !!q && q.at - G.run < seen(); if (!stall.visible) return;
     stall.position.set(X(q.at) + STALL_O, 0, Z(q.at)); sShade.position.x = stall.position.x; sShade.position.z = stall.position.z;
     if (G.stage === 'go' && G.lost && !shop && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, G.count)); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
@@ -156,7 +159,7 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V();
   function bloom(n, up) { for (let i = 0; i < n; i++) petals.push({ x: (random() - 0.5) * 2.6, y: 2.4, z: (random() - 0.5) * 1.2, vx: (random() - 0.5) * 8, vy: up + random() * 4.5, vz: (random() - 0.35) * 6, r: random() * 6, w: (random() - 0.5) * 9, k: 0.55 + random() * 0.45, t: 0 }); while (petals.length > PER * 3) petals.shift(); }
   function stepChest(dt, t) {
-    const on = G.mode !== 'title' && END - G.run < SEEN; box.visible = cShade.visible = on; blooms.forEach((b) => { b.visible = on && petals.length > 0; }); if (!on) return;
+    const on = G.mode !== 'title' && END - G.run < seen(); box.visible = cShade.visible = on; blooms.forEach((b) => { b.visible = on && petals.length > 0; }); if (!on) return;
     const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt;
     if (G.stage === 'go' && G.run >= CHEST_STOP - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
     let open = 0, y = 0, tilt = 0;
@@ -202,7 +205,8 @@ export function buildLevel({ scene, M, geo, bigShadow, blob, G, ptr, camera, act
       DINOS.forEach((d, i) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * (G.plan.hat === i ? 2 : 3.5); });
       RIVERS.forEach((r, i) => { const d = r.at - G.run; if (d < 40 && d > -4) { if (d > 38) G.dodge = sharks[0].o > 0 ? -1 : 1; o = G.plan.cut === i ? sharks[0].o : r.sharks > 1 ? 0 : 3.3 * G.dodge; } }); return o;
     },
-    get lookAtStall() { return !!shop; }, get cutting() { return !!cut; },
+    get lookAtStall() { return !!shop; }, get friend() { return dino.visible && hp.z < Z(G.run - 6) ? hp : null; }, // the other dinosaur's head
+     get cutting() { return !!cut; },
     step(dt, t) { stepDino(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
     leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'end' ? 1 : -1; },
     // where a special moment wants the camera: position and what to look at

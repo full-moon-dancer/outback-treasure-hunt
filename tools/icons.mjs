@@ -17,7 +17,17 @@ await p.goto('http://localhost/tools/icons.html'); await p.waitForFunction(() =>
 const TILE = [{ n: 'tile' }], cells = [
   ...['plain', 'dino', 'astro', 'pirate', 'hero', 'cow', 'fire', 'roo', 'cat', 'shark', 'knight', 'wizard'].map((c) => [...TILE, { person: { c }, k: c === 'wizard' ? 1.24 : c === 'roo' || c === 'astro' || c === 'shark' || c === 'knight' ? 1.33 : 1.42, y: -1.46, z: 0.9, ry: 0.28 }]),
   ...['teal', 'red', 'yellow', 'green', 'blue', 'purple', 'pink', 'white', 'flames', 'spots', 'rainbow', 'gold'].map((ute) => [...TILE, { ute, k: 0.5, x: 0.12, y: -0.62, z: 1.6, ry: 2.35, rx: 0.2 }])];
+// the presents for the ute, in the same order as in src/people.js, and one still wrapped
+const toy = (wear, size, y, ry, rx = 0.2, x = 0) => [{ wear, k: 3.2 / size, y: y * 3.2 / size, x: x * 3.2 / size, ry, rx }], gifts = [
+  toy([['toySurf', [-0.42, 0, 0.5]]], 3.0, -2.85, 1.0, 0.5), toy([['pup', [0, 0, 0]], ['pupHead', [0, 0.78, -0.06]], ['pupTail', [0, 0.2, 0.33]]], 1.62, -0.63, 0.5), toy([['toyFlag', [0, 0, 0]]], 2.15, -0.93, 1.4, 0.1, 0.35), toy([['toyPuss', [0.42, -2.34, 0.62]]], 1.28, -0.31, 0.5),
+  toy([['pinStick', [0, 0, 0]], ['pinWheel', [0, 0.9, 0.06]]], 1.6, -0.62, 2.8, 0.1), toy([['balloons', [0, 0, 0]]], 2.4, -1.05, 0.3, 0.05), toy([['toyDuck', [0, -1.52, 2]]], 1.35, -0.5, 0.5), [...[['flowerPink', -0.75, 0.45, 0.2], ['flowerBlue', 0.85, 0.35, -0.2], ['flowerPurple', 0.02, -0.55, 0.5]].map(([n, x, y, rz]) => ({ n, x, y, rz, k: 1.05, rx: 0.1, z: y < 0 ? 0.3 : 0 }))],
+  toy([['toyHorns', [0, -1.75, 2.92]]], 2.65, 0, 0.2, 0.1), toy([['toyRockets', [0, -1.18, -1.2]], ['flame', [1.36, 0, 1.0]], ['flame', [-1.36, 0, 1.0]]], 3.3, 0, 0.7, 0.45), toy([['toyTeddy', [0, -1.02, 3.14]]], 1.5, -0.26, 0.4), toy([['toySunnies', [0, -1.86, 1.44]]], 2.3, 0, 0.3), toy([['gift', [0, 0, 0]]], 1.5, -0.55, 0.5)];
+let seed = 5; const odd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, heap = []; for (let row = 0; row < 8; row++) for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.28 + (row % 2 ? 0.14 : 0) + (odd() - 0.5) * 0.08, y = -0.56 + row * 0.145 - x * x * 0.32 + (odd() - 0.5) * 0.05; heap.push({ n: 'coin', x, y, z: -row * 0.11 + (i % 2) * 0.055, k: 0.38, rx: -0.30 + (odd() - 0.5) * 0.3, ry: (odd() - 0.5) * 0.5, rz: (odd() - 0.5) * 1.2 }); }
 const pics = {
+  jarback: [[{ n: 'jarBack', y: -0.08 }], 2.3, 2.3, 800, 800], jarfront: [[{ n: 'jarFront', y: -0.08 }], 2.3, 2.3, 800, 800], heap: [heap, 1.4, 1.2, 640, 548],
+  halt: [[{ n: 'pauseKnob', ry: -0.12, rx: -0.08 }], 2.2, 2.2, 640, 640],
+  padtip: [[{ n: 'padTeal' }, { n: 'padStick', x: -0.86, y: 0.32, z: 0.72 }, { n: 'padButton', x: 0.86, y: 0.32, z: 0.66 }, { n: 'squares', x: -0.27, y: 0.40, z: 0.62, k: 0.22 }, { n: 'bars', x: 0.25, y: 0.42, z: 0.74, k: 0.5 }, { n: 'bigHand', x: 0.72, y: -0.56, z: 1.1, k: 0.72, rz: 0.5 }], 4.2, 3.2, 1400, 1066],
+  tabpaint: [[{ n: 'slabTeal' }, { ute: 'rainbow', k: 0.62, x: 0.12, y: -0.80, z: 1.6, ry: 2.35, rx: 0.2 }], 5.7, 3.8, 960, 640], tabtoys: [[{ n: 'slabPink' }, { n: 'gift', k: 1.95, y: -1.05, z: 0.6, ry: 0.5, rx: 0.25 }], 5.7, 3.8, 960, 640],
   build: [[{ n: 'slabBuild' }, { person: { c: 'pirate', wave: 1 }, k: 1.12, x: -0.85, y: -0.46, z: 0.5, ry: 0.35 }, { person: { c: 'dino' }, k: 1.12, x: 0.85, y: -0.46, z: 0.5, ry: -0.3 }], 5.7, 3.8, 1440, 960],
   me: [[{ person: { c: 'dino', headOnly: 1 }, y: -1.38, ry: 0.3 }], 1.24, 1.24, 640, 640],
   whocollect: [[{ n: 'slabRed' }, { n: 'coin', x: -0.75, y: 0.05, z: 0.35, k: 1.45, ry: 0.3, rz: 0.12 }, { n: 'bigHand', x: 1.05, y: -0.12, z: 0.4, k: 1.15, rz: 0.42 }], 5.7, 3.8, 960, 640],
@@ -53,11 +63,14 @@ const pics = {
   onward: [[{ n: 'slabGreen' }, { n: 'onward', x: -0.08 }], 5.7, 3.8, 1440, 960],
   pillred: [[{ n: 'pillRed' }], 4.2, 1.44, 840, 288], pillgreen: [[{ n: 'pillGreen' }], 4.2, 1.44, 840, 288], pillgrey: [[{ n: 'pillGrey' }], 4.2, 1.44, 840, 288],
   tileon: [[{ n: 'tileOn' }], 4.5, 4.1, 720, 656],
+  tilebare: [TILE, 4.1, 3.6, 656, 576],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 920, 920],
 };
-const only = process.argv.slice(2), digits = !only.length || only.includes('digits'), sheet = !only.length || only.includes('shelf');
+const only = process.argv.slice(2), presents = !only.length || only.includes('toys'), digits = !only.length || only.includes('digits'), sheet = !only.length || only.includes('shelf');
 if (sheet) { const files = []; for (let i = 0; i < cells.length; i++) { const f = `img/shelf-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [cells[i], 4.1, 3.6, 656, 576])).split(',')[1], 'base64')); files.push(f); }
   execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(6*328,4*288))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((328,288),Image.LANCZOS),(i%6*328,i//6*288))\no.save('img/shelf.webp',quality=86,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
+if (presents) { const files = []; for (let i = 0; i < gifts.length; i++) { const f = `img/toy-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [gifts[i], 4.1, 3.6, 984, 864])).split(',')[1], 'base64')); files.push(f); }
+  execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(7*492,2*432))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((492,432),Image.LANCZOS),(i%7*492,i//7*432))\no.save('img/toys.webp',quality=88,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
 if (digits) { const files = [], ten = lineOf('0123456789'); for (let i = 0; i < 10; i++) { const f = `img/digit-${i}.png`, t = String(i); writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [[{ text: t, line: { w: 0.76, x: [0.38 - ((ten.x[i + 1] ?? ten.w) - ten.x[i]) / 2] }, y: -0.35 }], 1.2, 1.2, 480, 480])).split(',')[1], 'base64')); files.push(f); }
   execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(10*240,240))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((240,240),Image.LANCZOS),(i*240,0))\no.save('img/digits.webp',quality=90,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
 for (const k in pics) { if (only.length && !only.includes(k)) continue;

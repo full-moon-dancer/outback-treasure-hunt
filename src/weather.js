@@ -1,12 +1,14 @@
-// Weather: most drives are sunny, but now and then it rains, or storms, for the whole level.
+// Weather: most drives are sunny, but now and then it rains, or storms, for the whole level. Fog is rarer still.
 import * as THREE from 'three';
 import { clay, geometry, glue, shared, lin, FOG, BEND } from './clay.js';
-import { saved, keep } from './saved.js';
+import { saved, keep, nextMist } from './saved.js';
+import { roadX } from './world.js';
 import * as sound from './sound.js';
 
 const { min, max, sin, cos, random } = Math, clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const V = (...a) => new THREE.Vector3(...a);
 const LIGHTS = { uSunC: V(0.56, 0.52, 0.54), uSkyC: V(0.46, 0.48, 0.58), uGndC: V(0.36, 0.25, 0.22), uRimC: V(0.34, 0.33, 0.42), uFogC: lin('#ad948f') }; // under heavy cloud
+const FOGGY = { uSunC: V(0.50, 0.46, 0.45), uSkyC: V(0.60, 0.59, 0.62), uGndC: V(0.46, 0.39, 0.36), uRimC: V(0.40, 0.38, 0.40), uFogC: lin('#dccdbb') }; // soft light from everywhere
 const SUNNY = Object.fromEntries(Object.keys(LIGHTS).map((k) => [k, k === 'uFogC' ? lin(FOG) : shared[k].value.clone()]));
 const DEEP = 40; // rain repeats every 40 metres, which fits the 480 metre loop of road exactly
 
@@ -50,19 +52,26 @@ export function buildWeather({ scene, M, world, camera }) {
   for (const m of bolts) m.frustumCulled = false;
   bolts.forEach((b) => { b.renderOrder = -8.4; }); bank.renderOrder = -8.3; splats.renderOrder = -2; rain.renderOrder = distant.renderOrder = 8; // back to front, see world.js
 
+  // banks of fog: puffs of pale clay that lie beside the road and creep about
+  const BANKS = 12, GAP = 6, puffMat = clay({ up: true, round: true, lump: 0.6, freq: 0.10, tint: [0.98, 0.95, 0.94], glow: 0.16 }), banks = new THREE.InstancedMesh(geometry(M.cloud1Far), puffMat, BANKS); banks.frustumCulled = false; banks.visible = false; scene.add(banks);
+  const m4 = new THREE.Matrix4(), pos = V(), size = V(), turn = new THREE.Quaternion(), UP = V(0, 1, 0), odd = (n, k) => { const v = sin(n * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
+  const creep = (time) => { const first = Math.floor(-camera.position.z / GAP) - 1; for (let i = 0; i < BANKS; i++) { const n = first + i, id = ((n % 80) + 80) % 80, side = n % 2 ? 1 : -1, s = n * GAP, o = side * (11 + 9 * odd(id, 1)) + 1.8 * sin(time * 0.16 + id), k = 0.22 + 0.13 * odd(id, 2); banks.setMatrixAt(i, m4.compose(pos.set(roadX(s) + o, k * 3.1 + 0.2 * sin(time * 0.3 + id * 2), -s), turn.setFromAxisAngle(UP, odd(id, 3) * 6.28), size.set(k * 1.15, k * 1.45, k * 1.5))); } banks.instanceMatrix.needsUpdate = true; };
+
   const aim = V();
-  const S = { kind: 'sun', cloud: 0, wet: 0, next: 0, flash: 9, boom: 0 };
-  const paint = (cloud, flash, wet) => { // mix the light between sunny and stormy
-    for (const k in LIGHTS) shared[k].value.lerpVectors(SUNNY[k], LIGHTS[k], cloud);
-    shared.uSkyC.value.addScalar(flash * 0.30); shared.uSunC.value.addScalar(flash * 0.16); shared.uStorm.value = cloud; shared.uFlash.value = flash; shared.uShade.value = 1 - 0.55 * cloud; shared.uWet.value = wet; grey.uniforms.uGlow.value = 0.03 + 0.22 * flash;
+  const S = { kind: 'sun', cloud: 0, wet: 0, mist: 0, next: 0, flash: 9, boom: 0 };
+  const paint = (cloud, flash, wet, mist = 0) => { // mix the light between sunny, stormy and foggy
+    for (const k in LIGHTS) { shared[k].value.lerpVectors(SUNNY[k], LIGHTS[k], cloud); if (mist) shared[k].value.lerp(FOGGY[k], mist); } shared.uMist.value = mist;
+    shared.uSkyC.value.addScalar(flash * 0.30); shared.uSunC.value.addScalar(flash * 0.16); shared.uStorm.value = cloud; shared.uFlash.value = flash; shared.uShade.value = (1 - 0.55 * cloud) * (1 - 0.45 * mist); shared.uWet.value = wet; grey.uniforms.uGlow.value = 0.03 + 0.22 * flash;
     const w = 1 - 0.30 * wet; world.ground.uniforms.uTint.value.set(w, w * 0.99, 1 - 0.24 * wet); const c = 1 - 0.5 * cloud; world.clouds.uniforms.uTint.value.set(c, c, c * 1.04);
   };
-  const set = (kind) => { S.kind = kind; S.cloud = kind === 'sun' ? 0 : kind === 'storm' ? 1 : 0.78; S.wet = kind === 'sun' ? 0 : 1; S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); };
+  const set = (kind) => { S.kind = kind; S.mist = kind === 'fog' ? 1 : 0; S.wet = kind === 'rain' || kind === 'storm' ? 1 : 0; S.cloud = !S.wet ? 0 : kind === 'storm' ? 1 : 0.78; S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); world.foggy(S.mist > 0); };
   return {
     S,
-    plan(playing) { // called at the start of each drive: whatever is picked lasts until the end of it
-      if (!playing) return set('sun'); if (saved.dry > 0) { saved.dry--; keep(); return set('sun'); }
-      saved.dry = random() < 0.5 ? 4 : 5; keep(); set(random() < 0.55 ? 'rain' : 'storm'); // so it rains once every five or six drives
+    plan(playing, special) { // called at the start of each drive: whatever is picked lasts until the end of it. special: something else is going on, so keep it sunny
+      if (!playing) return set('sun'); const due = (k) => { if (saved[k] > 0) { saved[k]--; return false; } return !special; }, rain = due('dry'), fog = due('mist'); // anything that has to wait comes on the next drive
+      if (fog) { saved.mist = nextMist(); set('fog'); } // once every twelve or thirteen drives
+      else if (rain) { saved.dry = random() < 0.5 ? 4 : 5; set(random() < 0.55 ? 'rain' : 'storm'); } // once every five or six drives
+      else set('sun'); keep();
     },
     force: set, // for testing
     clear() { paint(0, 0, 0); sound.rain(0); }, // the dressing-up screen is always sunny
@@ -74,11 +83,11 @@ export function buildWeather({ scene, M, world, camera }) {
       }
       if (S.boom > 0 && (S.boom -= dt) <= 0) sound.thunder(0.9);
       const f = S.flash, glow = f < 0.12 ? smooth(f / 0.12) : Math.exp(-(f - 0.12) * 4.2); hot.uDown.value = smooth(f / 0.13) * (f < 0.5 ? 1.1 : max(0, 1.1 * (1 - smooth((f - 0.5) / 0.3))));
-      paint(smooth(S.cloud), f < 2 ? glow : 0, S.wet);
-      const wet = S.kind !== 'sun', r = S.kind === 'storm' ? 1 : wet ? 0.7 : 0; for (const m of wetThings) { m.visible = wet; m.material.uniforms.uRain.value = r; } sound.rain(r);
+      paint(smooth(S.cloud), f < 2 ? glow : 0, S.wet, S.mist); banks.visible = S.mist > 0; if (S.mist) creep(shared.uTime.value);
+      const wet = S.wet > 0, r = S.kind === 'storm' ? 1 : wet ? 0.7 : 0; for (const m of wetThings) { m.visible = wet; m.material.uniforms.uRain.value = r; } sound.rain(r);
       far.visible = wet; if (wet) far.position.set(camera.position.x, 0, camera.position.z); strike.visible = f < 1.6;
     },
     get wet() { return S.wet; }, get rain() { return rain; },
-    showAll(on) { for (const m of [...wetThings, far, strike, ...bolts]) m.visible = on; },
+    showAll(on) { for (const m of [...wetThings, banks, far, strike, ...bolts]) m.visible = on; },
   };
 }

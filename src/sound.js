@@ -57,3 +57,7 @@ export const pay = (n) => { for (let i = 0; i < n; i++) note(1100 - i * 60, i * 
 export const creak = () => { note(190, 0, 0.6, 0.12, 'sawtooth', 1.7); rush(0, 0.5, 0.12, 500, 900, 6); };
 export const sparkle = () => [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => note(f, 0.35 + i * 0.07, 0.5, 0.13));
 export const whee = () => { note(300, 0, 1.1, 0.25, 'triangle', 4); note(303, 0, 1.1, 0.15, 'sine', 4); };
+export const step = (left) => { note(left ? 74 : 86, 0, 0.13, 0.42, 'sine', 0.55); rush(0, 0.06, 0.10, 420, 200, 1); }; // a soft, heavy dinosaur foot
+export const drum = () => { for (let i = 0; i < 11; i++) note(170 + i * 9, i * 0.085, 0.07, 0.10 + i * 0.018, 'triangle', 0.7); }; // the jar is full: something is about to happen
+export const present = () => { rush(0, 0.18, 0.5, 700, 2600, 1.5); [784, 988, 1175, 1568, 1976, 2349].forEach((f, i) => note(f, 0.04 + i * 0.055, 0.5, 0.15, 'triangle')); };
+export const boing = () => { note(210, 0, 0.32, 0.3, 'triangle', 2.4); note(330, 0.16, 0.22, 0.2, 'sine', 1.7); };

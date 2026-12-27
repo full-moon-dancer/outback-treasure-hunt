@@ -85,7 +85,7 @@ export function makePerson(kit, mat, { seated = false } = {}) {
     setHat(g, over) {
       me.up = false;       hat.visible = !!g; if (g) hat.geometry = g; const m = STYLES[me.look.hair], cover = g ? over : null; hair.visible = !!m && cover !== 'all';
       if (hair.visible) hair.geometry = kit.get(cover === 'top' ? m + 'Hat' : m, { hair: rgb(HAIRS[me.look.tint]) });
-      if (seated && g) { const top = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), k = top.max.y > 0.76 ? 0.31 / (top.max.y - 0.45) : 1; hat.scale.y = k; hat.position.y = 0.45 * (1 - k); } // mind the roof
+      if (seated && g && me.open) { hat.scale.y = 1; hat.position.y = 0; } else if (seated && g) { const top = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), k = top.max.y > 0.76 ? 0.31 / (top.max.y - 0.45) : 1; hat.scale.y = k; hat.position.y = 0.45 * (1 - k); } // mind the roof
     },
     sway(t, speed) { // tails wag, capes flap
       if (!tail.visible) return; if (me.kind === 'cape') back.rotation.set(-0.02 - speed * 0.022 - 0.05 * Math.sin(t * 9), 0, 0.03 * Math.sin(t * 5)); else if (me.kind !== 'pack') back.rotation.set(0.05 * Math.sin(t * 7), 0.28 * Math.sin(t * 5), 0); else back.rotation.set(0, 0, 0);
@@ -93,6 +93,10 @@ export function makePerson(kit, mat, { seated = false } = {}) {
   };
   return me;
 }
+
+// what the coin jar has in it: twelve presents for the ute, won in this order
+export const TOYS = ['surf', 'dog', 'flag', 'cat', 'pinwheel', 'balloons', 'duck', 'flowers', 'horns', 'rockets', 'teddy', 'sunnies'].map((id) => ({ id }));
+export const JAR = 100; // how many coins fill it
 
 // ---------- the ute's paint ----------
 export const PAINTS = [

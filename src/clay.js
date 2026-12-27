@@ -24,6 +24,7 @@ export const shared = {
   uFlash: { value: 0 }, // lightning lighting up the sky
   uShade: { value: 1 }, // how strong shadows are
   uWet: { value: 0 }, // wet clay shines
+  uMist: { value: 0 }, // 1 on a foggy day: see MIST
 };
 
 // a small repeating "lumpiness" picture, made once at start-up
@@ -81,11 +82,14 @@ export function makeDentTexture() {
 // and the dinosaur rise up from behind it in full colour as you drive. (Computer games hide the far edge in fog, and it shows.)
 export const FLAT = 25, CURVE = 0.00036; // level this far from the camera, then curving
 export const dip = (x, z, cam) => CURVE * Math.max(0, Math.hypot(x - cam.x, z - cam.z) - FLAT) ** 2;
+// Fog, on the rare foggy day: clear around the ute, then thicker and thicker, and nothing at all to see past 44 metres, so things loom up out of it
+export const MURK = 44, MIST = `uniform float uMist; float murk(float d) { return uMist * (0.10 + 0.90 * smoothstep(7.0, ${MURK}.0, d)); }`;
 export const BEND = `uniform float uBend; vec3 bend(vec3 w) { float d = max(distance(w.xz, cameraPosition.xz) - ${FLAT}.0, 0.0); w.y -= uBend * d * d; return w; }`;
 
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
 uniform vec3 uTint; uniform float uFreq, uHaze, uTime, uStorm;
+${MIST}
 invariant gl_Position; // so pieces drawn in different ways still meet exactly, with no pinholes between them
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef ROUND
@@ -119,9 +123,9 @@ void main() {
   #endif
   vV = cameraPosition - w.xyz;
   #ifdef BACKDROP
-    float fog = uHaze + 0.22 * uStorm;
+    float fog = max(uHaze + 0.22 * uStorm, uMist);
   #else
-    float fog = smoothstep(60.0, 260.0, length(vV)) * (0.10 + 0.34 * uStorm); // hardly any haze: clay keeps its colour however far away it is
+    float fog = smoothstep(60.0, 260.0, length(vV)) * (0.10 + 0.34 * uStorm); fog = max(fog, murk(length(vV))); // hardly any haze: clay keeps its colour however far away it is
   #endif
   vS = vec3(col.a, nrm.w, fog);
   #ifdef GROUND
@@ -241,12 +245,12 @@ export function shadowMaterial(map, strength = 0.62) {
   return new THREE.ShaderMaterial({
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, // darkens the clay underneath, so its dents still show. The picture itself must stay solid, or the page shows through
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uBend: shared.uBend },
-    vertexShader: /* glsl */`varying vec3 vT; ${BEND} void main(){ mat4 m = modelMatrix;
+    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uBend: shared.uBend, uMist: shared.uMist },
+    vertexShader: /* glsl */`varying vec3 vT; ${BEND} ${MIST} void main(){ mat4 m = modelMatrix;
       #ifdef USE_INSTANCING
         m = m * instanceMatrix;
       #endif
-      vec4 w = m * vec4(position,1.0); float edge = sqrt(max(cameraPosition.y, 1.0) / max(uBend, 1e-5) + 625.0); vT = vec3(uv, 1.0 - smoothstep(0.7, 0.97, length(cameraPosition.xz - w.xz) / edge)); w.xyz = bend(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
+      vec4 w = m * vec4(position,1.0); float edge = sqrt(max(cameraPosition.y, 1.0) / max(uBend, 1e-5) + 625.0); vT = vec3(uv, 1.0 - smoothstep(0.7, 0.97, length(cameraPosition.xz - w.xz) / edge)); vT.z *= 1.0 - murk(distance(cameraPosition, w.xyz)); w.xyz = bend(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; varying vec3 vT; void main(){ gl_FragColor = vec4(mix(vec3(1.0), vec3(0.36, 0.15, 0.27), texture2D(map, vT.xy).r * k * uShade * vT.z), 1.0); }`,
   });
 }
@@ -255,10 +259,10 @@ export function shadowMaterial(map, strength = 0.62) {
 export function skyMesh() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 18, 0, Math.PI * 2, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash },
+    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist },
     vertexShader: /* glsl */`varying vec3 vD; varying vec2 vT; void main(){ vD = position; float across = atan(position.x, abs(position.z) + 1e-4); vT = vec2(across * 0.55 + position.y * 0.5, position.y * 1.35 + 0.42); // mirrored behind you, so there's no join
       vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash; uniform sampler2D uSoft;
+    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist; uniform sampler2D uSoft;
       void main(){
         vec3 d = vD; vec4 t = texture2D(uSoft, vT);
         float y = max(d.y + (t.a - 0.5) * 0.026 + (t.z - 0.55) * 0.012, 0.0);
@@ -268,7 +272,8 @@ export function skyMesh() {
         c = mix(c, vec3(0.285,0.615,0.755), smoothstep(0.20, 0.40, y));
         float s = 0.5 + 0.5 * dot(d, uSunDir); s *= s; s *= s * s; c = mix(c, vec3(1.0, 0.885, 0.63), s * (1.0 - 0.62 * smoothstep(0.02, 0.55, y))); // no sun, just a warm glow painted on the side the light comes from
         c = mix(c, mix(sqrt(uFogC), vec3(0.36, 0.39, 0.49), smoothstep(0.0, 0.30, y)), uStorm * 0.94) + uFlash * vec3(0.20, 0.19, 0.24); // clouds over; lightning glows softly
-        c *= 1.0 + dot(vec2(0.5) - t.xy, vec2(-0.5, 0.86)) * 0.11 + (t.z - 0.55) * 0.05;
+        c = mix(c, sqrt(uFogC) * (1.0 + smoothstep(0.03, 0.30, y) * (0.09 * s - 0.09 + (t.a - 0.5) * 0.20)), uMist); float still = 1.0 - uMist * (1.0 - smoothstep(0.10, 0.35, y)); // no brush marks low down in fog, where the land melts into it
+        c *= 1.0 + (dot(vec2(0.5) - t.xy, vec2(-0.5, 0.86)) * 0.11 + (t.z - 0.55) * 0.05) * still;
         gl_FragColor = vec4(c, 1.0);
       }`,
   }));

@@ -116,8 +116,8 @@ if (!isMainThread) {
   const soften = (t, r = 2) => { for (let pass = 0; pass < 4; pass++) { const o = Uint8Array.from(t), step = pass % 2 ? T : 1; for (let y = r; y < T - r; y++) for (let x = r; x < T - r; x++) { let q = 0; for (let j = -r; j <= r; j++) q += o[y * T + x + j * step]; t[y * T + x] = Math.round(q / (2 * r + 1)); } } return t; };
   Object.keys(SHADOWS).forEach((name, k) => { let t = readFileSync(`${cacheDir}shadow-${name}.bin`); if (name === 'ute') t = soften(new Uint8Array(t)); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });
   writeFileSync('shadows.png', png(W, T * 4, sheet));
-  const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T);
-  big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), j * W + k * T); });
-  writeFileSync('shadows2.png', png(W, T, sheet2));
+  const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T * 2); // four across, two down
+  big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });
+  writeFileSync('shadows2.png', png(W, T * 2, sheet2));
   writeFileSync('src/baked.js', `// written by tools/bake.mjs\nexport const LIGHT = ${JSON.stringify(L)};\nexport const WHEELS = ${JSON.stringify(WHEELS)};\nexport const TRAY_SPOT = ${JSON.stringify(TRAY_SPOT)};\nexport const SHADOWS = ${JSON.stringify(SHADOWS)};\nexport const BIG_SHADOWS = ${JSON.stringify(BIG_SHADOWS)};\nexport const DINO_TURN = ${JSON.stringify(DINO_TURN)};\nexport const BACKS = ${JSON.stringify(BACKS)};\nexport const CLAY = ${JSON.stringify(C)};\n`);
 }

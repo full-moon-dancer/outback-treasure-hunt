@@ -1,7 +1,8 @@
 // What the game remembers for next time. It stays inside this browser: no names, and nothing is ever sent anywhere.
-import { FIRST, HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, PAINTS, COSTUMES } from './people.js';
+import { JAR, FIRST, HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, PAINTS, COSTUMES, TOYS } from './people.js';
 const KEY = 'outback-treasure-hunt';
-export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal', dry: 4 };
+export const nextMist = () => 11 + Math.floor(Math.random() * 2), nextRide = () => 21 + Math.floor(Math.random() * 14); // drives to go: fog comes every 12 or 13, and the dinosaur after 22 to 35, picked afresh each time
+export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal', dry: 4, mist: nextMist(), ride: nextRide(), won: [], toys: [], due: 0 }; // won: presents from the coin jar. toys: the ones on the ute. due: presents still to open
 const num = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
 export const tidy = (l, first) => { // never trust old notes: anything unknown goes back to the start
   l = l && typeof l === 'object' ? l : {}; const pick = (k, table) => (Object.prototype.hasOwnProperty.call(table, l[k]) ? l[k] : first[k]);
@@ -9,8 +10,11 @@ export const tidy = (l, first) => { // never trust old notes: anything unknown g
 };
 try {
   const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') {
-    saved.coins = Number.isInteger(s.coins) && s.coins >= 0 ? Math.min(s.coins, 99999) : 0; const things = [...COSTUMES, ...PAINTS].filter((t) => t.price).map((t) => t.id); saved.owned = Array.isArray(s.owned) ? things.filter((t) => s.owned.includes(t)) : [];
+    // coins from before there was a jar turn into presents, three at most
+    const n = Number.isInteger(s.coins) && s.coins >= 0 ? s.coins : 0; saved.coins = n % JAR; saved.due = Math.min(3, num(s.due, 4) + Math.floor(n / JAR)); const things = [...COSTUMES, ...PAINTS].filter((t) => t.price).map((t) => t.id); saved.owned = Array.isArray(s.owned) ? things.filter((t) => s.owned.includes(t)) : [];
     if (s.dry !== undefined) saved.dry = num(s.dry, 6); // sunny drives left before the next wet one
+    if (Number.isInteger(s.mist)) saved.mist = num(s.mist, 13); if (Number.isInteger(s.ride)) saved.ride = num(s.ride, 36);
+    const toys = (l) => (Array.isArray(l) ? TOYS.map((t) => t.id).filter((t) => l.includes(t)) : []); saved.won = toys(s.won); saved.toys = toys(s.toys).filter((t) => saved.won.includes(t));
     saved.looks = FIRST.map((f, i) => tidy(Array.isArray(s.looks) ? s.looks[i] : null, f)); if (PAINTS.some((p) => p.id === s.ute && (!p.price || saved.owned.includes(p.id)))) saved.ute = s.ute;
   }
 } catch (e) { /* first time here, or not allowed to remember */ }
