@@ -17,6 +17,6 @@ const i = process.argv.indexOf('single');
 if (i > 0) {
   const type = { webp: 'image/webp', png: 'image/png', woff2: 'font/woff2', bin: 'application/octet-stream' };
   const data = (k) => `data:${type[k.split('.').pop()]};base64,${readFileSync(k).toString('base64')}`;
-  writeFileSync(process.argv[i + 1], fill((k) => (k === 'script' ? `<script>window.ASSETS=${JSON.stringify({ ...Object.fromEntries(['models.bin', 'garden.bin', 'shadows.png', 'shadows2.png', 'shadows3.png'].map((k) => [k, data(k)])) })}</script>\n<script>${readFileSync('game.js', 'utf8').replace(/<\/script/g, '<\\/script')}</script>` : data(k)))
+  writeFileSync(process.argv[i + 1], fill((k) => (k === 'script' ? `<script>window.ASSETS=${JSON.stringify({ ...Object.fromEntries(['models.bin', 'garden.bin', 'jungle.bin', 'shadows.png', 'shadows2.png', 'shadows3.png', 'shadows4.png'].map((k) => [k, data(k)])) })}</script>\n<script>${readFileSync('game.js', 'utf8').replace(/<\/script/g, '<\\/script')}</script>` : data(k)))
     .replace('</title>', '</title>\n<meta name="claude:search" content="A clay-style 3D driving game set in the Australian outback at sunset. Steer a ute down a dirt road by pointing, or click gold coins to collect them. Chunky plasticine look, big picture buttons, made for a TV browser.">'));
 }

@@ -12,15 +12,18 @@ const V3 = (...a) => new THREE.Vector3(...a);
 export const PLACES = [
   { sky: [V3(0.957, 0.694, 0.396), V3(0.892, 0.700, 0.462), V3(0.725, 0.690, 0.625), V3(0.440, 0.655, 0.735), V3(0.285, 0.615, 0.755), V3(1.0, 0.885, 0.63)], light: { uSunC: V3(1.12, 0.9, 0.66), uSkyC: V3(0.40, 0.42, 0.56), uGndC: V3(0.46, 0.24, 0.16), uRimC: V3(1.0, 0.55, 0.22), uFogC: lin(FOG) }, dust: [0.80, 0.29, 0.12] },
   { sky: [V3(0.985, 0.800, 0.765), V3(0.955, 0.795, 0.800), V3(0.825, 0.790, 0.860), V3(0.555, 0.745, 0.900), V3(0.360, 0.665, 0.880), V3(1.0, 0.945, 0.84)], light: { uSunC: V3(1.10, 0.97, 0.80), uSkyC: V3(0.44, 0.47, 0.60), uGndC: V3(0.30, 0.34, 0.17), uRimC: V3(0.95, 0.66, 0.46), uFogC: lin('#f3cbbd') }, dust: [0.50, 0.25, 0.12] },
+  // the jungle: a moonlit evening, deep violet blended down into pink
+  { sky: [V3(0.975, 0.620, 0.660), V3(0.830, 0.525, 0.730), V3(0.560, 0.415, 0.760), V3(0.340, 0.335, 0.690), V3(0.185, 0.215, 0.530), V3(0.900, 0.700, 0.860)], light: { uSunC: V3(1.00, 0.93, 0.98), uSkyC: V3(0.46, 0.46, 0.76), uGndC: V3(0.27, 0.27, 0.34), uRimC: V3(0.85, 0.66, 1.0), uFogC: lin('#c08fc4') }, mist: lin('#d3bfdb'), dust: [0.42, 0.21, 0.17] },
 ];
 
 export const shared = {
   uL: { value: new THREE.Vector3(...LIGHT) },
-  uSunDir: { value: SUN_DIR },
+  uSunDir: { value: SUN_DIR.clone() },
   uSunC: { value: PLACES[0].light.uSunC.clone() }, uSkyC: { value: PLACES[0].light.uSkyC.clone() }, uGndC: { value: PLACES[0].light.uGndC.clone() }, uRimC: { value: PLACES[0].light.uRimC.clone() }, uFogC: { value: PLACES[0].light.uFogC.clone() },
   uTex: { value: null },
   uDent: { value: null }, // thumb dents, see makeDentTexture
   uBend: { value: 0 }, // how much the land curves away, see BEND
+  uHeave: { value: new THREE.Vector4() }, // land that rises and falls: how high, how far along the wave, how fast it drops off to the sides, and a wind that bends whatever stands on it
   uSoft: { value: null }, // the same, small and blurred: brush marks for the sky
   uTime: { value: 0 },
   uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
@@ -88,7 +91,12 @@ export const FLAT = 25, CURVE = 0.00036; // level this far from the camera, then
 export const dip = (x, z, cam) => CURVE * Math.max(0, Math.hypot(x - cam.x, z - cam.z) - FLAT) ** 2;
 // Fog, on the rare foggy day: clear around the ute, then thicker and thicker, and nothing at all to see past 44 metres, so things loom up out of it
 export const MURK = 44, MIST = `uniform float uMist; float murk(float d) { return uMist * (0.10 + 0.90 * smoothstep(7.0, ${MURK}.0, d)); }`;
-export const BEND = `uniform float uBend; vec3 bend(vec3 w) { float d = max(distance(w.xz, cameraPosition.xz) - ${FLAT}.0, 0.0); w.y -= uBend * d * d; return w; }`;
+// In the jungle the land is a crocodile's back: it falls away on both sides, and rises and falls in long gentle hills as it breathes.
+// Everything that stands on it is lifted by the same sum here, so nothing else in the game needs to know, apart from the camera, which asks heave()
+export const WAVE = 6 * 2 * Math.PI / 480; // six hills to a lap, so they join up
+export const heave = (z) => { const h = shared.uHeave.value; return h.x * (0.5 - 0.5 * Math.cos(z * WAVE + h.y)); };
+export const rise = (x, z, cam) => heave(z) - shared.uHeave.value.z * Math.min(50, Math.max(0, Math.abs(x - cam.x) - 14)) ** 2, lift = (x, z, cam) => rise(x, z, cam) - dip(x, z, cam); // how far up or down something is moved, for anything not drawn by the shaders here
+export const BEND = `uniform float uBend; uniform vec4 uHeave; vec3 bend(vec3 w) { float up = clamp(w.y - 1.2, 0.0, 9.0); vec2 q = w.xz - cameraPosition.xz; w.xz += uHeave.w * up * vec2(clamp(q.x * 0.10, -1.0, 1.0) * 0.17, 0.10); w.y -= abs(uHeave.w) * up * 0.03; float r = length(q), d = max(r - ${FLAT}.0, 0.0), e = clamp(abs(q.x) - 14.0, 0.0, 50.0); w.y += uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - uHeave.z * e * e; return w; }`;
 
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
@@ -263,7 +271,7 @@ export function shadowMaterial(map, strength = 0.62) {
   return new THREE.ShaderMaterial({
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, // darkens the clay underneath, so its dents still show. The picture itself must stay solid, or the page shows through
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uBend: shared.uBend, uMist: shared.uMist },
+    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uBend: shared.uBend, uHeave: shared.uHeave, uMist: shared.uMist },
     vertexShader: /* glsl */`varying vec3 vT; ${BEND} ${MIST} void main(){ mat4 m = modelMatrix;
       #ifdef USE_INSTANCING
         m = m * instanceMatrix;
@@ -275,7 +283,7 @@ export function shadowMaterial(map, strength = 0.62) {
 
 // The sky is a painted backdrop, as in most clay films: blue blended down into orange by hand, with faint soft brush marks. The sun and clouds are clay
 export function skyMesh() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 18, 0, Math.PI * 2, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.60), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist, uSky: shared.uSky },
     vertexShader: /* glsl */`varying vec3 vD; varying vec2 vT; void main(){ vD = position; float across = atan(position.x, abs(position.z) + 1e-4); vT = vec2(across * 0.55 + position.y * 0.5, position.y * 1.35 + 0.42); // mirrored behind you, so there's no join

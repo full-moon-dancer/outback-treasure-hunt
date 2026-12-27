@@ -23,7 +23,7 @@ button:active { transform: scale(.95); }
 .pick { bottom: 4.5vh; width: min(56vh, 29vw); aspect-ratio: 3 / 2; }
 #drive { left: 4vw; } #build { right: 4vw; }
 #pads { right: 2.6vw; top: 19vh; width: 19vh; aspect-ratio: 7 / 5; }
-#place { left: 2.6vw; top: 19vh; width: 27vh; aspect-ratio: 3 / 2; } html:not(.found) #place, .garden #place .to1, html:not(.garden) #place .to0 { display: none; }
+#place { left: 2.6vw; top: 19vh; width: 27vh; aspect-ratio: 3 / 2; } html:not(.found) #place, #place img, #next img { display: none; } .go0 #place .to0, .go1 #place .to1, .go2 #place .to2, .in2 #next .to0, .in0 #next .to1, .in1 #next .to2 { display: block; }
 #collect { left: 50%; margin-left: max(-28vh, -14.5vw); }
 @media (max-aspect-ratio: 13 / 10) { #collect { bottom: 30vw; } }
 #both { display: none; } .pad .title .pick { width: min(40vh, 22vw); } .pad #drive { left: 3vw; } .pad .title #collect { margin: 0; left: 27vw; bottom: 4.5vh; } .pad .title #both { display: block; right: 27vw; } .pad #build { right: 3vw; }
@@ -33,7 +33,7 @@ button:active { transform: scale(.95); }
 #turn { display: none; right: 2.6vw; bottom: 4vh; width: 21vh; aspect-ratio: 1; } .turnable #turn { display: block; } .pad #turn { width: 25vh; } #turn .pd, .pad #turn .rm { display: none; } .pad #turn .pd { display: block; }
 @keyframes tap { 0%, 100% { transform: translate(3vh, 5vh); } 45% { transform: none; } }
 #price { position: fixed; left: 24%; bottom: 5vh; transform: translateX(-50%); display: flex; align-items: center; gap: 1.4vh; padding: 2vh 6vh 2vh 4vh; font-size: 11vh; line-height: 1; background: url("{{img/pillred.webp}}") center / 100% 100%; } #price img { width: 13vh; height: 13vh; }
-#end { position: fixed; inset: 0; pointer-events: none; } #end p { position: absolute; bottom: 4vh; left: 0; right: 0; } #end p img { display: block; width: min(76vh, 40vw); margin: 0 auto; } html:not(.garden) #end p, .garden #next .to1, html:not(.garden) #next .to0 { display: none; }
+#end { position: fixed; inset: 0; pointer-events: none; } #end p { position: absolute; bottom: 4vh; left: 0; right: 0; } #end p img { display: block; width: min(76vh, 40vw); margin: 0 auto; } html:not(.in2) #end p { display: none; }
 #end div { position: absolute; top: 6vh; left: 0; right: 0; display: flex; justify-content: center; gap: 2vh; } 
 #won { display: none !important; } .loot #won { display: flex !important; gap: 0; left: 42vh; right: 36vh; align-items: center; height: 16vh; } #won i { flex: 0 1 18.2vh; min-width: 0; aspect-ratio: 18.2 / 16; background: url("{{img/toys.webp}}") 0 0 / 700% 200%; animation: sway 2.4s ease-in-out infinite; } #won i:nth-child(odd) { animation-delay: -1.2s; }
 @keyframes sway { 50% { transform: rotate(14deg) scale(1.08); } }
@@ -85,7 +85,7 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 <button id="both" class="pick"><img src="{{img/both.webp}}" alt="Together"></button>
 <button id="build" class="pick"><img src="{{img/build.webp}}" alt="Build"></button>
 <button id="pads" aria-label="Controller check"><img src="{{img/pads.webp}}" alt=""></button>
-<button id="place" aria-label="Go to the other place"><img class="to1" src="{{img/togarden.webp}}" alt="The giant garden"><img class="to0" src="{{img/todesert.webp}}" alt="The desert"></button>
+<button id="place" aria-label="Go to another place"><img class="to1" src="{{img/togarden.webp}}" alt="The giant garden"><img class="to2" src="{{img/tojungle.webp}}" alt="The jungle"><img class="to0" src="{{img/todesert.webp}}" alt="The desert"></button>
 <div id="counter"><div class="jug"><img src="{{img/jarback.webp}}" alt="Coin jar"><i><b id="heap"></b></i><img src="{{img/jarfront.webp}}" alt=""></div><span id="count"></span></div>
 <button id="home" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button>
 <button id="halt" aria-label="Pause"><img src="{{img/halt.webp}}" alt=""></button>
@@ -96,8 +96,8 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 <div id="hint"><img src="{{img/hand.webp}}" alt=""></div>
 <div id="tap"><img src="{{img/tap.webp}}" alt="Press the button"></div>
 <button id="turn" aria-label="Turn round and go back"><img class="rm" src="{{img/turn.webp}}" alt=""><img class="pd" src="{{img/turnpad.webp}}" alt=""></button>
-<div id="end"><div id="won"></div><p><img src="{{img/soon.webp}}" alt="Jungle coming soon!"></p>
-<button id="again" class="pick"><img src="{{img/again.webp}}" alt="Again"></button><button id="next" class="pick"><img class="to1" src="{{img/next1.webp}}" alt="Next: the giant garden"><img class="to0" src="{{img/next0.webp}}" alt="Next: the outback"></button></div>
+<div id="end"><div id="won"></div><p><img src="{{img/soon.webp}}" alt="Farm coming soon!"></p>
+<button id="again" class="pick"><img src="{{img/again.webp}}" alt="Again"></button><button id="next" class="pick"><img class="to1" src="{{img/next1.webp}}" alt="Next: the giant garden"><img class="to2" src="{{img/next2.webp}}" alt="Next: the jungle"><img class="to0" src="{{img/next0.webp}}" alt="Next: the outback"></button></div>
 <div id="builder" data-arrow="{{img/arrow.webp}}" data-hat="{{img/rowhat.webp}}" data-hair="{{img/rowhair.webp}}" data-top="{{img/rowtop.webp}}" data-legs="{{img/rowlegs.webp}}"><div id="jarbox"><div class="jug"><img src="{{img/jarback.webp}}" alt="Coin jar"><i><b id="heap2"></b></i><img src="{{img/jarfront.webp}}" alt=""></div><span id="jar"></span></div>
 <div id="who"><button id="who0" aria-label="The collector"><img src="{{img/whocollect.webp}}" alt=""></button><button id="who1" aria-label="The driver"><img src="{{img/whodrive.webp}}" alt=""></button><button id="who2" aria-label="The ute"><i></i></button></div>
 <div id="shelf"></div><img src="{{img/tilebare.webp}}" alt="" hidden>

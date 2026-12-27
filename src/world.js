@@ -9,7 +9,7 @@ export const RIVER = 450, RIVER_HALF = 8, DINO = 205, SHOP = 275, CHEST = 160;
 const reserved = (s, o) => { s = ((s % LOOP) + LOOP) % LOOP; return Math.abs(s - RIVER) < 17 || (Math.abs(s - DINO) < 17 && Math.abs(o) < 24) || (Math.abs(s - SHOP) < 14 && o > 2 && o < 15) || (Math.abs(s - CHEST) < 14 && Math.abs(o) < 9); };
 const W = Math.PI * 2 / LOOP;
 // each place has its own bends: two waves, [how wide, how many in a loop, where they start]
-const BENDS = [[[15, 1, 0], [6, 3, 1]], [[9, 2, 0.6], [4.5, 3, 2.4]]]; let [P, N] = BENDS[0];
+const BENDS = [[[15, 1, 0], [6, 3, 1]], [[9, 2, 0.6], [4.5, 3, 2.4]], [[12, 2, 0.5236], [4, 5, 0.5236]]]; let [P, N] = BENDS[0];
 export const bends = (place) => { [P, N] = BENDS[place]; };
 export const roadX = (s) => P[0] * Math.sin(P[1] * W * s + P[2]) + N[0] * Math.sin(N[1] * W * s + N[2]);
 export const roadSlope = (s) => P[0] * P[1] * W * Math.cos(P[1] * W * s + P[2]) + N[0] * N[1] * W * Math.cos(N[1] * W * s + N[2]);
@@ -19,12 +19,12 @@ export const wobble = (s, k) => 0.22 * Math.sin(W * 17 * s + k) + 0.14 * Math.si
 export const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const SAND = hex('#ff9d5c'), DIRT = hex('#c45f40'), RUT = hex('#ad4f36'), LIP = hex('#db7a50'), DESERT = [SAND, DIRT, RUT, LIP];
 
-export function groundChunk(k, rows, [SAND, DIRT, RUT, LIP] = DESERT, wet = true) { // wet: with a river across it
+export function groundChunk(k, rows, [SAND, DIRT, RUT, LIP] = DESERT, wet = true, wide = [75, 52, 32, 14]) { // wet: with a river across it. wide: where the ground is joined up, out to the sides
   // The road is a slab of red clay rolled out on the orange, with a fat rounded edge and two ruts pressed into it.
   // columns across it: [offset, height, slope, colour, wobbles with the edge?, is it a rut?]
-  const cols = [[-75, 0, 0, SAND], [-52, 0, 0, SAND], [-32, 0, 0, SAND], [-14, 0, 0, SAND], [-ROAD - 0.16, 0, 0.15, SAND, 1], [-ROAD - 0.03, 0.02, 1.1, SAND, 1], [-ROAD, 0.05, 1.5, LIP, 1], [-ROAD + 0.14, 0.13, 0.55, LIP, 1], [-ROAD + 0.36, 0.15, -0.1, DIRT, 1], [-ROAD + 0.68, 0.07, -0.32, DIRT, 1], [-ROAD + 1.15, 0, -0.04, DIRT, 1],
+  const cols = [...wide.map((w) => [-w, 0, 0, SAND]), [-ROAD - 0.16, 0, 0.15, SAND, 1], [-ROAD - 0.03, 0.02, 1.1, SAND, 1], [-ROAD, 0.05, 1.5, LIP, 1], [-ROAD + 0.14, 0.13, 0.55, LIP, 1], [-ROAD + 0.36, 0.15, -0.1, DIRT, 1], [-ROAD + 0.68, 0.07, -0.32, DIRT, 1], [-ROAD + 1.15, 0, -0.04, DIRT, 1],
     [-1.62, 0.02, 0.1, DIRT], [-1.42, 0.02, -0.55, DIRT, 0, 0.3], [-1.28, 0, -0.2, RUT, 0, 1], [-0.68, 0, 0.2, RUT, 0, 1], [-0.54, 0.02, 0.55, DIRT, 0, 0.3], [-0.34, 0.02, -0.1, DIRT], [0.34, 0.02, 0.1, DIRT], [0.54, 0.02, -0.55, DIRT, 0, 0.3], [0.68, 0, -0.2, RUT, 0, 1], [1.28, 0, 0.2, RUT, 0, 1], [1.42, 0.02, 0.55, DIRT, 0, 0.3], [1.62, 0.02, -0.1, DIRT],
-    [ROAD - 1.15, 0, 0.04, DIRT, 2], [ROAD - 0.68, 0.07, 0.32, DIRT, 2], [ROAD - 0.36, 0.15, 0.1, DIRT, 2], [ROAD - 0.14, 0.13, -0.55, LIP, 2], [ROAD, 0.05, -1.5, LIP, 2], [ROAD + 0.03, 0.02, -1.1, SAND, 2], [ROAD + 0.16, 0, -0.15, SAND, 2], [14, 0, 0, SAND], [32, 0, 0, SAND], [52, 0, 0, SAND], [75, 0, 0, SAND]];
+    [ROAD - 1.15, 0, 0.04, DIRT, 2], [ROAD - 0.68, 0.07, 0.32, DIRT, 2], [ROAD - 0.36, 0.15, 0.1, DIRT, 2], [ROAD - 0.14, 0.13, -0.55, LIP, 2], [ROAD, 0.05, -1.5, LIP, 2], [ROAD + 0.03, 0.02, -1.1, SAND, 2], [ROAD + 0.16, 0, -0.15, SAND, 2], ...wide.slice().reverse().map((w) => [w, 0, 0, SAND])];
   const n = (rows + 1) * cols.length, pos = new Float32Array(n * 3), nrm = new Int8Array(n * 4), col = new Uint8Array(n * 4), idx = [];
   let v = 0;
   for (let r = 0; r <= rows; r++) for (let c = 0; c < cols.length; c++, v++) {
@@ -89,14 +89,19 @@ export function pad(seed, color, tall, edge = color) {
   return { n: c + 1, pos: new Float32Array(pos), nrm: new Int8Array(nrm), col: new Uint8Array(col), idx: new Uint16Array(idx) };
 }
 
-export function patches(list, tiles, SIZE = SHADOWS) { // soft shadows for everything standing in one stretch of desert
-  const n = list.length, p = new Float32Array(n * 12), u = new Float32Array(n * 8), ix = new Uint16Array(n * 6);
+export function patches(list, tiles, SIZE = SHADOWS, cut = 1) { // soft shadows for everything standing in one stretch of land. cut: in how many pieces each way, where the land isn't flat
+  if (cut > 1) return quilt(list, tiles, SIZE, cut); const n = list.length, p = new Float32Array(n * 12), u = new Float32Array(n * 8), ix = new Uint16Array(n * 6);
   list.forEach(({ name, x, z, s }, i) => {
     const h = SIZE[name] * s, k = tiles.indexOf(name), u0 = (k % 4) / 4, v0 = 1 - (k >> 2) / 4;
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => { p.set([x + a * h, 0.02, z + b * h], (i * 4 + j) * 3); u.set([u0 + (a + 1) / 8, v0 - (b + 1) / 8], (i * 4 + j) * 2); });
     ix.set([0, 2, 1, 0, 3, 2].map((q) => q + i * 4), i * 6);
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
+}
+
+function quilt(list, tiles, SIZE, cut) {
+  const p = [], u = [], ix = []; for (const { name, x, z, s } of list) { const h = SIZE[name] * s, k = tiles.indexOf(name), o = p.length / 3, c = h > 4 ? cut : 1; for (let j = 0; j <= c; j++) for (let i = 0; i <= c; i++) { const a = i / c * 2 - 1, b = j / c * 2 - 1; p.push(x + a * h, 0.02, z + b * h); u.push((k % 4) / 4 + (a + 1) / 8, 1 - (k >> 2) / 4 - (b + 1) / 8); if (i < c && j < c) { const q = o + j * (c + 1) + i, r = q + c + 1; ix.push(q, r, q + 1, q + 1, r, r + 1); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(u), 2)); g.setIndex(p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(ix), 1) : new THREE.BufferAttribute(new Uint16Array(ix), 1)); g.computeBoundingSphere(); return g;
 }
 
 export function farGround(color, mat) { // flat ground all the way to the horizon

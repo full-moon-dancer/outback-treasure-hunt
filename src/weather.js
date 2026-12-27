@@ -1,6 +1,6 @@
 // Weather: most drives are sunny, but now and then it rains, or storms, for the whole level. Fog is rarer still.
 import * as THREE from 'three';
-import { clay, geometry, glue, shared, lin, PLACES, BEND } from './clay.js';
+import { clay, geometry, glue, shared, lin, rise, PLACES, BEND } from './clay.js';
 import { saved, keep, nextMist } from './saved.js';
 import { roadX } from './world.js';
 import * as sound from './sound.js';
@@ -9,7 +9,7 @@ const { min, max, sin, cos, random } = Math, clamp = (v) => (v < 0 ? 0 : v > 1 ?
 const V = (...a) => new THREE.Vector3(...a);
 const LIGHTS = { uSunC: V(0.56, 0.52, 0.54), uSkyC: V(0.46, 0.48, 0.58), uGndC: V(0.36, 0.25, 0.22), uRimC: V(0.34, 0.33, 0.42), uFogC: lin('#ad948f') }; // under heavy cloud
 const FOGGY = { uSunC: V(0.50, 0.46, 0.45), uSkyC: V(0.60, 0.59, 0.62), uGndC: V(0.46, 0.39, 0.36), uRimC: V(0.40, 0.38, 0.40), uFogC: lin('#dccdbb') }; // soft light from everywhere
-let SUNNY = PLACES[0].light;
+let SUNNY = PLACES[0].light; const PALE = FOGGY.uFogC;
 const DEEP = 40; // rain repeats every 40 metres, which fits the 480 metre loop of road exactly
 
 // Little pieces of clay that move by themselves on the graphics chip, so they cost the game nothing.
@@ -17,7 +17,7 @@ const DEEP = 40; // rain repeats every 40 metres, which fits the 480 metre loop 
 function many(model, count, vertex) {
   const shape = geometry(model), g = new THREE.InstancedBufferGeometry(); g.index = shape.index; g.setAttribute('position', shape.attributes.position); g.setAttribute('nrm', shape.attributes.nrm); g.instanceCount = count;
   const s = new Float32Array(count * 4); let n = 11; for (let i = 0; i < s.length; i++) { n = (n * 16807) % 2147483647; s[i] = i % 4 === 3 ? ((i - 3) / 4 + 0.5) / count : n / 2147483647; } g.setAttribute('seed', new THREE.InstancedBufferAttribute(s, 4));
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uL: shared.uL, uSunC: shared.uSunC, uSkyC: shared.uSkyC, uGndC: shared.uGndC, uFogC: shared.uFogC, uDent: shared.uDent, uBend: shared.uBend, uRain: { value: 0 } },
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uL: shared.uL, uSunC: shared.uSunC, uSkyC: shared.uSkyC, uGndC: shared.uGndC, uFogC: shared.uFogC, uDent: shared.uDent, uBend: shared.uBend, uHeave: shared.uHeave, uRain: { value: 0 } },
     vertexShader: `attribute vec4 seed, nrm; uniform float uTime, uRain; varying vec3 vN, vC; varying vec2 vT; varying float vF; ${BEND}
       vec2 around(vec2 p){ return vec2(mod(p.x - cameraPosition.x, 40.0) - 20.0 + cameraPosition.x, mod(p.y - cameraPosition.z, ${DEEP}.0) - 35.0 + cameraPosition.z); }
       mat2 turn(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
@@ -55,7 +55,7 @@ export function buildWeather({ scene, M, world, camera }) {
   // banks of fog: puffs of pale clay that lie beside the road and creep about
   const BANKS = 12, GAP = 6, puffMat = clay({ up: true, round: true, lump: 0.6, freq: 0.10, tint: [0.98, 0.95, 0.94], glow: 0.16 }), banks = new THREE.InstancedMesh(geometry(M.cloud1Far), puffMat, BANKS); banks.frustumCulled = false; banks.visible = false; scene.add(banks);
   const m4 = new THREE.Matrix4(), pos = V(), size = V(), turn = new THREE.Quaternion(), UP = V(0, 1, 0), odd = (n, k) => { const v = sin(n * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
-  const creep = (time) => { const first = Math.floor(-camera.position.z / GAP) - 1; for (let i = 0; i < BANKS; i++) { const n = first + i, id = ((n % 80) + 80) % 80, side = n % 2 ? 1 : -1, s = n * GAP, o = side * (11 + 9 * odd(id, 1)) + 1.8 * sin(time * 0.16 + id), k = 0.22 + 0.13 * odd(id, 2); banks.setMatrixAt(i, m4.compose(pos.set(roadX(s) + o, k * 3.1 + 0.2 * sin(time * 0.3 + id * 2), -s), turn.setFromAxisAngle(UP, odd(id, 3) * 6.28), size.set(k * 1.15, k * 1.45, k * 1.5))); } banks.instanceMatrix.needsUpdate = true; };
+  const creep = (time) => { const first = Math.floor(-camera.position.z / GAP) - 1; for (let i = 0; i < BANKS; i++) { const n = first + i, id = ((n % 80) + 80) % 80, side = n % 2 ? 1 : -1, s = n * GAP, o = side * (11 + 9 * odd(id, 1)) + 1.8 * sin(time * 0.16 + id), k = 0.22 + 0.13 * odd(id, 2); banks.setMatrixAt(i, m4.compose(pos.set(roadX(s) + o, k * 3.1 + 0.2 * sin(time * 0.3 + id * 2) + rise(roadX(s) + o, -s, camera.position), -s), turn.setFromAxisAngle(UP, odd(id, 3) * 6.28), size.set(k * 1.15, k * 1.45, k * 1.5))); } banks.instanceMatrix.needsUpdate = true; };
 
   const aim = V();
   const S = { kind: 'sun', cloud: 0, wet: 0, mist: 0, next: 0, flash: 9, boom: 0 };
@@ -73,7 +73,7 @@ export function buildWeather({ scene, M, world, camera }) {
       else if (rain) { saved.dry = random() < 0.5 ? 4 : 5; set(random() < 0.55 ? 'rain' : 'storm'); } // once every five or six drives
       else set('sun'); keep();
     },
-    go(place) { SUNNY = PLACES[place].light; shared.uSky.value = PLACES[place].sky; }, // a different place has different light
+    go(place) { SUNNY = PLACES[place].light; FOGGY.uFogC = PLACES[place].mist || PALE; shared.uSky.value = PLACES[place].sky; }, // a different place has different light
     force: set, // for testing
     clear() { paint(0, 0, 0); sound.rain(0); }, // the dressing-up screen is always sunny
     step(dt) {

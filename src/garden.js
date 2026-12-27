@@ -16,14 +16,30 @@ export const dye = (m, from, to) => { // the same model, with one of its clays s
 const PINK = '#f37fb4', PURPLE = '#a67be2', BLUE = '#5ea9ee', CLOSE = 24, NEAR = 54, FAR = 150; // CLOSE: further from the path than this, the lighter copies will do. NEAR and FAR: how far off lighter copies take over
 const DYES = { bloom: ['petal', PINK, PURPLE, BLUE, '#ff9d4d'], tulip: ['tulip', '#ea4a5e', '#ffca3c', '#f58cc2', '#8f6fe0'], toadstool: ['toad', '#e2382d', '#9b62d2', '#f08a3c'], daisy: ['petalWhite', '#fbf3e8', '#ffd9ea'] };
 
+const all = (m, c) => ({ ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) }); // one colour all over
+
+// One 60 metre stretch of a green place. Its ground, and what grows there, are made three times: for nearby, for further away, and for the far distance
+export function stretch(root, { mats, models, kinds, shadows, blue, items, dark, pads, humps = [], wet, ground, cut }) {
+  const g = new THREE.Group(), detail = ['', 'Far', 'Dot'].map((far) => {
+    const less = far && 'Far';
+    const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: ground(far ? 24 : 60) }, ...(typeof pads === 'function' ? pads(far) : pads)])), mats.floor); floor.renderOrder = -7;
+    h.add(floor);
+    if (humps.length) { const m = new THREE.Mesh(geometry(glue(humps.map((i) => ({ ...i, m: all(models['dune' + less], TONES[1]) })))), mats.dunes); m.renderOrder = -1; h.add(m); } g.add(h); return h;
+  });
+  const halves = [0, 1].map((half) => ['', 'Far', 'Dot'].map((far) => { // what grows here, in two halves, so less of it has to be drawn in full
+    const m = new THREE.Mesh(geometry(glue(items.filter((i) => i.n && (-i.z >= CHUNK / 2) === !!half).map(({ n, c, v, away, ...i }) => ({ ...i, m: c ? all(models[n + (far && 'Far')], c) : kinds[n + (far || (away ? 'Far' : ''))][v] })))), mats.stuff); g.add(m); return m;
+  }));
+  const sh = new THREE.Mesh(patches(dark, Object.keys(shadows), shadows, cut), mats.shade); sh.renderOrder = -4; g.add(sh);
+  const pool = new THREE.Mesh(geometry(glue(wet)), blue); pool.renderOrder = -5; pool.visible = false; g.add(pool); root.add(g); return { g, detail, halves, pool };
+}
+
 export function buildGarden(scene, models, shadowMap) {
   bends(1);
   const root = new THREE.Group(); scene.add(root);
   const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, lump: 0.6, freq: 0.02, haze: 0.10 }), shade: shadowMaterial(shadowMap, 0.6), melt: [0, 1, 2, 3].map(() => clay({ lump: 0.5, freq: 0.24, melt: true })) };
   mats.shade.depthTest = false; mats.dunes.uniforms.uTint = mats.floor.uniforms.uTint = mats.ground.uniforms.uTint;
-  const blue = clay({ ground: true, lump: 0.4 }), tiles = Object.keys(SHADOWS), chunks = [], pools = [], POOL = hex('#3f97cc'), FOAM = hex('#7cc3e6'), kinds = {};
+  const blue = clay({ ground: true, lump: 0.4 }), chunks = [], pools = [], POOL = hex('#3f97cc'), FOAM = hex('#7cc3e6'), kinds = {};
   for (const n of ['daisy', 'bloom', 'tulip', 'wattle', 'brush', 'toadstool', 'tuft', 'clover', 'ladybird', 'can']) for (const far of ['', 'Far', 'Dot']) { const d = DYES[n]; kinds[n + far] = d ? d.slice(1).map((c) => dye(models[n + far], d[0], c)) : [models[n + far]]; }
-  const all = (m, c) => ({ ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) }); // one colour all over
   for (let k = 0; k < LOOP / CHUNK; k++) {
     const R = rng(3100 + k * 91), Q = rng(900 + k * 137), items = [], dark = [], pads = [], humps = [], wet = [], side = () => (R() < 0.5 ? -1 : 1);
     const put = (n, sd, from, to, smin, smax, room, look) => {
@@ -53,17 +69,7 @@ export function buildGarden(scene, models, shadowMap) {
     for (let i = 0; i < 16; i++) { // pebbles beside the path
       const d = R() * CHUNK, s = k * CHUNK + d, o = side() * (ROAD + 0.5 + R() * R() * 5.5), q = 0.14 + R() * 0.26; items.push({ n: 'crumb', c: [[214, 200, 184], [186, 170, 160], [236, 222, 200]][floor(R() * 3)], x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
-    const g = new THREE.Group(), detail = ['', 'Far', 'Dot'].map((far) => { // everything three times: for nearby, for further away, and for the far distance
-      const less = far && 'Far';
-      const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: groundChunk(k, far ? 24 : 60, PATH, false) }, ...pads])), mats.floor); floor.renderOrder = -7;
-      h.add(floor);
-      if (humps.length) { const m = new THREE.Mesh(geometry(glue(humps.map((i) => ({ ...i, m: all(models['dune' + less], TONES[1]) })))), mats.dunes); m.renderOrder = -1; h.add(m); } g.add(h); return h;
-    });
-    const halves = [0, 1].map((half) => ['', 'Far', 'Dot'].map((far) => { // what grows here, in two halves, so less of it has to be drawn in full
-      const m = new THREE.Mesh(geometry(glue(items.filter((i) => i.n && (-i.z >= CHUNK / 2) === !!half).map(({ n, c, v, away, ...i }) => ({ ...i, m: c ? all(models[n + (far && 'Far')], c) : kinds[n + (far || (away ? 'Far' : ''))][v] })))), mats.stuff); g.add(m); return m;
-    }));
-    const sh = new THREE.Mesh(patches(dark, tiles, SHADOWS), mats.shade); sh.renderOrder = -4; g.add(sh);
-    const pool = new THREE.Mesh(geometry(glue(wet)), blue); pool.renderOrder = -5; pool.visible = false; g.add(pool); root.add(g); chunks.push({ g, detail, halves, pool });
+    chunks.push(stretch(root, { mats, models, kinds, shadows: SHADOWS, blue, items, dark, pads, humps, wet, ground: (rows) => groundChunk(k, rows, PATH, false) }));
   }
   bends(0);
 
@@ -77,11 +83,15 @@ export function buildGarden(scene, models, shadowMap) {
   }
   const puffs = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3, h = (i % 3 ? 36 : 54) + R() * 20; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 275, y: h, z: -cos(a) * 275, s: 1.5 + R() * 1.0, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.12 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
-  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); let every = false, murky = false; const MELT = 0.35, busy = [null, null];
+  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); return handles({ root, mats, chunks, pools, back, clouds, plain });
+}
 
+// what game.js needs from a green place
+export function handles({ root, mats, chunks, pools, back, clouds, plain, sky = null }) { // sky: stars, if it's evening there
+  let every = false, murky = false; const MELT = 0.35, busy = [null, null];
   return {
     root, ground: mats.ground, clouds: clouds.material, pools,
-    foggy(on) { murky = on; back.visible = clouds.visible = !on; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; },
+    foggy(on) { murky = on; back.visible = clouds.visible = !on; if (sky && on) sky.visible = false; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; if (sky) sky.visible = every || !on; },
     update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
       const behind = looksBack ? 380 : 130, back0 = looksBack ? -240 : -CHUNK - 40, gone = looksBack ? -370 : -CHUNK - 18;
       for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < 330 && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
@@ -91,8 +101,8 @@ export function buildGarden(scene, models, shadowMap) {
           const w = q.melt ? (time - q.melt.t) / MELT : 1; if (every || !(w >= 0 && w < 1)) q.melt = null; q.forEach((m, i) => { m.visible = every || (i === use && show); if (!every) m.material = mats.stuff; });
           if (q.melt) { const p = q.melt.p, k = clamp(use === p ? w : 1 - w, 0.01, 0.99); [0, 1].forEach((i) => { const m = q[p + i]; m.visible = show; m.material = mats.melt[p * 2 + i]; m.material.uniforms.uMelt.value = i ? -k : k; }); }
         }); }
-      back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z); clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
+      back.position.set(cam.x * 0.85, 0, cam.z); plain.position.x = cam.x; plain.position.z = cam.z; clouds.position.copy(back.position); clouds.rotation.y = time * 0.002; if (sky) sky.position.copy(back.position);
     },
-    showAll(on) { every = on; if (on) chunks[0].halves[0].forEach((m, i) => { m.material = mats.melt[i]; }); if (on) back.visible = clouds.visible = true; for (const c of chunks) c.pool.visible = on; for (const c of [...chunks.map((q) => q.g), back]) c.traverse((m) => { m.frustumCulled = !on; }); },
+    showAll(on) { every = on; if (on) chunks[0].halves[0].forEach((m, i) => { m.material = mats.melt[i]; }); if (on) back.visible = clouds.visible = true; if (sky && on) sky.visible = true; for (const c of chunks) c.pool.visible = on; for (const c of [...chunks.map((q) => q.g), back]) c.traverse((m) => { m.frustumCulled = !on; }); },
   };
 }

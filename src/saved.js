@@ -11,7 +11,7 @@ export const tidy = (l, first) => { // never trust old notes: anything unknown g
 try {
   const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') {
     saved.coins = Number.isInteger(s.coins) && s.coins >= 0 ? Math.min(s.coins, JAR) : 0; const things = [...COSTUMES, ...PAINTS].filter((t) => t.price).map((t) => t.id); saved.owned = Array.isArray(s.owned) ? things.filter((t) => s.owned.includes(t)) : [];
-    saved.found = num(s.found, 2); saved.place = num(s.place, saved.found + 1);
+    saved.found = num(s.found, 3); saved.place = num(s.place, saved.found + 1);
     if (s.dry !== undefined) saved.dry = num(s.dry, 6); // sunny drives left before the next wet one
     if (Number.isInteger(s.mist)) saved.mist = num(s.mist, 13); if (Number.isInteger(s.ride)) saved.ride = num(s.ride, 36);
     const toys = (l) => (Array.isArray(l) ? TOYS.map((t) => t.id).filter((t) => l.includes(t)) : []); saved.won = toys(s.won); saved.toys = s.bare === 1 ? toys(s.toys).filter((t) => saved.won.includes(t)) : [];
