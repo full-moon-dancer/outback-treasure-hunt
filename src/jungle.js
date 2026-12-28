@@ -27,7 +27,7 @@ function scale(seed, color, K, tall) {
 
 export function buildJungle(scene, models, shadowMap) {
   bends(2); const under = bumps(), root = new THREE.Group(); scene.add(root);
-  const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.02, haze: 0.26 }), shade: shadowMaterial(shadowMap, 0.6), melt: [0, 1, 2, 3].map(() => clay({ lump: 0.5, freq: 0.24, melt: true })) };
+  const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), shade: shadowMaterial(shadowMap, 0.6), melt: [0, 1, 2, 3].map(() => clay({ lump: 0.5, freq: 0.24, melt: [0, 1, 1] })) };
   mats.shade.depthTest = false; mats.floor.uniforms.uTint = mats.ground.uniforms.uTint;
   const blue = clay({ ground: true, lump: 0.4 }), chunks = [], pools = [], POOL = hex('#3f7fcc'), FOAM = hex('#86a8ea'), kinds = {};
   for (const n of ['fig', 'fanpalm', 'treefern', 'bigleaf', 'fern', 'hibiscus', 'scute', 'thicket', 'garland', 'banana']) for (const far of ['', 'Far', 'Dot']) { const d = DYES[n]; kinds[n + far] = d ? d.slice(1).map((c) => dye(models[n + far], d[0], c)) : [models[n + far]]; }
@@ -38,7 +38,7 @@ export function buildJungle(scene, models, shadowMap) {
       for (let tries = 0; tries < 14; tries++) {
         const d = R() * CHUNK, s = k * CHUNK + d, o = sd * (from + (to - from) * Math.pow(R(), 1.3)), size = smin + (smax - smin) * R(), x = roadX(s) + o, z = -d, wide = room * size;
         if (reserved(s, o) || abs(o) - abs(roadSlope(s)) * 2 < from - 0.5 || items.some((i) => hypot(i.x - x, i.z - z) < wide + i.room)) continue;
-        items.push({ n, away: abs(o) > 24, v: floor(R() * kinds[n].length), x, z, s: size, r: look === undefined ? R() * 6.28 : (R() - 0.5) * look, tint: 0.95 + R() * 0.08, room: wide * 0.6 }); dark.push({ name: n, x, z, s: size }); return;
+        items.push({ n, away: abs(o) > 24, v: floor(R() * kinds[n].length), x, z, s: size, r: look === undefined ? R() * 6.28 : (R() - 0.5) * look, tint: 0.95 + R() * 0.08, room: wide * 0.6 }); if (abs(o) < 22) dark.push({ name: n, x, z, s: size }); return; /* behind the wall of leaves nobody sees a shadow */
       }
     };
     for (const sd of [-1, 1]) for (let i = 0; i < 12; i++) { // the ridges down its back
@@ -67,13 +67,12 @@ export function buildJungle(scene, models, shadowMap) {
   }
   bends(0);
 
-  // far away: the rest of the crocodile, humps and ridges all the way round, with pink clouds and clay stars above
+  // far away: pink clouds and clay stars. (The land itself needs no far edge: the leaves hide it)
   const R = rng(15), back = new THREE.Group();
-  for (let i = 0; i < 12; i++) { const a = i / 12 * 2 * PI + R() * 0.2 - 0.3, s = 0.85 + R() * 0.4, m = new THREE.Mesh(geometry(models['ridge' + (1 + i % 2)]), mats.back); m.position.set(sin(a) * 262, -3, -cos(a) * 262); m.rotation.y = -a; m.scale.setScalar(s); m.renderOrder = -9; back.add(m); }
   const puffs = [], stars = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + R() * 0.3, h = (i % 3 ? 34 : 56) + R() * 18; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 285, y: h, z: -cos(a) * 285, s: 1.2 + R() * 0.8, r: -a, tint: 1 }); }
   for (const p of puffs) p.m = { ...p.m, col: p.m.col.map((v, i) => v * [0.93, 0.70, 0.90, 1][i & 3]) };
   for (let i = 0; i < 64; i++) { const a = i * 2.39996, e = 0.055 + 0.62 * Math.pow(R(), 1.5), r = 330; stars.push({ m: models.star, x: sin(a) * cos(e) * r, y: sin(e) * r, z: -cos(a) * cos(e) * r, s: 1.5 + R() * 1.7, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.10 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
   const sky = new THREE.Mesh(geometry(glue(stars)), clay({ backdrop: true, up: true, round: true, lump: 0.4, freq: 0.3, haze: 0, glow: 0.42 })); sky.frustumCulled = false; sky.renderOrder = -9.6;
-  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, sky, lod: [32, 98, 262, -70, -262] }); // the leaves hide whatever is far off
+  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, sky, snug: true, bands: [26, 28, 64, 67], lod: [262, -70, -262] }); // the leaves hide whatever is far off
 }

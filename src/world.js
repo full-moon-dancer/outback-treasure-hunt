@@ -1,7 +1,7 @@
 // The desert: a winding dirt road that loops back on itself without you noticing. (The giant garden is in garden.js, and borrows its road from here.)
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue, MURK } from './clay.js';
-import { SHADOWS, LIGHT } from './baked.js';
+import { SHADOWS, LIGHT, TRIM } from './baked.js';
 import { BEND3, fork, gap } from './hills.js';
 
 export const LOOP = 480, CHUNK = 60, ROAD = 4.7;
@@ -100,8 +100,8 @@ function roadEnds() {
 const mixOf = (a, b, k) => a + (b - a) * k;
 
 // a flat pad of clay pressed onto the ground, with a soft rolled edge
-export function pad(seed, color, tall, edge = color) {
-  const R = rng(seed * 7919 + 13), a = [2, 3, 5].map((n) => [n, R() * 6.283, 0.13 / Math.sqrt(n) * (0.6 + 0.8 * R())]), K = 18, rows = [[1, -0.02, 1.4], [0.975, 0.7, 0.8], [0.90, 1, 0.08]], pos = [], nrm = [], col = [], idx = [];
+export function pad(seed, color, tall, edge = color, plain = false) { // plain: the same outline in far fewer triangles, for further off
+  const R = rng(seed * 7919 + 13), a = [2, 3, 5].map((n) => [n, R() * 6.283, 0.13 / Math.sqrt(n) * (0.6 + 0.8 * R())]), K = plain ? 9 : 18, rows = plain ? [[1, 0.2, 0.5]] : [[1, -0.02, 1.4], [0.975, 0.7, 0.8], [0.90, 1, 0.08]], pos = [], nrm = [], col = [], idx = [];
   rows.forEach(([r, y, tilt], j) => { for (let i = 0; i <= K; i++) { const t = i / K * Math.PI * 2, q = r * a.reduce((s, [n, p, k]) => s + k * Math.sin(n * t + p), 1), l = Math.hypot(1, tilt); pos.push(Math.cos(t) * q, y * tall, Math.sin(t) * q * 0.8); nrm.push(Math.cos(t) * tilt / l * 127, 127 / l, Math.sin(t) * tilt / l * 127, 127); col.push(...(j < 2 ? edge : color), j ? 255 : 190); if (j && i < K) { const b = j * (K + 1) + i, o = b - K - 1; idx.push(o, b, o + 1, o + 1, b, b + 1); } } });
   const c = pos.length / 3, last = (rows.length - 1) * (K + 1); pos.push(0, tall * 0.92, 0); nrm.push(0, 127, 0, 127); col.push(...color, 255); for (let i = 0; i < K; i++) idx.push(last + i, c, last + i + 1);
   return { n: c + 1, pos: new Float32Array(pos), nrm: new Int8Array(nrm), col: new Uint8Array(col), idx: new Uint16Array(idx) };
@@ -111,14 +111,14 @@ export function patches(list, tiles, SIZE = SHADOWS, cut = 1) { // soft shadows 
   if (cut > 1) return quilt(list, tiles, SIZE, cut); const n = list.length, p = new Float32Array(n * 12), u = new Float32Array(n * 8), ix = new Uint16Array(n * 6);
   list.forEach(({ name, x, z, s }, i) => {
     const h = SIZE[name] * s, k = tiles.indexOf(name), u0 = (k % 4) / 4, v0 = 1 - (k >> 2) / 4;
-    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => { p.set([x + a * h, 0.02, z + b * h], (i * 4 + j) * 3); u.set([u0 + (a + 1) / 8, v0 - (b + 1) / 8], (i * 4 + j) * 2); });
+    const [a0, b0, a1, b1] = TRIM[name]; [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].forEach(([a, b], j) => { p.set([x + a * h, 0.02, z + b * h], (i * 4 + j) * 3); u.set([u0 + (a + 1) / 8, v0 - (b + 1) / 8], (i * 4 + j) * 2); });
     ix.set([0, 2, 1, 0, 3, 2].map((q) => q + i * 4), i * 6);
   });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.computeBoundingSphere(); return g;
 }
 
 function quilt(list, tiles, SIZE, cut) {
-  const p = [], u = [], ix = []; for (const { name, x, z, s } of list) { const h = SIZE[name] * s, k = tiles.indexOf(name), o = p.length / 3, c = h > 4 ? cut : 1; for (let j = 0; j <= c; j++) for (let i = 0; i <= c; i++) { const a = i / c * 2 - 1, b = j / c * 2 - 1; p.push(x + a * h, 0.02, z + b * h); u.push((k % 4) / 4 + (a + 1) / 8, 1 - (k >> 2) / 4 - (b + 1) / 8); if (i < c && j < c) { const q = o + j * (c + 1) + i, r = q + c + 1; ix.push(q, r, q + 1, q + 1, r, r + 1); } } }
+  const p = [], u = [], ix = []; for (const { name, x, z, s } of list) { const h = SIZE[name] * s, k = tiles.indexOf(name), o = p.length / 3, [a0, b0, a1, b1] = TRIM[name], c = h * (a1 - a0) > 7 ? cut : h > 4 ? 2 : 1; for (let j = 0; j <= c; j++) for (let i = 0; i <= c; i++) { const a = a0 + i / c * (a1 - a0), b = b0 + j / c * (b1 - b0); p.push(x + a * h, 0.02, z + b * h); u.push((k % 4) / 4 + (a + 1) / 8, 1 - (k >> 2) / 4 - (b + 1) / 8); if (i < c && j < c) { const q = o + j * (c + 1) + i, r = q + c + 1; ix.push(q, r, q + 1, q + 1, r, r + 1); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(u), 2)); g.setIndex(p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(ix), 1) : new THREE.BufferAttribute(new Uint16Array(ix), 1)); g.computeBoundingSphere(); return g;
 }
 

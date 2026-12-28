@@ -95,7 +95,7 @@ export function garden({ part, mir, c3, patches }) {
   };
   const FINE = { daisy: 0.52, bloom: 0.52, tulip: 0.52, wattle: 0.72, brush: 0.85, toadstool: 0.52, tuft: 0.52, clover: 0.56, ladybird: 0.52, can: 0.80 };
   for (const [n, k] of Object.entries({ daisy: 3.4, bloom: 3.4, tulip: 3.2, wattle: 3.8, brush: 3, toadstool: 3.2, tuft: 2.4, clover: 2.4, ladybird: 3, can: 3 })) { const plain = g[n].parts; g[n + 'Far'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, err: p.err * k, care: 2 })) }; g[n + 'Dot'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * k * 2.6, care: 1.4 })) }; g[n] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * 0.6, err: p.err * FINE[n] })) }; } // lighter copies for further off, and for the far distance
-  g.jungleLeafFar = { ...g.jungleLeaf, parts: () => g.jungleLeaf.parts().map((p) => ({ ...p, res: p.res * 1.3, err: p.err * 3, care: 1.6 })) }; // for whole flurries of them
+  g.jungleLeafFar = { ...g.jungleLeaf, parts: () => g.jungleLeaf.parts().map((p) => ({ ...p, res: p.res * 1.3, err: p.err * 3, care: 1.6 })) }; g.jungleLeafDot = { ...g.jungleLeaf, parts: () => g.jungleLeaf.parts().map((p) => ({ ...p, res: p.res * 1.6, err: p.err * 9, care: 1.3 })) }; // for whole flurries of them
   return { models: g, icons: { jungleLeaf: { parts: jungleLeaf(true) } }, casters: { snapPot: () => snapPot().map((p) => p.shape), can: () => can().map((p) => p.shape) } };
 }
 export const GARDEN_SHADOWS = { daisy: 12.5, bloom: 10.5, tulip: 10, wattle: 12, brush: 12, toadstool: 6, tuft: 5, clover: 3.2, ladybird: 2, can: 9, snapPot: 8.5, signBee: 17 };

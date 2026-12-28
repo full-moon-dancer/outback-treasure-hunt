@@ -223,12 +223,12 @@ vec3 pattern(vec3 plain) {
 }
 #endif
 #ifdef MELT
-uniform float uMelt;
+uniform vec3 uMelt; // how far from the camera the change begins and ends, and 1 for the copy that's going, 0 for the one that's coming
 #endif
 void main() {
   #ifdef MELT
   float melt = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); // one shape melts into another: this one shows in some dots, the other in the rest
-  if (uMelt > 0.0 ? melt >= uMelt : melt < -uMelt) discard;
+  if ((melt < (abs(vV.z) - uMelt.x) / (uMelt.y - uMelt.x)) == (uMelt.z > 0.5)) discard;
   #endif
   vec3 base = clamp(vC, 0.0, 1.2), lit = clamp(vS, 0.0, 1.0); // (and centroid, above) at the edge of a triangle the chip would otherwise guess past its end, which made white specks
   #ifdef PAINT
@@ -264,6 +264,7 @@ void main() {
   #endif
   vec3 N = normalize(vN + b * uLump);
   #ifdef SNOWY // a thick white blanket on whatever faces the sky
+  if (uSnow > 0.0) {
     #ifdef GROUND
       float bare = smoothstep(-0.01, 0.05, base.r - base.g), lie = uSnow * smoothstep(0.02, 0.30, t2.z + 0.55 * t1.a - 0.42 * bare - 0.25); /* thinner on the road, where it's been driven on */
       #ifdef TRACKS
@@ -279,6 +280,7 @@ void main() {
       t.z
     #endif
     )), lie);
+  }
   #endif
   vec3 V = normalize(vV);
   vec3 sun = clamp(dot(N, uL) * vec3(0.74, 0.80, 0.83) + vec3(0.26, 0.20, 0.17), 0.0, 1.0) * lit.y; // light sinks a little way into clay, so its shady edge glows warm
@@ -314,7 +316,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (tracks) m.defines.TRACKS = 1;
   if (foam) m.defines.FOAM = 1;
   if (baked) m.defines.BAKED = 1; if (stiff) m.defines.STIFF = 1; if (snowy) m.defines.SNOWY = 1; if (high) m.defines.HIGH = 1; // for the farm, see BEND
-  if (melt) { m.defines.MELT = 1; m.uniforms.uMelt = { value: 1 }; }
+  if (melt) { m.defines.MELT = 1; m.uniforms.uMelt = { value: new THREE.Vector3(...melt) }; }
   return m;
 }
 
@@ -397,4 +399,32 @@ export function glue(items) { // [{m, x,y,z, s, r, tint, foot}] foot: how high t
     v += m.n; w += m.idx.length;
   }
   return out;
+}
+
+// ---------- drawing only what can be seen ----------
+// Things along the road are glued together in the order you come to them, and marks remembers where each one starts and how far along the road it reaches. So any stretch of them can be drawn by itself, without the ones behind the camera
+export function row(items) { // key: where along the road it stands, if that isn't its z
+  const l = items.slice().sort((a, b) => (b.key ?? b.z ?? 0) - (a.key ?? a.z ?? 0)), all = glue(l), n = l.length, marks = { z0: new Float32Array(n), z1: new Float32Array(n), x0: new Float32Array(n), x1: new Float32Array(n), at: new Uint32Array(n + 1) }; let v = 0, w = 0;
+  l.forEach(({ m }, i) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let j = v; j < v + m.n; j++) { const x = all.pos[j * 3], z = all.pos[j * 3 + 2]; if (z < a) a = z; if (z > b) b = z; if (x < c) c = x; if (x > d) d = x; } marks.x0[i] = c; marks.x1[i] = d; marks.z0[i] = a; marks.z1[i] = b; v += m.n; marks.at[i + 1] = w += m.idx.length; }); const g = geometry(all); g.marks = marks; return g;
+}
+export function rows(m, step = 3) { // the same for one big thing, like the ground: its triangles are sorted into strips across the road
+  const T = m.idx.length / 3, key = new Int16Array(T), far = new Float32Array(T); let lo = 1e9, hi = -1e9; for (let t = 0; t < T; t++) { const [a, b, c] = [0, 1, 2].map((i) => m.pos[m.idx[t * 3 + i] * 3 + 2]); far[t] = Math.min(a, b, c); key[t] = Math.floor(-Math.max(a, b, c) / step); lo = Math.min(lo, key[t]); hi = Math.max(hi, key[t]); }
+  const n = hi - lo + 1, marks = { z0: new Float32Array(n).fill(1e9), z1: new Float32Array(n), at: new Uint32Array(n + 1) }, idx = new m.idx.constructor(m.idx.length); for (let t = 0; t < T; t++) marks.at[key[t] - lo + 1] += 3; for (let i = 0; i < n; i++) marks.at[i + 1] += marks.at[i];
+  const next = marks.at.slice(); for (let t = 0; t < T; t++) { const k = key[t] - lo; idx.set(m.idx.subarray(t * 3, t * 3 + 3), next[k]); next[k] += 3; marks.z0[k] = Math.min(marks.z0[k], far[t]); } for (let i = 0; i < n; i++) marks.z1[i] = -(i + lo) * step;
+  const g = geometry({ ...m, idx }); g.marks = marks; return g;
+}
+const span = [0, 0], reach = ({ z0, z1 }, a, b, s = 0, e = z0.length) => { while (s < e && (z0[s] > b || z1[s] < a)) s++; while (e > s && (z0[e - 1] > b || z1[e - 1] < a)) e--; span[0] = s; span[1] = e; return e > s; }; // which of them reach into the stretch from a to b
+const wide = ({ x0, x1, z0, z1 }, i, at, sides) => { for (const [nx, nz, d] of sides) if (nx * (nx > 0 ? x1[i] : x0[i]) + nz * ((nz > 0 ? z1[i] : z0[i]) + at) + d < -2.5) return false; return true; }, narrow = (k, at, { sides }) => { let [s, e] = span; while (s < e && !wide(k, s, at, sides)) s++; while (e > s && !wide(k, e - 1, at, sides)) e--; span[0] = s; span[1] = e; return e > s; }; // and leave out the ones at either end that are off the side of the screen
+const corner = new THREE.Vector3(), front = new THREE.Vector3();
+export function sight(cam, far, out) { // how far along the road the camera can see, both ways
+  const z = cam.position.z; let lo = z, hi = z; cam.updateMatrixWorld(); cam.getWorldDirection(front); for (const x of [-1, 1]) for (const y of [-1, 1]) { corner.set(x, y, 0.5).unproject(cam).sub(cam.position); const e = z + corner.z * far / corner.dot(front); lo = Math.min(lo, e); hi = Math.max(hi, e); } out.lo = lo - 3; out.hi = hi + 3; out.z = z; const { x, y } = cam.position; for (const s of [0, 1]) { let nx = 0, nz = 0, d = -1e9; /* the plane down each side of the picture, tipped upright so it clears both the top and the bottom of it */ for (const v of [-1, 1]) { corner.set(s ? 1 : -1, v, 0.5).unproject(cam).sub(cam.position); const l = Math.hypot(corner.x, corner.z), a = (s ? corner.z : -corner.z) / l, b = (s ? -corner.x : corner.x) / l, e = a * front.x + b * front.z; if (e > d) { d = e; nx = a; nz = b; } } const p = out.sides[s]; p[0] = nx; p[1] = nz; p[2] = -(nx * x + nz * z); } return out;
+}
+export function trim(m, at, { lo, hi }) { if (reach(m.geometry.marks, lo - at, hi - at)) { const { at: w } = m.geometry.marks; m.geometry.setDrawRange(w[span[0]], w[span[1]] - w[span[0]]); m.visible = true; } else m.visible = false; }
+// from, to: how far from the camera this copy is drawn. in: where it takes over from a finer one, out: where a rougher one takes over ([begins, ends], or null)
+export function window1(m, at, see, ahead, from, to, coming, going) {
+  const g = m.geometry, k = g.marks, z = see.z - at, a = Math.max(see.lo - at, from && !ahead ? z + from : z - to), b = Math.min(see.hi - at, from && ahead ? z - from : z + to); if (!reach(k, a, b) || !narrow(k, at, see)) { m.visible = false; return; }
+  const [s, e] = span; let c0 = e, c1 = e, d0 = e, d1 = e; if (coming && reach(k, ahead ? z - coming[1] : -1e9, ahead ? 1e9 : z + coming[1], s, e)) [c0, c1] = span; if (going && (ahead ? reach(k, -1e9, z - going[0], s, e) : reach(k, z + going[0], 1e9, s, e))) [d0, d1] = span;
+  const pool = m.pool ||= Array.from({ length: 5 }, () => ({ start: 0, count: 0, materialIndex: 0 })), list = g.groups; let n = 0, p = s; list.length = 0;
+  while (p < e && n < 5) { const inC = p >= c0 && p < c1, inD = !inC && p >= d0 && p < d1, kind = inC ? 1 : inD ? (m.material.length > 2 ? 2 : 1) : 0; let q = e; for (const v of [c0, c1, d0, d1]) if (v > p && v < q) q = v; const o = pool[n]; if (n && pool[n - 1].materialIndex === kind) pool[n - 1].count += k.at[q] - k.at[p]; else { o.start = k.at[p]; o.count = k.at[q] - k.at[p]; o.materialIndex = kind; list.push(o); n++; } p = q; }
+  m.visible = true;
 }

@@ -20,9 +20,9 @@ export function makeRide(kit) {
    
     colour(c) { saddle.geometry = kit.get('saddle', { blanket: c }); }, // the blanket is the colour of your ute
     // steer: which way it's turning. look: where a friend is, if there's one about. dive: 0 to 1, into the treasure chest. low: neck down, clear of the title. Returns true when feet land
-    step(dt, t, { speed, steer, up, shock, party, look, dive = 0, low = false }) {
-      const run = min(1, speed / 9), rate = speed > 0.4 ? 0.9 + run * 1.75 : 0, was = Math.floor(phase * 2); phase += rate * dt; const swing = 0.12 + 0.46 * run, air = up > 0.4;
-      legs.forEach((g, i) => { const a = (phase + BEAT[i]) * 2 * PI, to = air ? (i < 2 ? mix(0.75, 1.5, dive) : -0.75) : rate ? sin(a) * swing : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 9 : 30, dt); g.position.y = 3.0 + (air || !rate ? 0 : max(0, cos(a)) * 0.42 * run); });
+    step(dt, t, { speed, steer, up, brace, shock, party, look, dive = 0, low = false }) {
+      const run = brace ? 0 : min(1, speed / 9), rate = speed > 0.4 && !brace ? 0.9 + run * 1.75 : 0, was = Math.floor(phase * 2); phase += rate * dt; const swing = 0.12 + 0.46 * run, air = up > 0.4 && !brace;
+      legs.forEach((g, i) => { const a = (phase + BEAT[i]) * 2 * PI, to = brace ? (i < 2 ? 0.10 : -0.10) + 0.03 * sin(t * 2.3 + (i % 2) * PI) : air ? (i < 2 ? mix(0.75, 1.5, dive) : -0.75) : rate ? sin(a) * swing : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 9 : 30, dt); g.position.y = 3.0 + (air || !rate ? 0 : max(0, cos(a)) * 0.42 * run); });
       const bounce = rate ? abs(sin(phase * 2 * PI + 0.6)) : 0, y = bounce * 0.34 * run + 0.05 * sin(t * 2.1); body.position.y = y; body.rotation.set(rate ? 0.035 * run * sin(phase * 4 * PI) : 0, 0, 0.03 * run * sin(phase * 2 * PI)); deck.position.y = y * SIZE; deck.rotation.set(body.rotation.x * 0.8, 0, body.rotation.z * 0.8);
       // the head leans into the turn, nods along, and has a look round now and then
       const idle = 0.55 * sin(t * 0.7) * max(0, sin(t * 0.23)), yaw = look !== null ? look : -steer * 1.5 + idle; turn += (yaw - turn) * ease(4, dt);

@@ -56,6 +56,8 @@ export const squelch = () => { rush(0, 0.25, 0.4, 400, 1500, 3); note(180, 0.02,
 export const oops = () => { note(440, 0, 0.16, 0.22, 'triangle', 0.8); note(330, 0.15, 0.3, 0.22, 'triangle', 0.7); };
 export const scatter = (n) => { for (let i = 0; i < n; i++) note(1500 + (i * 379) % 900, 0.06 + i * 0.07, 0.14, 0.12, 'triangle'); };
 export const pay = (n) => { for (let i = 0; i < n; i++) note(1100 - i * 60, i * 0.11, 0.12, 0.2, 'triangle'); note(1320, n * 0.11 + 0.05, 0.4, 0.25, 'triangle'); note(1980, n * 0.11 + 0.05, 0.35, 0.12); };
+export const dig = () => { rush(0, 0.28, 0.42, 260, 900, 1.2); note(92, 0, 0.18, 0.28, 'sine', 0.6); rush(0.34, 0.34, 0.20, 1300, 500, 1); }; // the bucket goes into the clay
+export const servo = (up) => { note(up ? 150 : 210, 0, 0.42, 0.05, 'sawtooth', up ? 1.5 : 0.66); rush(0, 0.4, 0.05, 500, 700, 4); }; // the arm moves
 export const creak = () => { note(190, 0, 0.6, 0.12, 'sawtooth', 1.7); rush(0, 0.5, 0.12, 500, 900, 6); };
 export const sparkle = () => [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => note(f, 0.35 + i * 0.07, 0.5, 0.13));
 export const whee = () => { note(300, 0, 1.1, 0.25, 'triangle', 4); note(303, 0, 1.1, 0.15, 'sine', 4); };

@@ -46,11 +46,26 @@ export function fleece(M, body, { low = 0.9, n = 42, keep = [], size = 1 }) {
   return press(list, geometry);
 }
 
+// The surfboard lies on its two folded towels, on top of something or flat against its side, so it's fitted to whatever shape is there: feel the surface under each towel, tilt to match, and push it on until it touches.
+// at: [x, z, { turn, tip, size, side, y, flat }]. flat: along the side, even if it only touches at one end. out: held off a little, by somebody's knee. side: 1 or -1, for the side of the ride at height y. tip: how much the nose lifts
+const BOARD = [0.62, 2.39, -0.455], PADS = [-0.595, 0.595], _e = new THREE.Euler(0, 0, 0, 'YXZ'), _q = new THREE.Quaternion();
+function lay(surface, [x, z, o]) {
+  const k = o.size || 1, turn = o.turn || 0, side = o.side || 0, tip = o.tip || 0, feel = [], belly = [], P = new THREE.Vector3(), rot = (a, b, c) => _q.setFromEuler(_e.set(a, b, c, 'YXZ'));
+  const probe = (l, a) => { let q; if (side) { const y = o.y - a * cos(tip) - l * sin(tip), zz = z + l * cos(tip) - a * sin(tip), h = hit(surface, [side * 9, y, zz], [-side, 0, 0]); q = h && h.p[0] * side > 0 ? [h.p[0], y, zz] : null; }
+    else { const px = x + sin(turn) * l + cos(turn) * a, pz = z + cos(turn) * l - sin(turn) * a, h = hit(surface, [px, 9, pz], [0, -1, 0]); q = h ? [px, h.p[1], pz] : null; } return q && { l, a, q, up: side ? q[0] * side : q[1] }; };
+  for (const p of PADS) for (const w of [-0.24, 0, 0.24]) for (const d of [-0.1, 0, 0.1]) { const s = probe((p + d) * k, w * k); if (s) feel.push(s); }
+  for (let l = -1.44; l < 1.46; l += 0.12) for (const w of [-0.18, 0, 0.18]) { const s = probe(l * k, w * k * (abs(l) > 1.1 ? 0.5 : 1)), u = (l + 0.095) / 1.6; if (s) belly.push({ q: s.q, u: (0.155 - (u < 0 ? 0.17 : 0.06) * u * u) * k }); } // the underside of the board, which curves
+  const top = (f) => max(-9, ...feel.filter(f).map((s) => s.up)), front = top((s) => s.l < 0), back = top((s) => s.l > 0), run = PADS[1] * 2 * k, level = !o.flat && front > -9 && back > -9 ? (front - back) / run : 0, tilt = side && !o.flat && feel.length ? (top((s) => s.a < -0.1 * k) - top((s) => s.a > 0.1 * k)) / (0.48 * k) : 0;
+  if (side) rot(tip, -Math.atan(level) * side, side * (-PI / 2 + clampTo(Math.atan(tilt), 0.6))); else rot(Math.atan(level), turn, 0); const r = _e.clone(), N = new THREE.Vector3(0, 1, 0).applyQuaternion(_q), C = new THREE.Vector3(x, side ? o.y : 0, z); let most = -1e9; for (const { q, u = 0 } of [...feel, ...belly]) most = max(most, P.set(...q).sub(C).dot(N) - u); C.addScaledVector(N, most - 0.025 + (o.out || 0));
+  return { at: [C.x, C.y, C.z], tip: r.x, turn: r.y, roll: r.z, size: k };
+}
+const clampTo = (v, most) => max(-most, min(most, v));
+
 export function makeToys(kit, M, ute) { // ute: its two halves, because of the shark
   const mat = clay({ lump: 0.4, freq: 0.7, round: true }), all = {}, put = (g, to, at) => { const m = new THREE.Mesh(g, mat); if (at) m.position.set(...at); m.frustumCulled = false; to.add(m); return m; }, mesh = (name, to, at) => put(kit.get(name), to, at);
   for (const id of ITEMS) { const seat = new THREE.Group(), g = new THREE.Group(); seat.rotation.order = 'YXZ'; seat.add(g); g.visible = false; all[id] = { seat, g, t: 9 }; }
   const own = (name, id, geo) => put(geo || kit.get(name), all[id].g, TOUCH[id].slice(0, 3).map((v) => -v));
-  own('toySurf', 'surf'); own('toyDuck', 'duck'); own('toyTeddy', 'teddy'); own('toyHorns', 'horns'); own('toyPuss', 'cat'); own('toySunnies', 'sunnies'); const flowers = own('toyGarland', 'flowers'), theirs = flowers.geometry;
+  const boards = [own('toySurf', 'surf'), put(kit.get('toyBoard'), all.surf.g, BOARD.map((v) => -v))]; own('toyDuck', 'duck'); own('toyTeddy', 'teddy'); own('toyHorns', 'horns'); own('toyPuss', 'cat'); own('toySunnies', 'sunnies'); const flowers = own('toyGarland', 'flowers'), theirs = flowers.geometry;
   const dog = all.dog.g, dogBody = mesh('pup', dog), dogHead = mesh('pupHead', dog, [0, 0.78, -0.06]), dogTail = mesh('pupTail', dog, [0, 0.2, 0.33]);
   const flag = all.flag.g, bunch = all.balloons.g; mesh('toyFlag', flag); mesh('balloons', bunch); const pin = all.pinwheel.g; mesh('pinStick', pin); const wheel = mesh('pinWheel', pin, [0, 0.9, 0.07]);
   const flames = ['rocketL', 'rocketR'].map((id, i) => { own('', id, geometry(part(M.toyRockets, (x) => (i ? x > 0 : x < 0)))); return mesh('flame', all[id].g, [0, 0, 0.92]); }), group = (id) => (id === 'rockets' ? [all.rocketL, all.rocketR] : [all[id]]);
@@ -58,13 +73,15 @@ export function makeToys(kit, M, ute) { // ute: its two halves, because of the s
   const settle = (car) => { // plan: { id: [x, y or null, z, { turn, tip, roll, size, on }] }. Null finds the top of whatever is there
     const plan = car.c.toys, out = {}; for (const id of ITEMS) {
       if (id === 'flowers') { out[id] = car.id === 'ute' ? { to: ute[1], at: [0, 0, 0], geo: theirs } : plan.flowers ? { to: car.seatFor(plan.flowers.on, 1), at: [0, 0, 0], geo: posy(M, car.surface(plan.flowers.on), plan.flowers) } : null; continue; }
-      const q = car.id === 'ute' ? TOUCH[id] : id === 'rocketL' && plan.rockets ? [-plan.rockets[0], ...plan.rockets.slice(1)] : id === 'rocketR' ? plan.rockets : plan[id]; if (!q) { out[id] = null; continue; } let [x, y, z, o = {}] = q; if (car.id === 'ute') { out[id] = { to: ute[o], at: [x, y, z], turn: id === 'dog' ? -0.25 : 0 }; continue; }
-      if (y === null) { const L = o.long || 0; y = max(...(L ? [-L, 0, L] : [0]).map((d) => { const h = hit(car.surface(o.on), [x + sin(o.turn || 0) * d, 9, z + cos(o.turn || 0) * d], [0, -1, 0]); return h ? h.p[1] : -9; })); if (y < -5) y = 1; } out[id] = { to: car.seatFor(o.on, z), at: [x, y, z], ...o };
+      const q = car.id === 'ute' ? TOUCH[id] : id === 'rocketL' && plan.rockets ? [plan.rockets[0] && -plan.rockets[0], ...plan.rockets.slice(1)] : id === 'rocketR' ? plan.rockets : plan[id]; if (!q) { out[id] = null; continue; } let [x, y, z, o = {}] = q; if (car.id === 'ute') { out[id] = { to: ute[o], at: [x, y, z], turn: id === 'dog' ? -0.25 : 0 }; continue; }
+      if (id === 'surf' && typeof z === 'object') { out[id] = { to: car.seatFor(z.on, y), ...lay(car.surface(z.on), q) }; continue; }
+      if (x === null) { const s = id === 'rocketL' ? -1 : 1, h = hit(car.surface(o.on), [s * 6, y, z], [-s, 0, 0]); x = h ? h.p[0] - s * 0.02 : s; } // against its side
+      if (y === null) { const h = hit(car.surface(o.on), [x, 9, z], [0, -1, 0]); y = h ? h.p[1] : 1; } out[id] = { to: car.seatFor(o.on, z), at: [x, y, z], ...o };
     } fits.set(car, out); return out;
   };
   let here = null;
   return {
-    all, fit(car) { if (here === car) return; here = car; const f = fits.get(car) || settle(car); for (const id of ITEMS) { const { seat } = all[id], q = f[id]; if (!q) { seat.removeFromParent(); continue; } q.to.add(seat); seat.position.set(...q.at); seat.rotation.set(q.tip || 0, q.turn || 0, q.roll || 0); seat.scale.setScalar(q.size || 1); if (q.geo) flowers.geometry = q.geo; } },
+    all, fit(car) { if (here === car) return; here = car; const f = fits.get(car) || settle(car); boards.forEach((m, i) => { m.visible = (car.id === 'ute') === !i; }); for (const id of ITEMS) { const { seat } = all[id], q = f[id]; if (!q) { seat.removeFromParent(); continue; } q.to.add(seat); seat.position.set(...q.at); seat.rotation.set(q.tip || 0, q.turn || 0, q.roll || 0); seat.scale.setScalar(q.size || 1); if (q.geo) flowers.geometry = q.geo; } },
     show(list) { for (const { id } of TOYS) for (const a of group(id)) a.g.visible = list.includes(id); },
     pop(id) { for (const a of group(id)) { a.g.visible = true; a.t = 0; } }, // springs into place
     step(dt, t, speed, turn, look) { // look: which way the coin is

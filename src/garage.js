@@ -4,7 +4,7 @@ import { clay, geometry, unpack, shadowMaterial } from './clay.js';
 import { carOf } from './cars.js';
 import { hit, fleece } from './toys.js';
 
-const { sin, cos, max, min, abs, exp, floor, PI } = Math, ease = (r, dt) => 1 - exp(-r * dt), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const { sin, cos, max, min, abs, exp, floor, PI } = Math, ease = (r, dt) => 1 - exp(-r * dt), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const nameOf = (id) => 'car' + id[0].toUpperCase() + id.slice(1);
 
 function saw(m, at, side) { // the part of a model in front of (-1) or behind (1) a line across it
@@ -48,19 +48,19 @@ export function makeGarage({ kit, M, ute, scene, fetchFile }) {
   return { load, made, shade, dress(car) { shade.material.uniforms.map.value = car.shadow; shade.scale.set(car.c.shade, 1, car.c.shade); } };
 }
 
-// ---------- the ones with moving parts ---------- s: { speed, steer, lean, up, shock, party, look, dive, low, fun }. They return true when a foot lands
+// ---------- the ones with moving parts ---------- s: { speed, steer, lean, up, brace, shock, party, look, dive, low, fun }. They return true when a foot lands
 // four legs, a head on its neck, and a tail. beat: when each foot comes down (front left, front right, back left, back right)
 const walker = ({ hip, front, wide, back, neck, tail, beat, stride = 0.5, brisk = 1 }) => ({ own, add, group, body, car }) => {
   const legs = [[-wide, front], [wide, front], [-wide, back], [wide, back]].map(([x, z]) => { const g = group(car.halves[0].shell, [x, hip, z]); add(own + 'Leg', g); return g; }), head = group(body, neck), swish = group(body, tail); add(own + 'Head', head); add(own + 'Tail', swish); head.rotation.order = 'YXZ'; car.head = head; let phase = 0, yaw = 0, nod = 0, rear = 0;
   return (dt, t, s) => {
-    const run = min(1, s.speed / 9), rate = s.speed > 0.4 ? (1.1 + run * 1.9) * brisk : 0, was = floor(phase * 2), air = s.up > 0.4, show = s.fun > 0 ? sin((1.6 - s.fun) / 1.6 * PI) : 0; phase += rate * dt;
-    legs.forEach((g, i) => { const a = (phase + beat[i]) * 2 * PI, to = air ? (i < 2 ? mix(0.8, 1.4, s.dive) : -0.8) : show && i < 2 && rear ? 1.1 * show + 0.25 * sin(t * 14 + i * 3) : rate ? sin(a) * (0.14 + stride * run) : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 9 : 30, dt); g.position.y = hip + (air || !rate ? 0 : max(0, cos(a)) * 0.16 * run); });
-    const bob = rate ? abs(sin(phase * 2 * PI + 0.6)) : 0; rear = brisk > 1 ? 1 : 0; body.position.y = bob * 0.12 * run + 0.02 * sin(t * 2.1) + 0.30 * show * rear; body.rotation.set((rate ? 0.030 * run * sin(phase * 4 * PI) : 0) + 0.20 * show * rear, 0, 0.022 * run * sin(phase * 2 * PI));
+    const run = s.brace ? 0 : min(1, s.speed / 9), rate = s.speed > 0.4 && !s.brace ? (1.1 + run * 1.9) * brisk : 0, was = floor(phase * 2), air = s.up > 0.4 && !s.brace, show = s.fun > 0 ? sin((1.6 - s.fun) / 1.6 * PI) : 0; phase += rate * dt;
+    legs.forEach((g, i) => { const a = (phase + beat[i]) * 2 * PI, to = s.brace ? (i < 2 ? 0.13 : -0.13) + 0.035 * sin(t * 2.3 + (i % 2) * PI) /* standing still, feet a little apart */ : air ? (i < 2 ? mix(0.8, 1.4, s.dive) : -0.8) : show && i < 2 && rear ? 1.1 * show + 0.25 * sin(t * 14 + i * 3) : rate ? sin(a) * (0.14 + stride * run) : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 9 : 30, dt); g.position.y = hip + (air || !rate ? 0 : max(0, cos(a)) * 0.16 * run); });
+    const bob = rate ? abs(sin(phase * 2 * PI + 0.6)) : 0; rear = brisk > 1 ? 1 : 0; body.position.y = bob * 0.12 * run + 0.02 * sin(t * 2.1) + 0.30 * show * rear; body.rotation.set((rate ? 0.030 * run * sin(phase * 4 * PI) : 0) + 0.20 * show * rear, 0, s.brace ? 0.035 * sin(t * 2.3) : 0.022 * run * sin(phase * 2 * PI));
     const idle = 0.5 * sin(t * 0.7) * max(0, sin(t * 0.23)); yaw += ((s.look !== null ? clamp(s.look, -0.8, 0.8) : -s.steer * 1.1 + idle) * (1 - s.dive) - yaw) * ease(4, dt); nod += ((s.shock ? 0.35 : 0.05 * sin(t * 1.5) + 0.07 * sin(phase * 4 * PI + 1) * run + 0.42 * show * (1 - rear)) - 0.5 * s.dive - nod) * ease(9, dt); head.rotation.set(nod, yaw, 0.04 * sin(t * 1.9));
     swish.rotation.set(-0.35 * run - 0.10 * sin(t * 2.3), 0, 0.42 * sin(t * 3.1) * (0.5 + 0.5 * sin(t * 0.9))); return !!rate && !air && floor(phase * 2) !== was;
   };
 };
-const DIG = [0.46, 1.46, -0.72], ELBOW = [0, 1.78, -1.62], WRIST = [0, -1.42, 0];
+const DIG = [0.46, 1.46, -0.72], ELBOW = [0, 1.78, -1.62], WRIST = [0, -1.42, 0], POSES = [[0.62, 0.02, 0.02], [-0.10, 0.36, 0.30], [-0.34, 1.72, 1.70]], POSE = (v) => { const l = clamp(v, -1, 1), i = l < 0 ? 0 : 1, k = l < 0 ? l + 1 : l; return POSES[i].map((x, n) => mix(x, POSES[i + 1][n], k)); }; // how the arm bends when the bucket is on the ground, halfway, and up in the air
 const MOVES = {
   cow: walker({ hip: 1.16, front: -0.66, wide: 0.38, back: 0.98, neck: [0, 1.66, -0.86], tail: [0, 1.80, 1.36], beat: [0, 0.5, 0.55, 0.05] }),
   unicorn: walker({ hip: 1.28, front: -0.62, wide: 0.29, back: 0.84, neck: [0, 1.72, -0.72], tail: [0, 1.82, 1.22], beat: [0, 0.5, 0.55, 0.05], stride: 0.62, brisk: 1.12 }),
@@ -71,12 +71,13 @@ const MOVES = {
   ship({ add, group, body }) {
     const flames = [-0.92, 0.92].map((x) => { const g = group(body, [x, 0.70, 1.90]); add('flame', g).scale.setScalar(1.35); return g; }); return (dt, t, s) => { const go = min(1, s.speed / 9) + (s.fun > 0 ? 0.8 : 0); flames.forEach((f, i) => { f.scale.set(1, 1, 0.45 + 0.75 * go + 0.18 * sin(t * 31 + i * 2)); f.rotation.z = floor(t * 12 + i) * 1.3 % (PI * 2); }); return false; };
   },
-  digger({ c, own, add, group, fine, root, car }) { // the arm nods as it goes along, and scoops when it shows off. The tracks are lots of little shoes going round and round
-    const arm = group(car.halves[0].shell, DIG), elbow = group(arm, ELBOW), wrist = group(elbow, WRIST); add(own + 'Boom', arm); add(own + 'Dipper', elbow); add(own + 'Bucket', wrist); let a = 0, b = 0, w = 0, run = 0;
+  digger({ c, own, add, group, fine, root, car }) { // the player moves the arm: lift says how high. When it shows off it reaches down and scoops. The tracks are lots of little shoes going round and round
+    const arm = group(car.halves[0].shell, DIG), elbow = group(arm, ELBOW), wrist = group(elbow, WRIST); add(own + 'Boom', arm); add(own + 'Dipper', elbow); add(own + 'Bucket', wrist); let lift = 0, swing = 0, a = 0, b = 0, w = 0, run = 0; car.arm = arm; car.bucket = wrist;
     const N = 26, L = 1.32, R = 0.345, round = 2 * PI * R + 4 * L, shoe = add(own + 'Pad', root).geometry; root.children.pop(); const pads = [0, 1].map((h) => { const m = new THREE.InstancedMesh(shoe, fine, N * 2); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); car.halves[h].g.add(m); return m; }), o = new THREE.Object3D();
     return (dt, t, s) => {
-      run += s.speed * dt; const k = min(1, s.speed / 9), dig = s.fun > 0 ? sin((1.6 - s.fun) / 1.6 * PI) : s.party ? 0.5 + 0.5 * sin(t * 6) : 0, tuck = s.dive; const e = ease(9, dt);
-      a += (-0.10 + 0.05 * sin(t * 1.3) + 0.03 * k * sin(t * 9) + 0.34 * dig + 0.30 * tuck - a) * e; b += (0.36 + 0.06 * sin(t * 1.3 + 1) - 0.62 * dig + 0.5 * tuck - b) * e; w += (0.30 + 0.05 * sin(t * 1.7) + 1.05 * dig - w) * e; arm.rotation.set(-a, -s.steer * 0.5, 0); elbow.rotation.x = b; wrist.rotation.x = -w; const n = [0, 0];
+      run += s.speed * dt; const k = min(1, s.speed / 9), tuck = s.dive, p = s.fun > 0 ? 1 - s.fun / 1.6 : 0, down = p ? smooth(p / 0.26) * (1 - smooth((p - 0.56) / 0.40)) : 0, curl = p ? smooth((p - 0.28) / 0.30) * (1 - smooth((p - 0.86) / 0.14)) : 0, e = ease(9, dt);
+      const want = s.party && !p ? 0.5 + 0.5 * sin(t * 6) : s.lift || 0; lift += (want - lift) * ease(5.5, dt); swing += ((s.swing || 0) - swing) * ease(5, dt); const [A, B, W] = POSE(mix(lift, -1, down) * (1 - tuck));
+      a += (A + 0.03 * sin(t * 1.3) + 0.02 * k * sin(t * 9) + 0.30 * tuck - a) * ease(14, dt); b += (B + 0.04 * sin(t * 1.3 + 1) + 0.5 * tuck - b) * ease(14, dt); w += (W + 0.04 * sin(t * 1.7) + 0.95 * curl - w) * e; arm.rotation.set(-a, -s.steer * 0.35 - 0.42 * swing, 0); elbow.rotation.x = b; wrist.rotation.x = -w; const n = [0, 0];
       for (let i = 0; i < N * 2; i++) { let d = ((i % N) / N * round - run) % round; if (d < 0) d += round; let y, z, r; if (d < 2 * L) { y = 2 * R; z = L - d; r = 0; } else if (d < 2 * L + PI * R) { const q = (d - 2 * L) / R; y = R + R * cos(q); z = -L - R * sin(q); r = q; } else if (d < 4 * L + PI * R) { y = 0; z = -L + d - 2 * L - PI * R; r = PI; } else { const q = (d - 4 * L - PI * R) / R; y = R - R * cos(q); z = L + R * sin(q); r = PI + q; }
         const h = z < c.cut ? 0 : 1; o.position.set(i < N ? -0.82 : 0.82, y + 0.075, z); o.rotation.set(r, 0, 0); o.updateMatrix(); pads[h].setMatrixAt(n[h]++, o.matrix); }
       pads.forEach((m, h) => { m.count = n[h]; m.instanceMatrix.needsUpdate = true; }); return false;

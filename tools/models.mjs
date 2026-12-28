@@ -176,6 +176,7 @@ const coinFar = () => { const A = c3('gold'), B = c3('goldDeep'); return [ // th
   { ...part('gold', coinBody), made: () => pottery({ rows: bothSides([[0.02, 0.071, 0, 1, B], [0.42, 0.071, 0, 1, B], [0.446, 0.084, -1, 0.5, A], [0.48, 0.129, -0.4, 1, A], [0.55, 0.129, 0.2, 1, A], [0.602, 0.03, 1, 0.1, A]]), axis: 2, K: 22, wob: 0.045, amp: 0.016 }) },
   ...[1, -1].map((s) => part('gold', only(limb([0, -0.19, s * 0.055], [0, 0.19, s * 0.055], 0.105), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.035, 0.016, { care: 2 })),
 ]; };
+const coinNear = () => { const [body, ...ones] = coin(), A = c3('gold'), B = c3('goldDeep'); return [{ ...body, made: () => pottery({ rows: bothSides([[0.02, 0.071, 0, 1, B], [0.27, 0.071, 0, 1, B], [0.405, 0.071, 0, 1, B], [0.436, 0.071, -0.3, 1, c3('#b8730a')], [0.446, 0.084, -1, 0.35, A], [0.474, 0.129, -0.5, 1, A], [0.51, 0.132, 0, 1, A], [0.565, 0.124, 0.3, 1, A], [0.597, 0.078, 1, 0.3, A], [0.602, 0.02, 1, 0, A]]), axis: 2, K: 40, wob: 0.045, amp: 0.016, join: [2.3, 0.45, 0.03] }) }, ...ones.map((p) => ({ ...p, err: 0.006, care: 3 }))]; }; // the ones on the road: the same coin again, made to be drawn ten at a time
 const coin = () => [
   { ...part('gold', coinBody), made: turned },
   ...[1, -1].map((s) => part('gold', only(lumpy(limb([0.01, -0.19, s * 0.055], [-0.015, 0.19, s * 0.055], 0.112, 0.098), 0.02, 4.2), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.021, 0.0025, { care: 4 })),
@@ -226,7 +227,7 @@ const strike = (seed, turns, forks) => () => { const at = (list, r0, r1) => list
 const bolt1 = strike(1, [[0.02, 1.02], [-0.05, 0.86], [0.035, 0.80], [-0.075, 0.60], [0.015, 0.53], [-0.06, 0.33], [0.02, 0.27], [-0.03, 0]], [[[0.035, 0.80], [0.13, 0.67], [0.10, 0.62], [0.20, 0.46], [0.18, 0.41], [0.235, 0.30]], [[-0.075, 0.60], [-0.16, 0.50], [-0.14, 0.45], [-0.215, 0.31]], [[0.015, 0.53], [0.075, 0.41], [0.06, 0.36], [0.10, 0.22]]]);
 const bolt2 = strike(2, [[-0.03, 1.02], [0.06, 0.88], [-0.01, 0.80], [0.085, 0.64], [0.02, 0.57], [0.10, 0.36], [0.045, 0.30], [0.08, 0]], [[[-0.01, 0.80], [-0.10, 0.70], [-0.075, 0.64], [-0.18, 0.48], [-0.16, 0.42], [-0.23, 0.24]], [[0.085, 0.64], [0.17, 0.53], [0.15, 0.48], [0.21, 0.35]], [[-0.075, 0.64], [-0.045, 0.52], [-0.075, 0.42]]]);
 const cloud = (seed) => () => [part('cloud', lumpy(blend(1.2, egg([0, 0, 0], [5, 3, 2.6]), egg([4.4, 1.2, 0], [3.6, 3.4, 2.5]), egg([-4.2, -0.4, 0], [3.2, 2.2, 2.2]), ...(seed > 1 ? [egg([8, -0.3, 0], [2.6, 2, 2])] : [])), 0.35, 0.5, seed), 0.55, 0.1, { reach: 6, start: 0.2, far: 14, floats: true })];
-const puff = () => [part('#ffffff', lumpy(blend(0.06, ball([0, 0, 0], 0.55), ball([0.46, 0.1, 0.12], 0.4), ball([-0.42, 0.16, -0.14], 0.42), ball([0.05, -0.12, 0.45], 0.36), ball([0.08, 0.42, 0.02], 0.38), ball([-0.12, 0.05, -0.5], 0.33)), 0.03, 2.5), 0.11, 0.032, { care: 2 })];
+const puff = () => [part('#ffffff', lumpy(blend(0.06, ball([0, 0, 0], 0.55), ball([0.46, 0.1, 0.12], 0.4), ball([-0.42, 0.16, -0.14], 0.42), ball([0.05, -0.12, 0.45], 0.36), ball([0.08, 0.42, 0.02], 0.38), ball([-0.12, 0.05, -0.5], 0.33)), 0.03, 2.5), 0.11, 0.06, { care: 1.6 })];
 // a ring of little foam balls, squashed together round the shark's fin
 const foam = () => [part('#b9dcec', only(blend(0.05, ...Array.from({ length: 13 }, (_, i) => { const a = i / 13 * Math.PI * 2, k = 1 + 0.12 * Math.sin(i * 2.9); return egg([Math.cos(a) * 0.52 * k, 0.03, 0.1 + Math.sin(a) * 1.42 * k], [0.2 + 0.05 * Math.sin(i * 4.1), 0.17 + 0.06 * Math.sin(i * 2.3), 0.25]); })), box([0, 0.5, 0], [2, 0.54, 3], 0.01)), 0.07, 0.016, { care: 2.4 }),
   part('#8fcdea', only(join(...mir(1).map((s) => path([[s * 0.42, 0.0, 1.5], [s * 0.8, 0.02, 2.4], [s * 1.35, 0, 3.4]], [0.12, 0.15, 0.04], 0.05))), box([0, 0.5, 2], [2, 0.54, 3], 0.01)), 0.07, 0.016, { care: 2.4 })];
@@ -382,7 +383,7 @@ export const MODELS = {
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
   shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true }, signDino: { parts: hello.signDino, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
-  coin: { parts: coin, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true },
+  coin: { parts: coinNear, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true },
   gum1: { parts: gum1, floor: true }, gum2: { parts: gum2, floor: true }, gum3: { parts: gum3, floor: true },
   spinifex: { parts: spinifex, floor: true, o: { reach: 0.6 } },
   rock1: { parts: rock(1, 'rock'), floor: true }, rock2: { parts: rock(2, 'rockRed'), floor: true },
@@ -414,4 +415,5 @@ export const uteShadowCasters = () => [...ute().map((p) => p.shape), ...shadowPe
 // Lighter copies of the scenery, for the far end of the road, and smoother copies of the people, for the dressing-up screen.
 for (const [n, k] of Object.entries({ gum1: 3, gum2: 3, gum3: 3, spinifex: 2.4, rock1: 4, rock2: 4, mound: 4, crumb: 2.6, dune: 3, cloud1: 4, cloud2: 4 })) MODELS[n + 'Far'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * k, care: 2 })) };
 for (const n of ['gum1', 'gum2', 'gum3']) MODELS[n + 'Dot'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * 8, care: 1.4 })) }; // for the farm, where trees show from far away
+MODELS.stallFar = { ...MODELS.stall, parts: () => stall().map((p) => ({ ...p, res: p.res * 1.2, err: p.err * 4, care: 1.6 })) }; for (const n of Object.keys(MODELS).filter((k) => /^hat[A-Z]/.test(k))) MODELS[n + 'Far'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, res: p.res * 1.4, err: Math.max(p.err * 5, 0.02), care: 1.5 })) }; // the hat stall from a long way down the road
 export const CLOSE = Object.fromEntries(['legs', 'body', 'face', 'arm', 'hatBush', 'hatCap', 'hatPink', ...Object.keys(dressing.models)].map((n) => [n, { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * 0.2, res: p.res * (['bodyOveralls', 'bodyCow'].includes(n) ? 0.42 : 0.6) })) }]));

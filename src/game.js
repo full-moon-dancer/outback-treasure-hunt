@@ -51,7 +51,7 @@ async function start() {
   const fetchFile = async (name) => { if (window.ASSETS) { if (!window.ASSETS[name]) throw new Error(name); return Uint8Array.from(atob(window.ASSETS[name].split(',')[1]), (c) => c.charCodeAt(0)).buffer; } const q = await fetch(asset(name)); if (!q.ok) throw new Error(`${name} ${q.status}`); return q.arrayBuffer(); };
   const M = { ...common, ...green, ...jungle, ...country }, geo = {}; for (const k of ['coin', 'coinFar', 'puff', 'loon']) geo[k] = geometry(M[k]);
   const kit = makeKit(M); for (const k of HAT_MODELS) geo[k] = kit.get(k);
-  const lands = [buildWorld(scene, M, shadowMap), buildGarden(scene, M, greenShadow), buildJungle(scene, M, wildShadow), buildFarm(scene, M, farmShadow)]; let land = lands[0]; // the places they can drive in
+  const lands = [buildWorld(scene, M, shadowMap), buildGarden(scene, M, greenShadow), buildJungle(scene, M, wildShadow), buildFarm(scene, M, farmShadow)]; let land = lands[0]; scene.onBeforeRender = (_, __, cam) => land.focus?.(cam); // the places they can drive in
   scene.add(skyMesh()); const weather = buildWeather({ scene, M, camera, world: { get ground() { return land.ground; }, get clouds() { return land.clouds; }, rainy: (on) => land.rainy(on), foggy: (on) => land.foggy(on), snowy: (on) => { if (land.snowy) land.snowy(on); } } });
 
   // ---------- the ute and its passengers ----------
@@ -135,7 +135,7 @@ async function start() {
     let lane = 0; const HIGH = seat[1] + 3.5, add = (run, o, y, kind) => coins.push(fresh({ i: coins.length, run, o, y, kind, lane })), clear = (a, b = a) => !level.tight(a, lane) && !level.tight(b, lane) && !rivers(G).some((r) => a < r.at + 13 && b > r.at - 13) && !(G.place === 3 ? COUNTERS.filter((q) => !q.lane || q.lane === lane) : STALLS).some((r) => a < r.at + 8 && b > r.at - 8); // leave room around the river and the hat stall, and stop before the chest
     const road = (run, i) => level.coinAt(run) || 3.4 * sin(i * 0.95) + 0.9 * sin(i * 2.3); // near a creature the coins show the safe side
     for (const [on, from, to] of G.place === 3 ? [[0, 34, 208], [-1, 214, 1004], [1, 214, 1004], [0, 1012, END - 26]] : [[0, 34, END - 26]]) { lane = on; for (let run = from, i = 0, k = 0; run < to; i++) { // where the road splits in two, there are coins along both
-      if (!clear(run)) { run += 3; i--; continue; } if (G.mode !== 'collect') { add(run, road(run, i), 1.35, 'road'); run += 17; continue; }
+      if (!clear(run)) { run += 3; i--; continue; } if (G.mode !== 'collect') { if (car.bucket && i % 4 === 2 && !level.busy(run, lane) && clear(run, run + 6)) { const o = 0.6 * road(run, i); [-0.15, 0.15, -0.15].forEach((h, j) => add(run + j * 2.2, o, 4.35 + h, 'high')); run += 4.4 + 15; continue; } /* up high, for the digger's arm */ add(run, road(run, i), 1.35, 'road'); run += 17; continue; }
       const what = 'ccaccl'[k % 6], own = !level.busy(run, lane) && clear(run, run + 6); k++; // c: a coin by itself. a: three overhead in an arch. l: a balloon. Near a hungry creature the collector's button is for feeding it
       if (what === 'a' && own) { [-0.2, 0.15, -0.2].forEach((h, j) => add(run + j * 2.7, 0.25 * (j - 1), HIGH + h, 'high')); run += 5.4 + 14; }
       else if (what === 'l' && own) { add(run, 0.3 * sin(i), HIGH + 1.15, 'loon'); run += 15; }
@@ -176,6 +176,7 @@ async function start() {
 
   // things the level can ask for
   const act = {
+    under(run, x) { const s = G.s + run - G.run; return land.under.at(s, x - roadX(s)); }, // how high the road's clay is there
     travel() { choose(() => go(G.mode, true), true); }, // asked again and again until the curtain is free
     mateHead(v, exact) { head.updateWorldMatrix(true, false); v.set(0, exact ? 0 : 0.3, 0).applyMatrix4(head.matrixWorld); },
     leap(tb) { spring.t = 0; spring.got = true; spring.kind = 0; spring.long = clamp(tb + LONG / 2, LONG, 1.9); sound.hop(); act.count('jump'); }, // a big slow jump, highest in tb seconds
@@ -317,6 +318,7 @@ async function start() {
     if (stick.lead !== null && !l.some((q) => q.i === stick.lead)) { if ((stick.gone += dt) > 15) { stick.lead = pal.pad = null; pal.player = false; } } else stick.gone = 0;
     for (const q of l) { const used = q.push || abs(q.x) > 0.5 || abs(q.y) > 0.5; if (used) stick.at = performance.now(); if (play ? stick.lead === null && used && q.i !== pal.pad : q.push) stick.lead = q.i; }
     let small = null; for (const q of l) { if (play && stick.lead !== null && q.i !== stick.lead && (l.length > 1 || q.i === pal.pad)) { small = small || q; continue; } if (abs(q.x) > abs(x)) x = q.x; if (abs(q.y) > abs(y)) y = q.y; down = down || q.push; back = back || q.back; }
+    stick.rx = stick.ry = 0; for (const q of l) if (q !== small && q.q.mapping === 'standard') { const [, , a = 0, b = 0] = q.q.axes; if (abs(a) > abs(stick.rx)) stick.rx = a; if (abs(b) > abs(stick.ry)) stick.ry = b; } // the other stick, for the digger's arm
     second(small); if (!l.length) { stick.wait = 0.5; stick.x = stick.y = 0; return; } stick.y = y;
     const was = using === 'pad'; if (down || back || abs(x) > 0.5 || abs(y) > 0.5) using = 'pad';
     stick.x = abs(x) < 0.15 ? 0 : (x - 0.15 * Math.sign(x)) / 0.85; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0;
@@ -339,7 +341,7 @@ async function start() {
   addEventListener('contextmenu', (e) => e.preventDefault());
 
   // ---------- frame rate, and drawing smaller if the TV needs it ----------
-  const SIZES = [720, 810, 900, 1080], SCREENS = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165];
+  const SIZES = [720, 810, 900, 990, 1080], SCREENS = [24, 25, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165];
   const forced = +(new URLSearchParams(location.search).get('q')) || 0; let studio = false; // studio: the dressing-up screen is open
   const stats = {
     size: SIZES.length - 1, good: 0, need: 4, wait: 30, hold: 0, slow: 0, sum: 0, trial: null, n: 0, t0: 0, last: 0, low: 0, skip: 2, fps: 0, hz: 60, work: 0, gaps: [],
@@ -439,6 +441,23 @@ async function start() {
   }
   let shiver = 0; // how hard the ute shakes while it's being wound up
 
+  // ---------- the digger's arm ---------- point higher or lower with the remote, or push the stick up (the other stick does up, down and sideways). The button scoops. Left alone, the bucket stays halfway
+  const reach1 = { up: 0, wait: 0, dug: -99, fun: 0, at: new THREE.Vector3() };
+  function reachOut(dt, t, mine) { // where the player wants it: lift is 1 for right up and -1 for on the ground
+    let lift = 0, swing = 0; if (mine) {
+      if (ptr.seen && ptr.steer !== false) lift = clamp((abs(ptr.y) < 0.10 ? 0 : ptr.y - 0.10 * Math.sign(ptr.y)) / 0.42, -1, 1);
+      else { const up = clamp((-stick.y - 0.25) / 0.6, 0, 1), r = abs(stick.ry || 0) > 0.15 ? -stick.ry : 0; lift = abs(r) > up ? clamp(r * 1.1, -1, 1) : up; swing = abs(stick.rx || 0) > 0.15 ? stick.rx : 0; if (!lift && !swing && G.run > 4 && G.run < 30) lift = 0.9 * sin((G.run - 4) / 26 * 2 * PI); } // hello! It shows them that it moves
+    } else if (G.mode === 'collect') lift = 0.35 * sin(t * 0.7);
+    lift = min(lift, level.headroom()); reach1.wait -= dt; if (mine && abs(lift - reach1.up) > 0.45 && reach1.wait < 0) { sound.servo(lift > reach1.up); reach1.up = lift; reach1.wait = 0.45; }
+    return { lift, swing };
+  }
+  function scooping(mine) { // the bucket catches coins, and every now and then it digs one up
+    car.bucket.updateWorldMatrix(true, false); reach1.at.set(0, -0.36, 0).applyMatrix4(car.bucket.matrixWorld); if (mine) G.scoop = reach1.at;
+    const hit = reach1.fun > 1.08 && G.fun <= 1.08; reach1.fun = G.fun; if (!hit || G.stage !== 'go' || G.wet) return; sound.dig(); act.puffs(at.set(reach1.at.x, 0, reach1.at.z), 6); act.count('scoop');
+    if (reach1.dug > G.run) reach1.dug = -99; if (G.run - reach1.dug > 45 && (G.tally.dig || 0) < 6) { reach1.dug = G.run; act.count('dig'); act.treat(at.set(reach1.at.x, 0.3, reach1.at.z), 1 + (G.tally.dig % 3 === 0)); sound.sparkle(); }
+  }
+  const scooped = (c, x, y, z) => { const b = G.scoop; return !!b && hypot(x - b.x, (y - b.y) * 0.9, z - b.z) < (high(c) ? 1.8 : 1.3); };
+
   function step(dt) {
     G.time += dt; shared.uTime.value = G.time; readPad(dt); stepBot(dt);
     const playing = G.mode !== 'title', steering = G.mode === 'drive' || G.mode === 'both', leap = level.leap();
@@ -485,9 +504,9 @@ async function start() {
     car.wheels.forEach((w, i) => { w.w.rotation.x = G.wheel * 0.52 / (w.r || 0.52); w.hub.rotation.y = (riding ? w.steers : i < 2) ? -G.steer : 0; });
 
     G.fun = max(0, (G.fun || 0) - dt); if (riding) {
-      const f = level.friend; let see = null; if (f) { const a = atan2(-(f.x - ux), -(f.z - uz)); see = clamp(atan2(sin(a - turned), cos(a - turned)), -1.25, 1.25); } const s = { speed: G.speed, steer: G.steer, lean: G.lean, up: up0, shock: G.shock > 0, party: G.party > 0, look: see, dive: jump ? jump.along : 0, low: !playing, fun: G.fun }; // see: where a friend is, if there's one about. fun: how much longer it shows off for
+      const f = level.friend; let see = null; if (f) { const a = atan2(-(f.x - ux), -(f.z - uz)); see = clamp(atan2(sin(a - turned), cos(a - turned)), -1.25, 1.25); } const s = { speed: G.speed, steer: G.steer, lean: G.lean, up: up0 - (fly ? fly.y : 0), brace: !!(fly && fly.on), shock: G.shock > 0, party: G.party > 0, look: see, dive: jump ? jump.along : 0, low: !playing, fun: G.fun, ...(car.bucket ? reachOut(dt, t, steering && G.stage === 'go' && !jump) : null) }; // brace: standing on the turbine's tray. see: where a friend is, if there's one about. fun: how much longer it shows off for
       if (car === DINO) { ride.root.rotation.z = -G.lean * 1.2; ride.root.position.y = jump ? -0.9 * jump.along : 0; } // heavy feet, and a long neck that looks where it's going
-      if ((car === DINO ? ride.step(dt, t, s) : car.move(dt, t, s)) && playing) (car === DINO ? sound.step : sound.clop)(G.foot = !G.foot);
+      if ((car === DINO ? ride.step(dt, t, s) : car.move(dt, t, s)) && playing) (car === DINO ? sound.step : sound.clop)(G.foot = !G.foot); G.scoop = null; if (car.bucket && playing && !jump) scooping(steering && G.stage === 'go');
     } if (!B.up) toys.step(dt, t, G.speed, G.steer, clamp(-G.face, -1.2, 1.2));
     poseBot(dt, t, jump ? 0 : up0, leap);
     stepGift(dt, t); if (G.tip > 0 && (G.tip -= dt) <= 0) $('tip').className = '';
@@ -539,7 +558,7 @@ async function start() {
         c.wait -= dt; if (c.wait < 0) c.drop = min(1, c.drop + dt / 0.75); const k = c.drop; cx = mix(c.from.x, cx, k); cz = mix(c.from.z, cz, k); cy = mix(c.from.y, c.y, k) + sin(k * PI) * 3; sz = c.wait < 0 ? min(1, k * 8) : 0; spin = k * 12;
       } else if (c.fly < 0) {
         const reach = spring.t >= 0 && G.stage === 'go';
-        const side = abs(cx - x); if (pal.takes(c, cx, cs, cy)) grabCoin(c, true, 1); else if (c.low) { /* only the baby dinosaur can pop these */ } else if (high(c) ? reach && abs(d) < 3.2 && side < 4.2 : steering && G.stage === 'go' && abs(d - 0.6) < 2.3 && side < 2.7 + 1.3 * B.k) grabCoin(c, true);
+        const side = abs(cx - x); if (pal.takes(c, cx, cs, cy)) grabCoin(c, true, 1); else if (c.low) { /* only the baby dinosaur can pop these */ } else if (high(c) ? reach && abs(d) < 3.2 && side < 4.2 || scooped(c, cx, cy, cz) : steering && G.stage === 'go' && abs(d - 0.6) < 2.3 && side < 2.7 + 1.3 * B.k || scooped(c, cx, cy, cz)) grabCoin(c, true);
         else if (reach && G.mode === 'collect' && !high(c) && ours(c) && !spring.got && d > -3 && d < 10) { spring.got = true; grabCoin(c); } // no need to point: a jump catches the next one
         c.big += ((c === hover ? 1.4 : G.mode === 'collect' ? 1.12 : 1) - c.big) * ease(14, dt);
         sz = G.mode === 'title' ? 0 : c.big * clamp((95 - abs(d)) / 15, 0, 1); // no coins on the start screen
@@ -624,7 +643,7 @@ async function start() {
   function frame(now) {
     requestAnimationFrame(frame); const dt = clamp((now - last) / 1000, 0.001, 0.05); last = now;
     const from = performance.now(); stats.tick(now, spent); // before drawing, because changing the picture size wipes it
-    if (yard.on) readPad(dt); else if (builder.S.on) { readPad(dt); builder.step(dt); builder.paint(); } else if (G.paused) { readPad(dt); renderer.render(scene, camera); } else { step(dt); renderer.render(scene, camera); } spent = performance.now() - from;
+    if (yard.on) readPad(dt); else if (builder.S.on) { readPad(dt); builder.step(dt); builder.paint(); } else { if (G.paused) readPad(dt); else step(dt); renderer.render(scene, camera); } spent = performance.now() - from;
   }
   requestAnimationFrame(frame);
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chrome = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
