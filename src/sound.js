@@ -69,6 +69,8 @@ export const zoom = () => { note(190, 0, 0.5, 0.16, 'sawtooth', 1.9); note(196, 
 export const giggle = () => [620, 740, 660, 800, 700, 900].forEach((f, i) => note(f, 0.18 + i * 0.075, 0.09, 0.14, 'triangle', 1.25));
 export const gulp = () => { note(120, 0, 0.4, 0.26, 'sawtooth', 1.8); note(300, 0.3, 0.22, 0.2, 'triangle', 0.6); note(180, 0.46, 0.25, 0.22, 'triangle', 1.7); }; // the snapping plant says hello
 export const drop = () => note(900, 0, 0.75, 0.2, 'triangle', 0.3); // falling out of the sky into a new place
+export const chug = (i) => { note(i % 2 ? 74 : 66, 0, 0.09, 0.20, 'square', 0.7); rush(0, 0.05, 0.10, 500, 260, 1.5); };
+export const toot = () => { note(440, 0, 0.12, 0.2, 'square'); note(554, 0, 0.12, 0.14, 'square'); note(440, 0.18, 0.28, 0.2, 'square'); note(554, 0.18, 0.28, 0.14, 'square'); };
 export const hop = () => note(330, 0, 0.22, 0.24, 'triangle', 2.1);
 export const pop = () => { rush(0, 0.07, 0.6, 1600, 500, 1); note(700, 0, 0.09, 0.3, 'triangle', 0.4); };
 export const toss = () => { note(380, 0, 0.35, 0.2, 'sine', 1.9); rush(0, 0.2, 0.12, 900, 2200, 1); };
@@ -90,6 +92,11 @@ export function baa(pitch = 1, vol = 1, at = 0) {
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * vol, t + 0.05); g.gain.setValueAtTime(0.42 * vol, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(f); f.connect(v); v.connect(g); g.connect(out); o.start(t); w.start(t); o.stop(t + len + 0.03); w.stop(t + len + 0.03);
 }
 export const whistle = () => { note(1500, 0, 0.16, 0.20, 'sine', 1.5); note(2250, 0.17, 0.12, 0.16, 'sine', 0.72); note(1500, 0.32, 0.34, 0.22, 'sine', 1.75); };
+export const ratchet = (i = 0) => { rush(0, 0.05, 0.5, 2600, 1300, 3); note(300 + i * 34, 0, 0.09, 0.26, 'triangle', 0.8); note(620 + i * 60, 0.05, 0.08, 0.12, 'square', 0.9); }; // winding up the golden key
+export const unfold = (up) => { const f = up ? [196, 247, 294, 370, 440, 587] : [587, 440, 370, 294, 247, 196]; f.forEach((v, i) => { note(v, i * 0.13, 0.15, 0.16, 'square', up ? 1.25 : 0.8); note(v / 2, i * 0.13, 0.16, 0.24, 'triangle', up ? 1.3 : 0.75); rush(i * 0.13, 0.08, 0.35, up ? 500 + i * 260 : 1800 - i * 220, up ? 1400 + i * 300 : 700, 2); }); }; // clunk, whirr, clunk: into a robot, or back again
+export const beep = () => [[880, 0], [1175, 0.13], [988, 0.26], [1568, 0.42]].forEach(([f, at], i) => note(f, at, i === 3 ? 0.3 : 0.1, 0.13, 'square', i === 3 ? 1.2 : 1)); // the robot says hello
+export const stomp = () => { note(92, 0, 0.32, 0.6, 'sine', 0.45); rush(0, 0.16, 0.4, 420, 120, 1); };
+export const skate = (left) => rush(0, 0.34, 0.13, left ? 900 : 1050, left ? 1700 : 1500, 1.2);
 export const horn = () => { for (const at of [0, 0.24]) { note(392, at, 0.17, 0.14, 'square'); note(494, at, 0.17, 0.12, 'square'); } };
 export const shears = () => { for (let i = 0; i < 9; i++) { rush(i * 0.10, 0.05, 0.20, 3200, 5200, 4); rush(i * 0.10 + 0.05, 0.04, 0.16, 5200, 3000, 4); } };
 export const gust = (vol, len) => { rush(0, len, 0.34 * vol, 260, 900, 1.4); rush(len * 0.3, len, 0.26 * vol, 700, 240, 1.2); };

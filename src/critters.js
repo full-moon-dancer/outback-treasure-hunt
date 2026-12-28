@@ -32,7 +32,7 @@ export function buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next
       else if (fly.how === 'hit' && a < 1.9) { const k = smooth(a / 0.7), on = G.run + BUMP + 0.2 + 8.3 * k; aim.set(X(on) + mix(fly.lock, G.o * 0.4 + 3.4 * sin(a * 4.4), k), 2 + 2.8 * smooth(a / 0.45) + 0.6 * k * sin(a * 8), Z(on + 1.5 * k * cos(a * 4.4))); rate = 60; /* it bounces off the front and stays ahead of you */ roll = 0.55 * sin(a * 4.4 + 1.5); }
       else if (fly.how === 'miss' && a < 0.8) { const gap = fly.lock - G.o; aim.set(X(b.at) + fly.lock + (gap < 0 ? -1 : 1) * max(0, 2.75 - abs(gap)), 1.15, Z(b.at)); rate = 14; yaw = PI + a * 9; roll = 0.4 * sin(a * 20); }
       else { aim.set(X(max(b.at, G.run + 16)) + S * 26, 15, Z(max(b.at, G.run + 16))); rate = 1.7; yaw = S > 0 ? -PI / 2 : PI / 2; }
-    } else if (G.riding || !onward() || met.has(b)) { // it only wants a closer look at the dinosaur, or at an old friend
+    } else if (G.tall || !onward() || met.has(b)) { // it only wants a closer look at the dinosaur, or at an old friend
       fly.lock = null; fly.said = false; const k = smooth((26 - d) / 14); aim.set(X(b.at) + S * mix(6.6, 4.6, k) + 0.6 * sin(t * 3), 5 + 0.5 * k + 0.4 * sin(t * 2.3), Z(b.at + 1)); roll = 0.3 * k * sin(t * 7);
     } else if (tb > 2.5) aim.set(X(b.at) + S * (6.4 + 0.9 * sin(t * 0.9)), 5 + 0.45 * sin(t * 2), Z(b.at + 1));
     else if (tb > 0.95) { if (!fly.said) { fly.said = true; sound.zoom(); } const k = smooth((2.5 - tb) / 0.9); aim.set(X(b.at) + mix(S * 6.4, G.o * 0.7 + S * 1.6, k), 5.2 + 1.7 * k + 0.25 * sin(t * 9), Z(b.at + 1)); rate = 5; roll = 0.28 * k * sin(t * 13); pitch = -0.25 * k; } // up it goes, wriggling
@@ -58,7 +58,7 @@ export function buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next
     const D = g.dir, u = (G.run - g.at) * G.f, tb = -u / max(G.speed, 4); if (walk.f !== G.f && !(G.turn > 0)) { walk.f = G.f; if (abs(u) > 5) { walk.over = null; walk.t = 0; } } // coming back the other way: another bounce
     const i = GRUBS.indexOf(g); let v = 0; // o: how far across its nose has come, measured in the way it walks
     if (G.f < 0) v = u > 8 || walk.o > REACH + 0.4 ? 1.6 : 0; else if (u < -9) v = clamp((REACH - walk.o) / max(tb - 0.7, 0.15), 0, 2.4); else if (u > 8) v = 1.6; walk.o += v * dt;
-    if (walk.over === null && u > -4.6) { walk.over = !G.riding && D * G.o < walk.o + 2.0 && D * G.o > walk.o - 11; if (!walk.over) act.count('dodge'); }
+    if (walk.over === null && u > -4.6) { walk.over = !G.tall && D * G.o < walk.o + 2.0 && D * G.o > walk.o - 11; if (!walk.over) act.count('dodge'); }
     if (walk.over && walk.t === 0) { // up over its back: the nose lifts, then boing
       if (u < -2.2) { G.y = max(G.y, 0.75 * smooth((u + 4.6) / 2.4)); G.vy = 0; G.nose = 0.42; }
       else { walk.t = 0.001; G.y = max(G.y, 0.75); G.vy = 6.6; G.nose = 0; act.party(1.1); sound.boing(); sound.giggle(); act.count('bounce'); }
@@ -72,7 +72,7 @@ export function buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next
       shades.setMatrixAt(j, m4.compose(tmp.set(x - 0.35, 0.07, z - 0.2), q4.identity(), s4.set(j ? 2.5 : 2.9, 1, j ? 2.4 : 2.8)));
     }); for (const r of [...rows, shades]) r.instanceMatrix.needsUpdate = true;
     const wary = smooth((u + 24) / 12) * (u < 6 ? 1 : 0); head.rotation.y = -D * PI / 2 * (1 - wary) + -D * PI * 0.92 * wary; head.rotation.x = 0.10 * sin(t * 2.3) * moving; head.rotation.z = happy * 0.25 * sin(walk.t * 12); // it looks round at you
-    if (!G.riding || u < -3 || u > 3 || walk.t) return; walk.t = 0.001; sound.giggle(); // it likes dinosaurs
+    if (!G.tall || u < -3 || u > 3 || walk.t) return; walk.t = 0.001; sound.giggle(); // it likes dinosaurs
   }
 
   // ---------- butterflies ----------

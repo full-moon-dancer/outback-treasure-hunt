@@ -53,13 +53,14 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   function stepBeast(dt, t) {
     if (G.place > 1) { for (const b of BEASTS) { b.root.visible = false; for (const m of b.shades) m.visible = false; } spot.visible = false; bite = null; return; }
     const plant = G.place === 1, B = BEASTS[G.place], dino = B.root, dHead = B.head, { jaw, snack, bend } = B, other = BEASTS[1 - G.place]; other.root.visible = false; for (const m of other.shades) m.visible = false;
-    const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, seen())) : next(DINOS, 34); dino.visible = !!d && shows(d); const keen = !title && !G.riding && onward() && !(d && met.has(d));
+    const title = G.mode === 'title', d = title ? LAST[0].find((q) => inView(q.at - G.run, 80, seen())) : next(DINOS, 34); dino.visible = !!d && shows(d); const keen = !title && !G.tall && onward() && !(d && met.has(d));
     B.shades.forEach((m, i) => { m.visible = dino.visible && (plant || (d.side < 0 ? i === 0 : i === 1)); }); spot.visible = dino.visible; if (!dino.visible) { bite = null; return; }
     const S = d.side, bx = X(d.at) + S * 10.6, bz = Z(d.at + 2.6), cx = X(d.at); if (!bite || bite.d !== d) { bite = { d, t: 99, how: null, lock: null }; hp.set(cx + S * 6.5, 7.2, Z(d.at - 1)); snack.visible = false; }
     dino.position.set(bx, plant ? 0 : 0.06 * sin(t * 1.7), bz); dino.rotation.y = DINO_TURN[S > 0 ? 0 : 1]; B.shades.forEach((m) => { m.position.x = bx; m.position.z = bz; });
     const tb = (d.at + 1.3 - G.run) / max(G.speed, 4); act.mateHead(mateAt);
     let rate = 3, open = plant ? 0.16 + 0.14 * max(0, sin(t * 2.2)) : 0.08 + 0.05 * sin(t * 2), wag = plant ? 0.10 * sin(t * 1.6) : 0; aim.set(cx + S * (6.2 + 0.7 * sin(t * 0.9)), 7.1 + 0.35 * sin(t * 1.3), Z(d.at - 1)); eye.copy(mateAt);
-    if (!title && G.riding) { // two dinosaurs: it bends down to say hello, nose to nose, and watches its friend go by
+    if (!title && G.bot.up && tb < 0.45 && tb > -0.5 && !bite.high) { bite.high = true; act.five(S); act.treat(hp, 3); act.party(1.2); act.count('high5'); } // a high five for the robot
+    if (!title && G.tall) { // two dinosaurs: it bends down to say hello, nose to nose, and watches its friend go by
       const close = smooth((26 - (d.at - G.run)) / 14) * smooth((G.run - d.at + 24) / 6 + 1); if (tb < 2.6 && !bite.said) { bite.said = true; (plant ? sound.gulp : sound.moo)(); } eye.set(X(G.run + 3) + G.o, 4.0, Z(G.run + 3)); aim.lerp(tmp.set(cx + S * max(4.4, S * G.o + 2.6), 4.9 + 0.25 * sin(t * 5), Z(d.at - 1)), close); rate = 4.5; open += 0.3 * close * abs(sin(t * 6)); wag = 0.12 * close * sin(t * 7);
     } else if (!keen && !bite.how) { bite.lock = null; bite.said = false; if (!title && abs(d.at - G.run) < 30) { open += 0.12 * max(0, sin(t * 5)); wag += 0.10 * sin(t * 3); } } // an old friend
     else if (!bite.how) {
@@ -137,7 +138,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       k.f.visible = froth > 0.02; k.f.position.set(x, 0.06, Z(s)); k.f.rotation.y = k.turn; k.f.scale.set(froth * (1 + 0.08 * sin(t * 9)), froth * (1 + 0.25 * sin(t * 7 + j)), froth * (1 + 0.05 * sin(t * 8 + 1)));
       k.drip = (k.drip || 0) - dt; if (k.drip < 0 && k.y > -2.2) { k.drip = 0.07; act.drops(tmp.set(x + (random() - 0.5) * 1.4, 0.15, Z(s) + (random() - 0.5) * 0.5), 1, 1.6, true); }
       if (!title && !cut && !crossed.has(i) && onward() && G.run >= r.at - 0.25 && j === r.sharks - 1) { // is a fin right under us?
-        crossed.add(i); const hit = !full && G.run < r.at + 3 && sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.riding) { // (sharks leave dinosaurs alone)
+        crossed.add(i); const hit = !full && G.run < r.at + 3 && sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.tall) { // (sharks leave dinosaurs and robots alone)
           cut = { k: hit, t: 0 }; sound.saw(); act.slow(1.3, 2.4); G.shock = 2.6; act.count('cut'); } else act.count('swim');
       }
     });
@@ -194,7 +195,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     if (G.stage === 'go' && G.run >= CHEST_STOP - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
     let open = 0, y = 0, tilt = 0;
     if (G.stage === 'chest') { const w = chest.t % 1.5; y = w < 0.5 ? 0.45 * sin(w / 0.5 * PI) : 0; tilt = w < 0.5 ? 0.05 * sin(w * 38) : 0; open = w < 0.5 ? 0.12 * sin(w / 0.5 * PI) : 0; }
-    if (G.stage === 'open') { open = 1.95; if (chest.t > (wild3 ? 3.3 : 1.5)) { G.stage = 'end'; chest.t = 0; document.body.classList.remove('chest'); document.body.classList.add('end'); act.ended(); } }
+    if (G.stage === 'open') { open = 1.95; if (chest.t > (wild3 ? 3.3 : chest.show || 1.5)) { G.stage = 'end'; chest.t = 0; document.body.classList.remove('chest'); document.body.classList.add('end'); act.ended(); } }
     if (G.stage === 'end') open = 1.95; // wide open, waiting: dive in to the next place, or the same place again?
     if (G.stage === 'leap') { open = chest.t > DIVE + 0.05 ? 0 : 1.95; if (chest.t > DIVE * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > DIVE + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(wild3 ? 3 : 12, 5); } if (chest.t > DIVE + 1.4) { G.stage = 'gone'; return; } }
     if (chest.hopT < 0.45) { y = 0.7 * sin(chest.hopT / 0.45 * PI); tilt = 0.07 * sin(chest.hopT * 40); }
@@ -217,7 +218,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   let toss = null, held = 0, last = null; const palm = V(), was = V();
   const meal = () => { // what's hungry, if anything
     if (G.place > 1) return null;
-    if (!onward() || G.stage !== 'go' || (G.mode !== 'collect' && G.mode !== 'both') || G.riding || cut || toss) return null; const pace = max(G.speed, 4);
+    if (!onward() || G.stage !== 'go' || (G.mode !== 'collect' && G.mode !== 'both') || G.tall || cut || toss) return null; const pace = max(G.speed, 4);
     const d = bite && !bite.how && !met.has(bite.d) && BEASTS[G.place].root.visible ? bite.d : null, tb = d ? (d.at + 1.3 - G.run) / pace : 9; if (tb < SOON && tb > 0.10) return { food: 'snag', long: min(0.55, max(0.12, tb * 0.7)), who: d };
     if (G.place) { const b = critters.hungry(SOON); return b ? { food: 'flower', long: 0.5, who: b } : null; }
     const r = RIVERS.find((q) => G.run < q.at), left = r ? (r.at - G.run) / pace : 9; return r && !met.has(r) && left < SOON + 0.4 && left > 0.35 ? { food: 'fish', long: 0.75, who: r } : null;
@@ -244,7 +245,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       if (pointed) { const h = hatAt(); if (h < 0) return true; shop.pick = h; } const n = min(PRICE, saved.coins);
       shop.done = 0; flying.geometry = geo[hats[shop.pick].n]; act.pay(n, tmp.set(stall.position.x, 2.4, stall.position.z)); sound.pay(n); act.price(0); return true;
     }
-    if (G.stage === 'chest' && chest.t > 0.4) { G.stage = 'open'; chest.t = 0; chest.vl = 6; sound.creak(); sound.sparkle(); sound.hooray(); bloom(G.place === 2 ? FLOCK : PER * 3, 6); act.burst(tmp.set(X(END), 2.6 + G.high, Z(END)), 26, 6); act.party(2); return true; }
+    if (G.stage === 'chest' && chest.t > 0.4) { G.stage = 'open'; chest.t = 0; chest.vl = 6; sound.creak(); sound.sparkle(); if (G.place === 3) chest.show = act.reveal(); else sound.hooray(); bloom(G.place === 2 ? FLOCK : PER * 3, 6); act.burst(tmp.set(X(END), 2.6 + G.high, Z(END)), 26, 6); if (G.place !== 3) act.party(2); return true; }
     if (G.stage === 'open') calm = 0; return G.stage !== 'go';
   }
 
@@ -274,7 +275,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     step(dt, t) { tick = dt; stepFood(dt, t); stepBeast(dt, t); if (G.place === 1) critters.step(dt, t); if (G.place === 2) wild.step(dt, t); if (G.place === 3) flock.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
     leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'gone' ? 1 : -1; },
     get choosing() { return G.stage === 'end' && chest.t > 0.4 && calm > 0.7; }, poke() { calm = 0; }, // the two buttons are up, and nobody is just hammering the button
-    dive() { if (!this.choosing) return; G.stage = 'leap'; chest.t = 0; document.body.classList.remove('end'); document.body.classList.add('chest'); sound.whee(); },
+    dive() { if (!this.choosing) return; G.stage = 'leap'; chest.t = 0; act.fold(); document.body.classList.remove('end'); document.body.classList.add('chest'); sound.whee(); },
     // where a special moment wants the camera: position and what to look at
     camera(pos, look) {
       if (shop) { pos.set(SX(shop.q) + 5.9, 3.1, Z(shop.q.at) + 7.6); look.set(SX(shop.q) + 6.5, 1.95, Z(shop.q.at)); return true; }

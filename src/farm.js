@@ -12,6 +12,7 @@ const { sin, cos, abs, min, max, floor, ceil, PI, hypot } = Math, TAU = 2 * PI, 
 export const GATE = 44, SHED = 122, POST = 232, BIG = { at: 570, lane: 1 }, MOBS = [{ at: 412, lane: 1 }, { at: 846, lane: 1 }], RIDES = [{ at: 465, lane: -1 }, { at: 825, lane: -1 }], GUSTS = [{ at: 555, lane: -1 }, { at: 655, lane: 1 }];
 export const COUNTERS = [{ at: 76 }, { at: 735, lane: -1 }, { at: 748, lane: 1 }]; // the hat stalls
 export const ROOS = [{ at: 172 }, { at: 512, lane: -1 }, { at: 690, lane: -1 }, { at: 482, lane: 1 }, { at: 800, lane: 1 }, { at: 1042 }]; // where a kangaroo might come bounding across
+export const BOUNCE = 300, COW = 698, TRACTOR = { from: 886, to: 1030, off: 7.6 }; // sheep on hay bales, a cow in the sky, and somebody on a tractor
 export const HOPS = [375, 645]; // hilltops where the wheels leave the ground
 const TURF = hex('#83b84a'), ROADS = [TURF, hex('#b3835a'), hex('#9a6c48'), hex('#c99c6e')], TONES = ['#83b84a', '#9cc957', '#74a944', '#adcf62', '#8fbf4e'].map(hex), OUT = [112, 96, 80, 66, 54, 44, 35, 27, 20, 14, 8.5], EDGE = ROAD + 0.16, INNER = 7;
 const PROFILE = roadCols(ROADS), across = (o) => { // how high the road's clay is, how it slopes, and its colour, this far from the middle of it

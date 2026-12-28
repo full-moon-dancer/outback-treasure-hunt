@@ -6,6 +6,10 @@ There are four places, each with a hat stall and a treasure chest. The desert ha
 
 Every twenty coins, the jar bursts into a present that decorates the ute, and starts again from nothing. Every trip begins with a bare ute, so the presents are there to be won again. Everything that's picked up is also saved as spending money, a hundred coins at most, for hats, costumes and paint.
 
+The four small pictures on the start screen go straight to any of the places.
+
+A golden key jumps out of the farm's treasure chest and winds up the ute, which unfolds into a robot: the cab is its chest, with the driver still inside, the tray splits into its legs, and the wheels become roller skates. From then on, whoever steers can press the button to make the ute stand up, and press again to make it leap. It skates for a while, leaps rivers by itself, folds back into a ute, and is wound up again as they drive.
+
 At each treasure chest there are two buttons: Next dives through the chest to the next place, with the presents still on the ute, and Again starts the same place over. The last chest leads back round to the first place.
 
 Drivers can turn round and go back for coins they missed: hold the stick back, press down on the remote, or click the U-turn picture. The same again carries on, and the ute turns back by itself once there's nothing left to fetch.

@@ -4,6 +4,7 @@ import { EXTRA, extras } from './extras.mjs';
 import { GARDEN_CLAY, garden } from './garden.mjs';
 import { JUNGLE_CLAY, jungle } from './jungle.mjs';
 import { FARM_CLAY, farm } from './farm.mjs';
+import { robot } from './robot.mjs';
 import { readFileSync } from 'fs';
 import { LETTERS } from './words.mjs';
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, mirrorX, squash, noise } from './sdf.mjs';
@@ -356,6 +357,7 @@ const dressing = wardrobe({ part, mir, pottery, c3 });
 const more = extras({ part, mir, c3, grown, dino: { plump, patches, skinned, BODY_SPOTS } });
 const green = garden({ part, mir, c3, patches });
 const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches, plump, board });
+const bot = robot({ part, mir, ute });
 export const GARDEN = green.models, JUNGLE = wild.models, FARM = country.models;
 // name -> how to make it, and what else is around it to cast soft shading on it
 export const MODELS = {
@@ -367,7 +369,7 @@ export const MODELS = {
   face: { parts: head, near: () => dressing.neck, evenSun: true },
   arm: { parts: arm, near: () => [], evenSun: true },
   hatBush: { parts: hatBush, near: () => [egg([0, 0.3, 0], [0.34, 0.32, 0.32])], evenSun: true }, hatCap: { parts: hatCap, evenSun: true }, hatPink: { parts: hatPink, evenSun: true },
-  ...dressing.models, ...more.models,
+  ...dressing.models, ...more.models, ...bot.models,
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
   shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
@@ -393,8 +395,8 @@ export const ICONS = {
 // soft shadows on the ground: name -> [half width, half length] of the patch
 export const SHADOWS = { ute: 5.2, gum1: 11, gum2: 11, gum3: 8, spinifex: 1.7, rock1: 1.9, rock2: 1.9, mound: 3.4, dune: 14 };
 export const DINO_TURN = [Math.atan2(1, -0.55), Math.atan2(-1, -0.55)]; // standing on the right, or the left, of the road
-export const BIG_SHADOWS = { dinoRight: 12, dinoLeft: 12, stall: 6, chest: 4, ride: 5.2 };
-export const bigShadowCasters = { dinoRight: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[0])), dinoLeft: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[1])), stall: () => stall().map((p) => p.shape), ride: more.rideShadow, chest: () => [...chestBase().map((p) => p.shape), box([0, 1.7, 0], [1.55, 0.4, 0.9], 0.3)] };
+export const BIG_SHADOWS = { dinoRight: 12, dinoLeft: 12, stall: 6, chest: 4, ride: 5.2, robot: 7.5 };
+export const bigShadowCasters = { dinoRight: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[0])), dinoLeft: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[1])), stall: () => stall().map((p) => p.shape), ride: more.rideShadow, robot: bot.shadow, chest: () => [...chestBase().map((p) => p.shape), box([0, 1.7, 0], [1.55, 0.4, 0.9], 0.3)] };
 const shadowPerson = () => [drum(1, [0, 1.52, 0], 0.56, 0.05, 0.04), ball([0, 1.3, 0], 0.33), limb([0, 0.5, 0], [0, 0.9, 0], 0.3, 0.22), ...mir(0.14).map((x) => limb([x, 0.1, 0], [x, 0.4, 0], 0.14)), limb([0.25, 0.9, 0], [0.6, 1.15, -0.3], 0.09), limb([-0.25, 0.9, 0], [-0.65, 0.65, 0], 0.09)].map((s) => move(s, TRAY_SPOT));
 export const uteShadowCasters = () => [...ute().map((p) => p.shape), ...shadowPerson(), ...wheelAt.flatMap((w) => at(wheel(), w))];
 

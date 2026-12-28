@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, shared } from './clay.js';
 import { LIGHT, FARM_SHADOWS } from './baked.js';
 import { LOOP, CHEST } from './world.js';
-import { GATE, SHED, POST, BIG, MOBS, RIDES, GUSTS, HOPS, ROOS, taken } from './farm.js';
+import { GATE, SHED, POST, BIG, MOBS, RIDES, GUSTS, HOPS, ROOS, BOUNCE, COW, TRACTOR, taken } from './farm.js';
 import { fork, gap, mid, laneX, hill, hillAt } from './hills.js';
 import * as sound from './sound.js';
 
@@ -52,7 +52,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
   function stepShed(dt) {
     const d = SHED - G.run, on = shown(SHED), lod = abs(d) < 62 ? 0 : abs(d) < 150 ? 1 : 2; sheds.forEach((m, i) => { m.visible = on && i === lod; m.position.set(mid(SHED), 0, Z(SHED)); }); shedShade.visible = on; shedShade.position.set(mid(SHED), 0.06, Z(SHED)); if (!on || !onward()) return;
     if (!shorn.cut && d < 11 && d > 0) { shorn.cut = true; sound.shears(); } if (shorn.cut && !shorn.done && d > -8) { if (random() < dt * 26) fluff(1, X(G.run) + G.o + (random() - 0.5) * 3, 1.2 + random() * 2.4, Z(G.run + 2), 1, 2.4); }
-    if (!shorn.done && d < 0.5 && d > -20) { shorn.done = true; if (!G.riding) { act.wool(true); act.party(1.5); act.count('woolly'); } fluff(24, X(G.run) + G.o, 2, Z(G.run), 2.6, 4.4, -G.speed * 0.6); sound.baa(0.75, 1); }
+    if (!shorn.done && d < 0.5 && d > -20) { shorn.done = true; if (!G.tall) { act.wool(true); act.party(1.5); act.count('woolly'); } fluff(24, X(G.run) + G.o, 2, Z(G.run), 2.6, 4.4, -G.speed * 0.6); sound.baa(0.75, 1); }
   }
 
   // ---------- a mob of sheep on the road ---------- whistle, and they line up and leap over the ute, one by one, like counting sheep
@@ -62,7 +62,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     if (!mob || mob.q !== q) mob = { q, how: null, wait: 0, said: false, crew: Array.from({ length: CREW }, (_, i) => ({ i, run: q.at - 11 + i * 3.1, o: -10.6 - 2.4 * odd(i, 1), y: 0, t: -1, done: false, yaw: 0, paid: false })) };
     const live = mine(q) && fork.lane && onward() && !met.has(q), d = q.at - G.run; if (live && d < 74 && !mob.said) { mob.said = true; sound.baa(0.8, 0.9); sound.baa(1.1, 0.7, 0.25); }
     if (live && !mob.how) { if (!job() && d < 30) whistle(); else if (G.speed < 1.2 && d < 22) { mob.wait += dt; if (mob.wait > 3.2) { mob.how = 'shoo'; met.add(q); sound.horn(); act.count('shoo'); } } }
-    if (mob.how === 'leap' && d < -16) met.add(q); const H = G.riding ? 7.6 : 5.0;
+    if (mob.how === 'leap' && d < -16) met.add(q); const H = G.tall ? 7.6 : 5.0;
     for (const b of mob.crew) {
       const ox = LX(q) - mid(q.at), x = () => mid(b.run) + (q.lane * gap(b.run)) + b.o, z = Z(b.run); let to = b.o, v = 5.2, pitch = 0, squash = 0, yaw = PI / 2 * 0.2 * (b.i % 3 - 1), moving = 0;
       if (b.t >= 0) { // up and over
@@ -91,11 +91,40 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
       const dir = r.dir || -q.side, there = r.o * dir > 13.5; if (v && !there) { const T = r.how === 'over' ? 0.95 : r.how === 'away' ? 0.72 : STRIDE; r.hop += dt / T; r.o += dir * v * dt; r.y = high * 4 * r.hop * (1 - r.hop); face = dir > 0 ? -PI / 2 : PI / 2; if (r.hop >= 1) { r.hop = 0; r.y = 0; r.land = 0; if (abs(d) < 40) sound.hop(); if (r.how !== 'go') r.how = 'away'; } }
       else if (r.hop > 0) { r.hop = min(1, r.hop + dt / STRIDE); r.y = high * 4 * r.hop * (1 - r.hop); if (r.hop >= 1) { r.hop = 0; r.land = 0; } } else { r.y = 0; if (r.how === 'stare') face = PI; else if (there) face = dir > 0 ? -2.4 : 2.4; }
       // bump! A big soft kangaroo, and the ute bounces back
-      const gapO = r.o - G.o; if (live && r.how && r.how !== 'away' && r.how !== 'over' && !G.riding && r.y < 2 && d > 0.5 && d < 4.4 && abs(gapO) < 1.95) { met.add(q); r.how = 'over'; r.hop = 0.02; r.dir = gapO < 0 ? -1 : 1; act.bump(); act.spill(); sound.giggle(0.4); act.count('roo'); } else if (live && r.how && d < 0.4) { met.add(q); act.count('rooPast'); }
+      const gapO = r.o - G.o; if (live && r.how && r.how !== 'away' && r.how !== 'over' && !G.tall && r.y < 2 && d > 0.5 && d < 4.4 && abs(gapO) < 1.95) { met.add(q); r.how = 'over'; r.hop = 0.02; r.dir = gapO < 0 ? -1 : 1; act.bump(); act.spill(); sound.giggle(0.4); act.count('roo'); } else if (live && r.how && d < 0.4) { met.add(q); act.count('rooPast'); }
       r.land += dt; r.yaw += atan2(sin(face - r.yaw), cos(face - r.yaw)) * ease(10, dt); const k = r.hop, up = k > 0 ? sin(k * PI) : 0, sq = 0.16 * exp(-r.land * 7) * cos(r.land * 22), x = LX(q) + r.o, z = Z(q.at); r.g.position.set(x, r.y, z); r.g.rotation.y = r.yaw; r.g.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
       r.body.rotation.x = -0.42 * up + 0.03 * sin(t * 1.7); r.legs.rotation.x = k > 0 ? (k < 0.6 ? -1.0 * sin(k / 0.6 * PI * 0.5) : mix(-1.0, 0.45, (k - 0.6) / 0.4)) + 0.42 * up : 0; r.tail.rotation.x = k > 0 ? -0.45 * up + 0.42 * up : 0; const h = r.y / LIGHT[1] * 0.7; r.sh.position.set(x - LIGHT[0] * h, 0.06, z - LIGHT[2] * h); r.sh.scale.set(2.9 + r.y * 0.2, 1, 2.9 + r.y * 0.2);
     }
   }
+  // ---------- silly things on the quiet stretches ---------- sheep doing somersaults on hay bales
+  const side = () => fork.lane || 1, tops = [], bales = ['bale', 'baleFar'].map((n) => { const g = geometry(M[n]); g.computeBoundingBox(); tops.push(g.boundingBox.max.y); return many(g, wood, 3); }), pals = [0, 1, 2].map((i) => ({ k: i * 0.37, n: i, land: 9 })); let cheered = false;
+  function stepBounce(dt, t) {
+    const on = shown(BOUNCE) && fork.on, d = BOUNCE - G.run, far = abs(d) > 60 ? 1 : 0; bales.forEach((m, i) => { m.visible = on && i === far; }); if (!on) return;
+    pals.forEach((b, i) => { const run = BOUNCE + (i - 1) * 3.9, u = side() * (gap(run) + 8.5), x = mid(run) + u, z = Z(run), high = 2.6 + 0.7 * odd(b.n, 2); b.k += dt / (0.92 + 0.10 * high); b.land += dt; if (b.k >= 1) { b.k -= 1; b.n++; b.land = 0; if (abs(d) < 26 && !i) sound.boing(); }
+      const sq = exp(-b.land * 7), y = tops[0] * (1 - 0.26 * sq * cos(b.land * 16)) - 0.06 + high * 4 * b.k * (1 - b.k), flip = b.n % 2 ? TAU * smooth((b.k - 0.12) / 0.76) : 0, yaw = side() * 0.9 + 0.7 * sin(b.n * 2.1 + i), C = 0.95; put(bales[far], i, x, 0, z, 1.05 * (1 + 0.10 * sq), 1 - 0.26 * sq * cos(b.land * 16), 1.05 * (1 + 0.10 * sq), 0, 0.5 + i * 0.4);
+      const p = flip + 0.1 * sin(b.k * TAU), s = C * sin(p); sheep(x - s * sin(yaw), y + C - C * cos(p), z - s * cos(yaw), yaw, { pitch: p, squash: b.land < 0.4 ? 0.22 * sq * cos(b.land * 22) : 0, k: 1 }); put(dark, shades++, x, 0.05, z, 3.1, 1, 3.1); });
+    bales[far].instanceMatrix.needsUpdate = true; if (!cheered && onward() && d < 3) { cheered = true; act.treat(aim.set(LX({ at: BOUNCE, lane: fork.lane }) + side() * 8, 4.5, Z(BOUNCE)), 2); act.party(1.1); sound.baa(1.15, 0.8); sound.giggle(0.3); act.count('bales'); }
+  }
+  // a cow drifts across the sky, under a bunch of balloons, and doesn't seem to mind
+  const daisy = group(), cows = ['cow', 'cowFar', 'cowDot'].map((n) => mesh(n, soft, daisy)), loons = [[0, 0.1, 0], [0.12, 1.3, 2.4], [-0.1, 0.8, 4.4]].flatMap(([x, z, r], i) => ['balloons', 'bunchFar'].map((n) => { const m = mesh(n, soft, daisy); m.position.set(x, 2.2, z - 0.5); m.scale.setScalar(1.75); m.rotation.y = r; m.i = i; m.far = n === 'bunchFar'; return m; })); let mooed = 0; daisy.rotation.order = 'YXZ';
+  function stepCow(t) {
+    const d = COW - G.run, on = daisy.visible = shown(COW) && fork.on && !!fork.lane; if (!on) return; const x = mid(COW) + fork.lane * gap(COW) - 7.4 - clamp(d, -40, 110) * 0.10 + 0.9 * sin(t * 0.37), y = 5.6 + 0.6 * sin(t * 0.8), z = Z(COW), lod = abs(d) < 26 ? 0 : abs(d) < 80 ? 1 : 2; cows.forEach((m, i) => { m.visible = i === lod; }); daisy.position.set(x, y, z); daisy.rotation.set(0.10 * sin(t * 0.9), -1.15 + 0.25 * sin(t * 0.31), 0.13 * sin(t * 0.7)); for (const m of loons) { m.visible = m.far === abs(d) > 34; m.rotation.z = 0.06 * sin(t * 1.3 + m.i * 2) - 0.08 * sin(t * 0.7); }
+    put(dark, shades++, x - LIGHT[0] * 4, 0.05, z - LIGHT[2] * 4, 4.6, 1, 4.6); if (onward() && d < 48 && mooed < 1) { mooed = 1; sound.cow(0.85, 0.8); } if (onward() && d < 5 && mooed < 2) { mooed = 2; sound.cow(1.2, 0.9); act.treat(aim.set(x, y + 0.6, z), 3); act.party(1.1); act.count('daisy'); }
+  }
+  // and a sheep on a little red tractor chugs along beside the ute, spilling coins from its cart. It never minds waiting, and there's no winning or losing
+  const rig = group(), LODS = ['', 'Far'], bodies3 = LODS.map((f) => mesh('tractor' + f, soft, rig)), trail = group(rig), carts = LODS.map((f) => mesh('cart' + f, soft, trail)), chauffeur = group(rig), farmers = LODS.map((f) => mesh('farmer' + f, soft, chauffeur)), HITCH = 1.28; rig.rotation.order = 'YXZ'; trail.position.set(0, 0, HITCH); for (const m of carts) m.position.z = -HITCH; chauffeur.position.set(0, 0.98, 0.62);
+  const tyres = [[-0.80, 0.80, 0.52, 1.54], [0.80, 0.80, 0.52, 1.54], [-0.66, 0.42, -1.32, 0.80], [0.66, 0.42, -1.32, 0.80]].map(([x, y, z, k]) => { const m = mesh('wheel', soft, rig); m.position.set(x, y, z); m.scale.setScalar(k); m.k = k; return m; }).concat([-0.90, 0.90].map((x) => { const m = mesh('wheel', soft, trail); m.position.set(x, 0.46, 2.45 - HITCH); m.scale.setScalar(0.88); m.k = 0.88; return m; })); let farm = { run: TRACTOR.from, v: 0, next: 0, left: 7, rear: 9, beat: 0, roll: 0, met: false, bye: false };
+  function stepTractor(dt, t) {
+    const f = farm, d = f.run - G.run, on = rig.visible = shown(f.run) && fork.on && !!fork.lane; if (!on) return; const go = onward() && G.stage === 'go' && d < 34 && d > -6 && f.run < TRACTOR.to - 0.3; let v = go ? clamp(G.speed + (9.5 - d) * 0.9, d > 14 ? 3.5 : 0, 19) : 0; v = min(v, (TRACTOR.to - f.run) * 1.3); f.v += (v - f.v) * ease(v > f.v ? 2.2 : 4, dt); f.run += max(0, f.v) * dt; f.rear += dt;
+    const at = (r) => mid(r) + fork.lane * (gap(r) + TRACTOR.off + 0.35 * sin(r * 0.16)), x = at(f.run), yaw = atan2(-(at(f.run + 1.5) - at(f.run - 1.5)), 3), k = min(1, f.v / 9), up = f.rear < 1.3 ? 0.42 * sin(min(1, f.rear / 1.3) * PI) : 0, near = abs(d) < 34 ? 0 : 1, jig = abs(sin(t * 13)) * 0.05 * k + (f.v < 1 && abs(d) < 30 ? 0.12 * abs(sin(t * 6)) : 0);
+    rig.position.set(x, 0.80 * (1 - cos(up)) + 0.03 * k * sin(t * 29) - 0.02, Z(f.run)); rig.rotation.set(up, yaw, 0.03 * k * sin(t * 11)); trail.rotation.x = -up + 0.02 * k * sin(t * 9); trail.rotation.y = 0.5 * (atan2(-(at(f.run - 1.4) - at(f.run - 4.4)), 3) - yaw); chauffeur.position.y = 0.98 + jig; chauffeur.rotation.y = f.v < 1 && abs(d) < 30 ? 0.3 * sin(t * 1.4) : 0; for (const l of [bodies3, carts, farmers]) l.forEach((m, i) => { m.visible = i === near; });
+    f.roll -= f.v * dt; for (const m of tyres) { m.visible = !near; m.rotation.x = f.roll / (0.52 * m.k); } for (const [back, w] of [[0, 4.0], [2.5, 3.2]]) put(dark, shades++, x - LIGHT[0] * 0.6 + sin(yaw) * back, 0.05, Z(f.run) - LIGHT[2] * 0.6 + cos(yaw) * back, w, 1, w * 1.1);
+    if (f.v > 1 && abs(d) < 45) { f.beat += dt * (5 + f.v * 0.35); if (f.beat >= 1) { f.beat -= 1; f.n = (f.n || 0) + 1; sound.chug(f.n); if (f.n % 4 === 0) act.puffs(aim.set(x, 0, Z(f.run) + 1), 1); } } if (!go) return;
+    if (!f.met && d < 20) { f.met = true; sound.toot(); sound.baa(1.1, 0.7, 0.5); act.count('tractor'); } if (f.met && !job() && f.rear > 9 && f.run > (TRACTOR.from + TRACTOR.to) / 2 && !f.tooted) wheelie();
+    if ((f.next -= dt) < 0 && d < 15 && f.left > 0 && f.v > 3) { f.left--; f.next = 0.95; act.treat(aim.set(x + sin(yaw) * 2.4, 1.7, Z(f.run) + 2.4), 1); sound.pop(); act.count('spill2'); }
+  }
+  const wheelie = () => { farm.tooted = true; farm.rear = 0; sound.toot(); sound.baa(1.3, 0.8, 0.4); act.party(1.2); act.treat(aim.set(X(farm.run), 2.6, Z(farm.run)), 2); act.count('wheelie'); };
+
   const crossing = () => roos.find((r) => r.q && mine(r.q) && onward() && !met.has(r.q) && (r.how === 'go' || r.how === 'stare') && r.q.at - G.run > 3 && (r.q.at - G.run) / pace() < 1.9 && abs(r.o) < 6);
 
   // ---------- the sheep as big as a hill ---------- it stands right across the road, and they drive under its tummy
@@ -119,10 +148,10 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     else if (fork.lane !== q.lane) wheel.a = (wheel.a + dt * 0.45) % TAU; // nobody can get on, so round it goes
     else if (left < -5.5 || left > 9 || !wheel.done) wheel.a += (PI - wheel.a) * ease(1.8, dt); // out of the way: straight up
     const a = wheel.a, dx = x, dy = up + HUB - L * cos(a), dz = z - L * sin(a); tower.position.set(x - SIDE, up, z); tower.rotation.y = PI / 2; fan.position.set(x - SIDE + 6.0, up + HUB, z); fan.rotation.set(0, PI / 2, PI + a); dish.position.set(dx, dy, dz); dish.rotation.set(0.04 * sin(t * 2.3), a, 0.05 * sin(t * 1.7) * (wheel.t >= 0 ? 1 : 0.3)); towerShade.position.set(x - SIDE, 0.06, z); const h = dy - up - 0.4; dishShade.position.set(dx - LIGHT[0] * h * 0.35, 0.07, dz - LIGHT[2] * h * 0.35); dishShade.scale.set(7.2 + h * 0.05, 1, 7.2 + h * 0.05);
-    prize.visible = !met.has(q) && fork.lane === q.lane && !G.riding; COINS.forEach((c, i) => { const b = c * PI / 180, gone = i < wheel.got; put(prize, i, x, up + HUB - (L - 4.6) * cos(b), z - (L - 4.6) * sin(b), gone ? 0 : 1.1, undefined, undefined, 0, t * 2 + i); }); prize.instanceMatrix.needsUpdate = true;
+    prize.visible = !met.has(q) && fork.lane === q.lane && !G.tall; COINS.forEach((c, i) => { const b = c * PI / 180, gone = i < wheel.got; put(prize, i, x, up + HUB - (L - 4.6) * cos(b), z - (L - 4.6) * sin(b), gone ? 0 : 1.1, undefined, undefined, 0, t * 2 + i); }); prize.instanceMatrix.needsUpdate = true;
     if (mine(q) && fork.lane && (wheel.t >= 0 || wheel.done || live) && abs(left) < 6) fly = { y: wheel.t >= 0 ? L * (1 - cos(a)) + LIP : LIP * smooth((4.9 - abs(left)) / 1.3), z: wheel.t >= 0 ? -L * sin(a) : 0, on: wheel.t >= 0 }; G.fly = fly;
   }
-  const ready = (q) => mine(q) && !!fork.lane && onward() && !G.riding && !met.has(q) && G.stage === 'go';
+  const ready = (q) => mine(q) && !!fork.lane && onward() && !G.tall && !met.has(q) && G.stage === 'go';
 
   // ---------- a great gust of wind ---------- off comes the wool. And the hat, unless somebody holds on to it
   const puff = group(), curls = [[-1.1, 0.9, 1.0], [1.2, 0.5, 0.85], [0.1, -0.6, 1.1], [0.2, 1.9, 0.7]].map(([x, y, k]) => { const m = mesh('curl', clay({ lump: 0.4, freq: 0.6, round: true, glow: 0.16, stiff: true }), puff); m.position.set(x, y, 0); m.scale.setScalar(k); return m; }), gustShade = mesh(flat, shadowMaterial(blob, 0.7)); gustShade.renderOrder = -3; gustShade.position.y = 0.07;
@@ -134,7 +163,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
       const tb = (q.at - G.run) / pace(), live = onward() && !b.how && !met.has(q); if (live) {
         if (tb < 3.6 && b.n < 1) { b.n = 1; b.big = 0.55; sound.gust(0.5, 2.6); } if (tb < 1.6 && b.n === 1) { b.n = 2; b.big = 1.7; b.t = 0; b.lock = clamp(G.o + G.vo * 0.15, -6, 6); sound.gust(1, 2.0); }
         if (b.n === 2 && tb < 0.02) { met.add(q); act.mateHead(aim); const near = abs(G.o - b.lock) < 2.9, wool = act.woolly(); if (wool) { act.wool(false); fluff(46, X(G.run) + G.o, 2.0, Z(G.run), 3.2, 4.6, 9); sound.pop(); act.count('fleeced'); }
-          b.how = G.riding ? 'pass' : b.held ? 'held' : near ? 'blown' : 'miss'; if (b.how === 'held') { act.treat(aim.setY(aim.y + 0.8), 3); act.party(1.2); sound.giggle(); act.count('held'); } else if (b.how === 'blown') { G.shock = 1.3; act.slow(5.5, 0.9); sound.oops(); if (G.hat) { hat.geometry = geo[G.hat]; Object.assign(lost, { t: 0, x: aim.x, y: aim.y, z: aim.z, s: G.o > 0 ? -1 : 1 }); G.hat = null; G.lost = true; act.count('hat'); } } else act.count('miss'); }
+          b.how = G.tall ? 'pass' : b.held ? 'held' : near ? 'blown' : 'miss'; if (b.how === 'held') { act.treat(aim.setY(aim.y + 0.8), 3); act.party(1.2); sound.giggle(); act.count('held'); } else if (b.how === 'blown') { G.shock = 1.3; act.slow(5.5, 0.9); sound.oops(); if (G.hat) { hat.geometry = geo[G.hat]; Object.assign(lost, { t: 0, x: aim.x, y: aim.y, z: aim.z, s: G.o > 0 ? -1 : 1 }); G.hat = null; G.lost = true; act.count('hat'); } } else act.count('miss'); }
       } else if (!b.how) { b.n = 0; b.big = 0; }
       if (b.n === 2) { b.t += dt; b.big = 1.7 * exp(-max(0, b.t - 1.7) * 2.2); if (b.t < 2.2 && random() < dt * 14) fluff(1, X(G.run + 20 + random() * 20) + (random() - 0.5) * 22, 1 + random() * 4, Z(G.run + 24 + random() * 14), 1, 1.2, 26 + random() * 10); const d = b.how ? b.d0 = (b.d0 ?? 0) - dt * 34 : tb * (pace() + 22); puff.visible = gustShade.visible = d > -22 && d < 60; const s = G.run + d, k = min(1, b.t * 5); puff.position.set(X(s) + b.lock, 1.75 + 0.15 * sin(t * 17), Z(s)); puff.scale.setScalar(1.3 * k); curls.forEach((c, i) => { c.rotation.z = -t * (9 + i * 2) + i; }); gustShade.position.x = puff.position.x; gustShade.position.z = puff.position.z; gustShade.scale.set(5 * k, 1, 3.4 * k); if (random() < dt * 20) fluff(1, puff.position.x, 1.6, puff.position.z, 3, 2, 18); }
       to = max(to, b.big * (1 + 0.12 * sin(t * 11)));
@@ -149,23 +178,24 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
   function meal() {
     if (!onward() || G.stage !== 'go' || !job()) return null;
     if (mob && !mob.how && mine(mob.q) && fork.lane && !met.has(mob.q)) { const d = mob.q.at - G.run; if (d < 44 && d > 8) return { kind: 'whistle' }; }
+    if (farm.met && !farm.tooted && farm.v > 3 && abs(farm.run - G.run) < 16) return { kind: 'toot' };
     if (crossing()) return { kind: 'horn' }; // toot, and it jumps right out of the way
     if (!huge.tickle && mine(BIG) && fork.lane && !met.has(BIG)) { const tb = (BIG.at - G.run) / pace(); if (tb < 1.9 && tb > 0.1) return { kind: 'tickle', tb }; }
-    if (blow && !blow.how && !blow.held && blow.n > 0 && !G.riding && !met.has(blow.q)) return { kind: 'hold' }; return null;
+    if (blow && !blow.how && !blow.held && blow.n > 0 && !G.tall && !met.has(blow.q)) return { kind: 'hold' }; return null;
   }
-  function press() { const m = meal(); if (!m) return false; act.count('fed'); if (m.kind === 'whistle') whistle(); else if (m.kind === 'horn') { const r = crossing(); met.add(r.q); r.how = 'over'; r.hop = max(r.hop, 0.02); r.dir = r.o - G.o < 0 ? -1 : 1; sound.horn(); act.party(1); act.treat(aim.set(LX(r.q) + r.o, 2.4, Z(r.q.at)), 2); act.count('toot'); } else if (m.kind === 'tickle') { huge.tickle = true; act.leap(max(0.1, m.tb)); } else { blow.held = true; sound.gulp(); } return m.kind; }
+  function press() { const m = meal(); if (!m) return false; act.count('fed'); if (m.kind === 'whistle') whistle(); else if (m.kind === 'toot') { sound.horn(); wheelie(); } else if (m.kind === 'horn') { const r = crossing(); met.add(r.q); r.how = 'over'; r.hop = max(r.hop, 0.02); r.dir = r.o - G.o < 0 ? -1 : 1; sound.horn(); act.party(1); act.treat(aim.set(LX(r.q) + r.o, 2.4, Z(r.q.at)), 2); act.count('toot'); } else if (m.kind === 'tickle') { huge.tickle = true; act.leap(max(0.1, m.tb)); } else { blow.held = true; sound.gulp(); } return m.kind; }
 
   const riding = () => wheel.t >= 0, look = { on: false, p: V(), l: V() };
   return {
-    root, meal, press, step(dt, t) { count.fill(0); shades = 0; stepSigns(t); stepShed(dt); stepMob(dt, t); stepRoos(dt, t); stepBig(dt, t); stepRide(dt, t); stepGust(dt, t); stepHops(); stepFriends(dt, t); stepTufts(dt); PENS.forEach((m, i) => { m.count = count[i]; m.visible = count[i] > 0; m.instanceMatrix.needsUpdate = true; }); dark.count = shades; dark.instanceMatrix.needsUpdate = true; },
-    fresh() { root.visible = G.place === 3; mob = blow = hopped = null; plan(); for (const r of roos) r.q = null; huge = { shake: 9, said: false, tickle: false }; wheel = { q: null, a: 0, t: -1, got: 0 }; shorn = { cut: false, done: false }; lost.t = 9; hat.visible = false; air = 0; G.fly = null; act.wool(false); for (const l of tufts) l.t = 9; if (G.place === 3) shared.uHeave.value.set(0, 0, 0, 0); else sound.wind(0); },
+    root, meal, press, step(dt, t) { count.fill(0); shades = 0; stepSigns(t); stepShed(dt); stepMob(dt, t); stepRoos(dt, t); stepBounce(dt, t); stepCow(t); stepTractor(dt, t); stepBig(dt, t); stepRide(dt, t); stepGust(dt, t); stepHops(); stepFriends(dt, t); stepTufts(dt); PENS.forEach((m, i) => { m.count = count[i]; m.visible = count[i] > 0; m.instanceMatrix.needsUpdate = true; }); dark.count = shades; dark.visible = shades > 0; dark.instanceMatrix.needsUpdate = true; },
+    fresh() { root.visible = G.place === 3; mob = blow = hopped = null; plan(); for (const r of roos) r.q = null; cheered = false; mooed = 0; farm = { run: TRACTOR.from, v: 0, next: 0, left: 7, rear: 9.5, beat: 0, roll: 0, met: false }; huge = { shake: 9, said: false, tickle: false }; wheel = { q: null, a: 0, t: -1, got: 0 }; shorn = { cut: false, done: false }; lost.t = 9; hat.visible = false; air = 0; G.fly = null; act.wool(false); for (const l of tufts) l.t = 9; if (G.place === 3) shared.uHeave.value.set(0, 0, 0, 0); else sound.wind(0); },
     shift(z) { for (const l of tufts) l.z += z; lost.z += z; }, five: 0, get holding() { return !!blow && blow.held && !blow.how; }, get tied() { return riding() || (!!wheel.q && ready(wheel.q) && abs(wheel.q.at - G.run) < 9); },
     speed(v) { // slow down for sheep, and stop on the dish
       if (riding()) return 0; const stop = (at) => { const left = at - G.run; if (left > -2) v = min(v, max(left * 1.5, left < 0.12 ? 0 : 0.8)); }; if (wheel.q && ready(wheel.q)) stop(abs(wheel.a) < 0.12 || wheel.q.at - G.run < 6 ? wheel.q.at : wheel.q.at - 9);
       if (mob && mine(mob.q) && fork.lane && onward()) { const d = mob.q.at - G.run; if (!mob.how && !met.has(mob.q) && d < 60) stop(mob.q.at - 17); else if (mob.how === 'leap' && d < 20 && d > -14) v = min(v, 7.2); else if (mob.how === 'shoo' && d > 4 && mob.crew.some((b) => b.o < 5)) v = min(v, 1.5); } return v;
     },
     edge(e, side, near) { // how far across they may go: narrower where there's something to squeeze through, and never across to the other road
-      near(GATE, 2, 5.4); near(SHED, 8, 3.3); if (fork.lane === 1) near(BIG.at, 8, 3.8); if (fork.lane === -1) for (const q of RIDES) if (side < 0) near(q.at, 5, 4.4); return e;
+      near(GATE, 2, 5.4); near(SHED, 8, 3.3); if (side === fork.lane) { near(BOUNCE, 7, 5.4); near(farm.run, 4, 5.0); } if (fork.lane === 1) near(BIG.at, 8, 3.8); if (fork.lane === -1) for (const q of RIDES) if (side < 0) near(q.at, 5, 4.4); return e;
     },
     inner(side) { const g = gap(G.run); return fork.lane && side === -fork.lane && g > 0.8 ? clamp(g - 7, 1.4, 8.8) : 8.8; },
     drift(o) { if (wheel.q && ready(wheel.q) && wheel.q.at - G.run < 24) return 0; if (G.run > SHED - 20 && G.run < SHED + 10) return clamp(o, -2.6, 2.6); return o; }, wander(o) { return o * 0.8; }, // wander: when the ute drives itself

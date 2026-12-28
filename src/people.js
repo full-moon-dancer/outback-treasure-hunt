@@ -121,10 +121,12 @@ export const PAINTS = [
   { id: 'teal', c: '#189a93' }, { id: 'red', c: '#e23a2c' }, { id: 'yellow', c: '#f6b91d' }, { id: 'green', c: '#5aa83f' }, { id: 'blue', c: '#3a7fd8' }, { id: 'purple', c: '#8a5fd0' }, { id: 'pink', c: '#f07db0' }, { id: 'white', c: '#efe8dc' },
   { id: 'flames', c: '#33293f', kind: 2 }, { id: 'spots', c: '#7cb944', kind: 3 }, { id: 'rainbow', c: '#ffffff', kind: 1, price: 30 }, { id: 'gold', c: '#f7b91a', kind: 4, price: 60 },
 ];
+export function cutClay(kit, M, name, clayName, g = kit.get(name)) { // sorts a model into the clay of one colour, and all the rest
+  const want = code(rgb(CLAY[clayName])), c = M[name].col, a = [], b = [], ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 4; (code([c[v], c[v + 1], c[v + 2]]) === want ? a : b).push(ix[i], ix[i + 1], ix[i + 2]); }
+  return [a, b].map((list) => { const h = new THREE.BufferGeometry(); for (const k of ['position', 'nrm', 'col']) h.setAttribute(k, g.attributes[k]); h.setIndex(list); return h; });
+}
 export function splitUte(kit, M) { // the painted panels are drawn on their own, so they can have patterns
-  const cut = (name, clayName) => { const g = kit.get(name), want = code(rgb(CLAY[clayName])), c = M[name].col, a = [], b = [], ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const v = ix[i] * 4; (code([c[v], c[v + 1], c[v + 2]]) === want ? a : b).push(ix[i], ix[i + 1], ix[i + 2]); }
-    return [a, b].map((list) => { const h = new THREE.BufferGeometry(); for (const k of ['position', 'nrm', 'col']) h.setAttribute(k, g.attributes[k]); h.setIndex(list); return h; }); };
-  const [panels, front] = cut('uteFront', 'teal'), [tray, back] = cut('uteBack', 'tray'); return { panels, front, tray, back };
+  const [panels, front] = cutClay(kit, M, 'uteFront', 'teal'), [tray, back] = cutClay(kit, M, 'uteBack', 'tray'); return { panels, front, tray, back };
 }
 export function utePaint() { // two materials, for the body and the tray, and a way to change them
   const mats = ['teal', 'tray'].map((n) => { const m = clay({ lump: 0.45, freq: 0.36, paint: true }); m.userData.own = rgb(CLAY[n]).map((v) => v / 255); return m; });
