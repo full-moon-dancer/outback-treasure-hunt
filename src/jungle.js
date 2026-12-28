@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue } from './clay.js';
 import { JUNGLE_SHADOWS as SHADOWS } from './baked.js';
+import { jungle as seenJungle } from './seen.js';
 import { HELLO, LOOP, CHUNK, ROAD, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad } from './world.js';
 import { stretch, handles, dye } from './garden.js';
 
@@ -45,7 +46,7 @@ export function buildJungle(scene, models, shadowMap) {
       const d = (i + 0.5 + (sd > 0 ? 0.25 : -0.1)) * 5, s = k * CHUNK + d, o = sd * (11.6 + 0.25 * sin(i * 2.1 + k)), size = 0.98 + 0.26 * sin(i * 1.9 + k * 2 + sd); if (reserved(s, o)) continue;
       items.push({ n: 'scute', v: 0, x: roadX(s) + o, z: -d, s: size, r: -Math.atan(roadSlope(s)) + 0.10 * sin(i * 3.3), tint: 0.96 + 0.06 * sin(i * 2.7), room: 0.7 }); dark.push({ name: 'scute', x: roadX(s) + o, z: -d, s: size });
     }
-    const pads = (far) => { const out = [], N = far === 'Dot' ? 3 : far ? 4 : 5, K = far === 'Dot' ? 5 : far ? 6 : 12; // its scales, laid in rows like bricks, bigger further out
+    const pads = (far) => { const out = [], N = far === 'Dot' ? 2 : far ? 3 : 5, K = far === 'Dot' ? 5 : far ? 6 : 10; // its scales, laid in rows like bricks, bigger further out
       for (let row = 0; row < 18; row++) for (const sd of [-1, 1]) for (let c = 0; c < N; c++) {
         const T = rng(k * 5000 + row * 40 + c * 2 + (sd > 0 ? 1 : 0) + 3), d = (row + 0.25 + (c % 2) * 0.5) * CHUNK / 18, s = k * CHUNK + d, r = 1.72 + 0.20 * T(), o = sd * (7.5 + c * 3.15 + 0.2 * T()); out.push({ m: scale(row * 31 + c * 7 + k, SCALES[floor(T() * 5)], K, 0.17 / r), x: roadX(s) + o, z: -d, s: r, r: (T() - 0.5) * 0.3 }); } return out; };
     for (let i = 0; i < 5; i++) { // puddles, only there when it rains
@@ -74,5 +75,5 @@ export function buildJungle(scene, models, shadowMap) {
   for (let i = 0; i < 64; i++) { const a = i * 2.39996, e = 0.055 + 0.62 * Math.pow(R(), 1.5), r = 330; stars.push({ m: models.star, x: sin(a) * cos(e) * r, y: sin(e) * r, z: -cos(a) * cos(e) * r, s: 1.5 + R() * 1.7, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.10 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
   const sky = new THREE.Mesh(geometry(glue(stars)), clay({ backdrop: true, up: true, round: true, lump: 0.4, freq: 0.3, haze: 0, glow: 0.42 })); sky.frustumCulled = false; sky.renderOrder = -9.6;
-  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, sky, snug: true, bands: [26, 28, 64, 67], lod: [262, -70, -262] }); // the leaves hide whatever is far off
+  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, sky, snug: true, bands: [21, 23, 54, 57], seen: seenJungle, low: 8.4, lod: [262, -70, -262] }); // the leaves hide whatever is far off
 }

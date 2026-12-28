@@ -77,20 +77,22 @@ export function makeToys(kit, M, ute) { // ute: its two halves, because of the s
       if (id === 'surf' && typeof z === 'object') { out[id] = { to: car.seatFor(z.on, y), ...lay(car.surface(z.on), q) }; continue; }
       if (x === null) { const s = id === 'rocketL' ? -1 : 1, h = hit(car.surface(o.on), [s * 6, y, z], [-s, 0, 0]); x = h ? h.p[0] - s * 0.02 : s; } // against its side
       if (y === null) { const h = hit(car.surface(o.on), [x, 9, z], [0, -1, 0]); y = h ? h.p[1] : 1; } out[id] = { to: car.seatFor(o.on, z), at: [x, y, z], ...o };
-    } fits.set(car, out); return out;
+    } if (plan && out.surf && ((plan.rockets || [])[3] || {}).board) { const { at, tip, turn, roll, size } = out.surf, n = new THREE.Vector3(0, 1, 0).applyEuler(_e.set(tip, turn, roll, 'YXZ')).multiplyScalar(0.13 * size + 0.20 * plan.rockets[3].size); out.rocketB = [at[0] + n.x, at[1] + n.y, plan.rockets[2] + 0.1]; } // on that side it's strapped onto the surfboard instead
+    fits.set(car, out); return out;
   };
-  let here = null;
+  let here = null, list0 = []; const strap = () => { const f = here && fits.get(here); if (f && f.rocketB) all.rocketR.seat.position.set(...(list0.includes('surf') ? f.rocketB : f.rocketR.at)); };
   return {
-    all, fit(car) { if (here === car) return; here = car; const f = fits.get(car) || settle(car); boards.forEach((m, i) => { m.visible = (car.id === 'ute') === !i; }); for (const id of ITEMS) { const { seat } = all[id], q = f[id]; if (!q) { seat.removeFromParent(); continue; } q.to.add(seat); seat.position.set(...q.at); seat.rotation.set(q.tip || 0, q.turn || 0, q.roll || 0); seat.scale.setScalar(q.size || 1); if (q.geo) flowers.geometry = q.geo; } },
-    show(list) { for (const { id } of TOYS) for (const a of group(id)) a.g.visible = list.includes(id); },
+    all, fit(car) { if (here === car) return; here = car; const f = fits.get(car) || settle(car); boards.forEach((m, i) => { m.visible = (car.id === 'ute') === !i; }); for (const id of ITEMS) { const { seat } = all[id], q = f[id]; if (!q) { seat.removeFromParent(); continue; } q.to.add(seat); seat.position.set(...q.at); seat.rotation.set(q.tip || 0, q.turn || 0, q.roll || 0); seat.scale.setScalar(q.size || 1); if (q.geo) flowers.geometry = q.geo; } strap(); },
+    show(list) { list0 = list; for (const { id } of TOYS) for (const a of group(id)) a.g.visible = list.includes(id); strap(); },
     pop(id) { for (const a of group(id)) { a.g.visible = true; a.t = 0; } }, // springs into place
+    boost: 0, get flames() { return flames; }, get lit() { return all.rocketL.g.visible; }, // boost: 0..1, how hard the rockets are pushing
     step(dt, t, speed, turn, look) { // look: which way the coin is
       const go = min(1, speed / 9), k = 0.2 + 0.8 * go; for (const id of ITEMS) { const a = all[id]; if (a.t > 1.2) continue; a.t += dt; a.g.scale.setScalar(a.t > 1.2 ? 1 : max(0.01, 1 - exp(-a.t * 6) * cos(a.t * 15))); }
       if (dog.visible) { dogHead.rotation.set(0.10 * sin(t * 2.3), look * 0.8, 0.10 * sin(t * 1.3)); dogTail.rotation.z = 0.7 * sin(t * 13); dogBody.rotation.z = -turn * 0.25; dog.position.y = 0.03 * abs(sin(t * 9)) * go; }
       if (flag.visible) flag.rotation.set(0.10 * k + 0.05 * sin(t * 7), 0.35 * sin(t * 6) * k, 0.07 * sin(t * 5) - turn * 0.4);
       if (bunch.visible) bunch.rotation.set(0.32 * k + 0.08 * sin(t * 2.7), 0, 0.12 * sin(t * 2.1) - turn * 0.6 + 0.12);
       if (pin.visible) wheel.rotation.z -= dt * (1.2 + speed * 1.1);
-      if (all.rocketL.g.visible) flames.forEach((f, i) => { f.scale.set(1, 1, 0.45 + 0.75 * go + 0.18 * sin(t * 31 + i * 2)); f.rotation.z = floor(t * 12 + i) * 1.3 % (PI * 2); });
+      if (all.rocketL.g.visible) flames.forEach((f, i) => { const b = this.boost, w = 1 + 0.55 * b; f.scale.set(w, w, 0.45 + 0.75 * go + 1.5 * b + (0.18 + 0.22 * b) * sin(t * 31 + i * 2)); f.rotation.z = floor(t * 12 + i) * 1.3 % (PI * 2); });
     },
   };
 }

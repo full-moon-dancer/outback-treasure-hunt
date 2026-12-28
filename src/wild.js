@@ -16,7 +16,7 @@ export const RISE = 2.1; // how high the treasure stands, on its nose
 export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, camera, next, onward, met }) {
   const root = new THREE.Group(); scene.add(root);
   const soft = clay({ lump: 0.42, freq: 0.55, round: true }), hide = clay({ lump: 0.5, freq: 0.13, round: true });
-  const mesh = (g, mat, parent) => { const m = new THREE.Mesh(typeof g === 'string' ? geometry(M[g]) : g, mat); m.frustumCulled = false; parent.add(m); return m; };
+  const mesh = (g, mat, parent) => { const m = new THREE.Mesh(typeof g === 'string' ? geometry(M[g]) : g, mat); if (typeof g === 'string') m.name = g; m.frustumCulled = false; parent.add(m); return m; };
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const many = (g, mat, n, parent = root) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; parent.add(m); return m; };
   const shade = (name) => { const h = JUNGLE_SHADOWS[name], N = 12, g = new THREE.PlaneGeometry(h * 2, h * 2, N, N), i = Object.keys(JUNGLE_SHADOWS).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2); for (let j = 0; j < u.count; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (3 - floor(i / 4) + u.getY(j)) / 4); const m = mesh(g, shadowMaterial(sheet, 0.6), root); m.position.y = 0.06; m.renderOrder = -4; return m; };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), s4 = V(), tmp = V(), aim = V(), job = () => G.mode === 'collect', odd = (n, k) => { const v = sin(n * 91.7 + k * 47.3) * 9301.7; return v - floor(v); };
@@ -70,6 +70,10 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
     pose(mum, x, z, walk.y, yaw, moving, walk.stride, awake, dt, t, wave); const held = offer && !walk.done && (walk.five || !met.has(g)); given += ((held ? 1 : 0) - given) * ease(held ? 9 : 30, dt); gift.visible = given > 0.03; if (gift.visible) { const h = mum.arms[D > 0 ? 1 : 0]; h.updateWorldMatrix(true, false); h.localToWorld(gift.position.set(2.0, 1.25, 0)); gift.position.y += 0.35; gift.position.z += 0.65; gift.rotation.set(0, 0.5 * sin(t * 2.2), 0.05 * sin(t * 3)); gift.scale.setScalar(1.5 * given); } const o2 = walk.o - 3.5, busy = walk.o > -10.9 ? moving : 0; pose(kid, X(g.at) + D * o2, z + 1.1, walk.y * 0.8 + 0.22 * abs(sin(walk.stride * 1.9)) * busy, yaw, busy, walk.stride * 1.9, awake && u > -48, dt, t + 1, u > -20 && u < 14 ? [D, 1.6 + 0.4 * sin(t * 11)] : null);
   }
 
+  const lean = (T) => { T.vu -= 7; shed(5, T.g.position.x, 4.6 * T.size, T.g.position.z + 1, 3 * T.size, 3); }; // the baby dinosaur ran into it
+
+  const spine = Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 0 })); // where the tail is, from its root to its tip
+
   // ---------- the tail ----------
   const bend = [V(), V(), V(), V()], tail = new THREE.Group(); root.add(tail); mesh('crocTail', clay({ lump: 0.5, freq: 0.3, round: true, neck: bend }), tail); const SPOTS = 9, under = many(flat, shadowMaterial(blob, 0.62), SPOTS); under.renderOrder = -3; const ROOT = 17.5; let lash = null; const at = V();
   function stepTail(dt, t) {
@@ -83,7 +87,7 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
       if (G.tall) lash.how = 'over'; else if (lash.jump) { lash.how = 'over'; act.mateHead(aim); act.treat(aim.setY(aim.y - 1), 3); act.party(1.2); act.count('over'); } else if (over) { lash.how = 'swish'; G.whirl = 1.5; act.spill(); act.hop(4.6); act.slow(5, 1.0); G.shock = 1.3; sound.boing(); sound.whee(); act.count('swish'); } else { lash.how = 'miss'; act.count('missed'); } }
     const a = ease(rate, dt); lash.phi += (phi - lash.phi) * a; lash.h += (h - lash.h) * a; lash.arch = (lash.arch ?? arch) + (arch - (lash.arch ?? arch)) * ease(rate, dt); const P = lash.phi, wag = 0.10 * sin(t * 2.1);
     tail.position.set(X(q.at) + S * ROOT, 0, Z(q.at)); tail.rotation.y = S * PI / 2; bend[0].set(0, -0.2, 0); bend[1].set(S * sin(P * 0.35) * reach * 0.3, lash.arch, -cos(P * 0.35) * reach * 0.3); bend[2].set(S * sin(P * 0.75 + wag) * reach * 0.72, lash.arch * 0.75 + lash.h * 0.4, -cos(P * 0.75 + wag) * reach * 0.72); bend[3].set(S * sin(P) * reach, lash.h, -cos(P) * reach);
-    for (let i = 0; i < SPOTS; i++) { const k = (i + 0.5) / SPOTS, j = 1 - k; at.set(0, 0, 0).addScaledVector(bend[0], j * j * j).addScaledVector(bend[1], 3 * j * j * k).addScaledVector(bend[2], 3 * j * k * k).addScaledVector(bend[3], k * k * k); const wx = tail.position.x + S * at.z, wz = tail.position.z - S * at.x, d = at.y / LIGHT[1], r = mix(4.2, 2.0, k) * (1 + at.y * 0.05); under.setMatrixAt(i, m4.compose(tmp.set(wx - LIGHT[0] * d * 0.6, 0.075, wz - LIGHT[2] * d * 0.6), q4.identity(), s4.set(r, 1, r))); } under.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < SPOTS; i++) { const k = (i + 0.5) / SPOTS, j = 1 - k, w = spine[i]; at.set(0, 0, 0).addScaledVector(bend[0], j * j * j).addScaledVector(bend[1], 3 * j * j * k).addScaledVector(bend[2], 3 * j * k * k).addScaledVector(bend[3], k * k * k); const wx = tail.position.x + S * at.z, wz = tail.position.z - S * at.x, d = at.y / LIGHT[1], r = mix(4.2, 2.0, k) * (1 + at.y * 0.05); w.x = wx; w.y = at.y; w.z = wz; under.setMatrixAt(i, m4.compose(tmp.set(wx - LIGHT[0] * d * 0.6, 0.075, wz - LIGHT[2] * d * 0.6), q4.identity(), s4.set(r, 1, r))); } under.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- ah... ah... CHOO! ----------
@@ -108,11 +112,11 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
 
   // ---------- its face ----------
   const face = { wake: 0, look: [0, 0], lids: [0.42, 0.42] }, head = new THREE.Group(); root.add(head); const near = mesh('crocFace', hide, head), afar = mesh('crocFaceFar', hide, head), faceShade = shade('crocFace'), SHUT = 0.46, eyeMat = clay({ lump: 0.18, freq: 0.3, round: true, glow: 0.06 });
-  const eyes = [-5.1, 5.1].map((x) => { const g = new THREE.Group(); g.position.set(x, 6.7, -4.6); head.add(g); const ball = mesh('crocEye', eyeMat, g), lid = mesh('crocLid', hide, g); ball.rotation.order = 'YXZ'; return { g, ball, lid, open: 0, v: 0 }; });
+  const EYE = ['crocEye', 'crocLid', 'crocEyeFar', 'crocLidFar'].map((n) => geometry(M[n])), eyes = [-5.1, 5.1].map((x) => { const g = new THREE.Group(); g.position.set(x, 6.7, -4.6); head.add(g); const ball = mesh('crocEye', eyeMat, g), lid = mesh('crocLid', hide, g); ball.rotation.order = 'YXZ'; return { g, ball, lid, open: 0, v: 0 }; });
   const zeds = many(geometry(M.zed), clay({ lump: 0.4, freq: 0.6, round: true, glow: 0.22 }), 3);
   function stepFace(dt, t) {
     const left = END - G.run, on = G.mode !== 'title' && left < seen(); head.visible = faceShade.visible = zeds.visible = on; if (!on) { face.wake = 0; return; }
-    const x = X(END), z = Z(END) - NOSE, c = G.chestT || 0, S = G.stage; near.visible = left < 90; afar.visible = !near.visible; head.position.set(x, 0, z); faceShade.position.set(x, 0.06, z); head.scale.set(1, 1 + 0.018 * sin(lungs.p * 2 * PI - 0.6), 1);
+    const x = X(END), z = Z(END) - NOSE, c = G.chestT || 0, S = G.stage; near.visible = left < 90; afar.visible = !near.visible; for (const e of eyes) { e.ball.geometry = EYE[near.visible ? 0 : 2]; e.lid.geometry = EYE[near.visible ? 1 : 3]; } head.position.set(x, 0, z); faceShade.position.set(x, 0.06, z); head.scale.set(1, 1 + 0.018 * sin(lungs.p * 2 * PI - 0.6), 1);
     let a = 0, b = 0; if (S === 'go') a = left < 46 && left > 27 ? 0.34 : 0; // a sly peep as they come up
     else if (S === 'chest') a = c > 2 && c % 4 > 2.9 ? 0.3 : 0; else if (S === 'open') { a = c < 0.8 ? 0 : 1; if (c > 2.05 && c < 2.4) a = 0; if (c > 0.8 && c < 0.8 + dt * 1.5) sound.creak(); if (c > 2.05 && c < 2.05 + dt * 1.5) sound.wink(); } // one enormous eye opens... and winks
     else if (S === 'end') { const w = (c + 0.6) % 5; a = w > 4.4 && w < 4.7 ? 0 : 0.85; if (w > 4.4 && w - dt <= 4.4) sound.wink(); } else if (S === 'leap') { a = c < 2.7 ? 1 : 0; b = c < 2.6 ? 1 : 0; }
@@ -148,6 +152,8 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
   return {
     root, step(dt, t) { breathe(dt); stepTree(dt, t); stepTail(dt, t); stepSneeze(dt, t); stepFace(dt, t); stepMoon(dt, t); stepBugs(t); stepLeaves(dt); },
     fresh() { walk = lash = blow = null; off.t = 9; hat.visible = false; for (const l of leaves) l.t = 9; for (const e of eyes) e.open = e.v = 0; face.wake = 0; moon.wake = 0; lungs.swell = lungs.wind = 0; root.visible = G.place === 2; if (G.place !== 2) { shared.uHeave.value.set(0, 0, 0, 0); shared.uSunDir.value.copy(SUN_DIR); shared.uMoon.value = 0; } },
+    solids(add) { if (walk) for (const T of [mum, kid]) if (T.up > 0.3) add(T.g.position.x, T.g.position.z, T === mum ? 1.28 : 0.72, T.g.position.y, T.g.position.y + 5.6 * T.size, lean, T, true); if (head.visible && END - G.run < 40) for (const o of [-5, -2.5, 0, 2.5, 5]) add(X(END - 1.3) + o, Z(END - 1.3), 2.2, 0, 3.2, null, null, true); /* its lip */ }, // where the baby dinosaur can't walk
+    whip(x) { if (!lash || lash.how && abs(lash.phi) > 0.98) return null; for (let i = 1; i < SPOTS; i++) { const a = spine[i - 1], b = spine[i]; if ((a.x - x) * (b.x - x) > 0) continue; const k = (x - a.x) / (b.x - a.x || 1); return { z: mix(a.z, b.z, k), y: mix(a.y, b.y, k) }; } return null; }, // where the tail is, that far across the road
     shift(z) { for (const l of leaves) l.z += z; off.z += z; }, meal, press, get five() { const m = meal(); return (m && m.kind === 'five') || (walk && walk.five && (G.run - walk.g.at) < 0.8) ? -walk.g.dir : 0; }, get holding() { return !!blow && blow.held && !blow.how; },
     drift(o) { // when the ute drives itself: close enough for a high five, and right in the way of the tail
       TREES.forEach((g) => { const d = g.at - G.run; if (d < 36 && d > -5) o = g.dir * 1.5; }); TAILS.forEach((q) => { const d = q.at - G.run; if (d < 32 && d > -4) o = q.side * 1.2; }); SNEEZES.forEach((q) => { const d = q.at - G.run; if (d < 30 && d > -4) o = 0; }); return o;

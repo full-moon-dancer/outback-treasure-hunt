@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue, row, rows, sight, trim, window1, MURK } from './clay.js';
 import { GARDEN_SHADOWS as SHADOWS, CLAY } from './baked.js';
+import { garden as seenGarden } from './seen.js';
 import { HELLO, LOOP, CHUNK, ROAD, DINO, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad, patches } from './world.js';
 
 const { sin, cos, abs, min, max, floor, PI, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -83,28 +84,29 @@ export function buildGarden(scene, models, shadowMap) {
   }
   const puffs = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3, h = (i % 3 ? 36 : 54) + R() * 20; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 275, y: h, z: -cos(a) * 275, s: 1.5 + R() * 1.0, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.12 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
-  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain });
+  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, seen: seenGarden });
 }
 
 // what game.js needs from a green place
 // sky: stars, if it's evening there. bands: where each lighter copy takes over from the one before, measured from the camera: it begins, it's finished, and the same for the furthest ones. lod: how far off nothing more can be seen, and the same looking back from the start screen
-export function handles({ root, under, mats, chunks, pools, back, clouds, plain, at = null, aside = null, sky = null, snug = false, bands: [N1, N2, F1, F2] = [30, 32, 78, 81], lod: [END, BACK, GONE] = [330, -240, -370] }) {
-  let every = false, murky = false; const see = { lo: 0, hi: 0, z: 0, sides: [[0, 0, 0], [0, 0, 0]] }, NEARER = [N1, N2], FURTHER = [F1, F2], M = mats.melt; M[0].uniforms.uMelt.value.set(N1, N2, 1); M[1].uniforms.uMelt.value.set(N1, N2, 0); M[2].uniforms.uMelt.value.set(F1, F2, 1); M[3].uniforms.uMelt.value.set(F1, F2, 0);
+export function handles({ root, under, mats, chunks, pools, back, clouds, plain, at = null, aside = null, sky = null, snug = false, height = (cam) => cam.y, bands: [N1, N2, F1, F2] = [30, 32, 78, 81], lod: [END, BACK, GONE] = [330, -240, -370], seen = [], low = 6 }) {
+  let every = false, murky = false, wide = false, free = false; const see = { lo: 0, hi: 0, z: 0, sides: [[0, 0, 0], [0, 0, 0]] }, NEARER = [N1, N2], FURTHER = [F1, F2], M = mats.melt; M[0].uniforms.uMelt.value.set(N1, N2, 1); M[1].uniforms.uMelt.value.set(N1, N2, 0); M[2].uniforms.uMelt.value.set(F1, F2, 1); M[3].uniforms.uMelt.value.set(F1, F2, 0);
   for (const c of chunks) { c.halves.forEach((q) => { q[0].material = [mats.stuff, M[0]]; q[1].material = [mats.stuff, M[1], M[2]]; q[2].material = [mats.dots || mats.stuff, M[3]]; }); c.strips = c.detail.map((h) => h.children.filter((m) => m.geometry.marks)); }
   return { chunks,
     root, ground: mats.ground, clouds: clouds.material, pools, under,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; if (sky && on) sky.visible = false; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; if (sky) sky.visible = every || !on; },
     update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
-      const behind = looksBack ? 380 : 130, back0 = looksBack ? BACK : -CHUNK - 40, gone = looksBack ? GONE : -CHUNK - 18;
+      wide = looksBack || turned || height(cam) > low; const behind = looksBack ? 380 : 130, back0 = looksBack ? BACK : -CHUNK - 40, gone = looksBack ? GONE : -CHUNK - 18;
       for (let k = 0; k < chunks.length; k++) { const c = chunks[k]; let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; if (at) d = at(c, s, turned, d); /* the farm has a road that splits: some of its land only comes round once */ const far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < END && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; }); }
       back.position.set(cam.x * 0.85, 0, cam.z); plain.visible = every || !snug || cam.y > 12; /* snug: from down on the road, the land hides it completely */ plain.position.x = cam.x; plain.position.z = cam.z; clouds.position.copy(back.position); clouds.rotation.y = time * 0.002; if (sky) sky.position.copy(back.position);
     },
     focus(cam, all) { // just before drawing: from everything along the road, pick out what's in the picture. One shape melts into the next over a few metres, wherever it is, so nothing jumps
       if (every || !root.visible) return; sight(cam, END + 40, see); if (all) { see.lo = -1e6; see.hi = 1e6; for (const q of see.sides) q.fill(0); } /* all: leave nothing out, to check that nobody can tell */ const most = murky ? MURK + 20 : 1e9;
-      for (const c of chunks) if (c.g.visible) { const at = c.g.position.z; c.strips.forEach((l, i) => { if (c.detail[i].visible) for (const m of l) trim(m, at, see); });
+      for (let k = 0; k < chunks.length; k++) { const c = chunks[k]; if (!c.g.visible) continue; const at = c.g.position.z; c.strips.forEach((l, i) => { if (c.detail[i].visible) for (const m of l) trim(m, at, see); });
         c.halves.forEach((q, j) => { const ahead = at - CHUNK * ((j & 1) + 0.5) / 2 < see.z, beyond = !!aside && aside(c, j); /* beside the other road, so never close */
-          if (beyond) q[0].visible = false; else window1(q[0], at, see, ahead, 0, N2, null, NEARER); window1(q[1], at, see, ahead, beyond ? 0 : N1, F2, beyond ? null : NEARER, FURTHER); window1(q[2], at, see, ahead, F1, most, FURTHER, null); }); }
+          if (beyond) q[0].visible = false; else window1(q[0], at, see, ahead, 0, N2, null, NEARER); window1(q[1], at, see, ahead, beyond ? 0 : N1, F2, beyond ? null : NEARER, FURTHER); if (ahead && !wide && !free && !all && see.z - (at - (j & 1) * CHUNK / 2) > (seen[k * 2 + (j & 1)] ?? 1e9)) q[2].visible = false; /* still behind the horizon: see seen.js */ else window1(q[2], at, see, ahead, F1, most, FURTHER, null); }); }
     },
+    beyond(on) { free = on; }, // true: draw what's behind the horizon as well, to check that it never shows
     showAll(on) { every = on; if (on) for (const c of chunks) { for (const q of c.halves) for (const m of q) { const g = m.geometry; g.groups.length = 0; (c === chunks[0] ? m.material : [0]).forEach((_, i) => g.addGroup(0, 1e9, i)); m.visible = true; } for (const l of c.strips) for (const m of l) m.geometry.setDrawRange(0, Infinity); } if (on) back.visible = clouds.visible = true; if (sky && on) sky.visible = true; for (const c of chunks) c.pool.visible = on; for (const c of [...chunks.map((q) => q.g), back]) c.traverse((m) => { m.frustumCulled = !on; }); },
   };
 }

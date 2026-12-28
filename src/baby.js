@@ -13,10 +13,13 @@ export function makeTot(kit) {
   const skin = clay({ lump: 0.4, freq: 0.6, round: true }), root = new THREE.Group(), body = new THREE.Group(), group = (at, to) => { const g = new THREE.Group(); g.position.set(...at); to.add(g); return g; }, add = (name, to, flip) => { const m = new THREE.Mesh(kit.get(name), skin); m.frustumCulled = false; if (flip) m.scale.x = -1; to.add(m); return m; };
   root.scale.setScalar(TOT); root.add(body); add('babyBody', body); const tail = group(JOINTS.tail, body), head = group(JOINTS.neck, body), jaw = group(JOINTS.jaw, head); add('babyTail', tail); add('babyHead', head); add('babyJaw', jaw); const lids = add('babyLids', head); tail.rotation.order = head.rotation.order = 'YXZ';
   const cap = add('eggTop', head); cap.scale.setScalar(0.66); cap.position.set(0.04, 0.34, 0.10); cap.rotation.set(-0.12, 0.4, -0.10);
+  const HATS = { babyPuffer: 'babyBeanie', babyCoat: 'babyHood' }; // worn once the eggshell has come off
   const pair = (name, [x, y, z], to) => [-1, 1].map((s) => { const g = group([s * x, y, z], to); add(name, g, s < 0); return g; }), legs = pair('babyLeg', JOINTS.hip, root), arms = pair('babyArm', JOINTS.arm, body);
+  const outfits = Object.keys(HATS).map((n) => [add(n, body), add(HATS[n], head), ...[0, 1].map((i) => add(n + 'Arm', arms[i], !i))]); // for the snow, and for the rain
   let phase = 0, open = 0, squash = 0, blink = 2, turn = 0, nod = 0, wag = 0; const mouth = V();
   return {
-    root, head, cap, mouth, skin, land(v = 1) { squash = v; },
+    root, head, cap, mouth, skin, wear(k) { outfits.forEach((l, i) => l.forEach((m, j) => { m.visible = i === k && (j !== 1 || !cap.visible); })); }, // 0: a puffer jacket and a beanie. 1: a raincoat with its hood up. Otherwise nothing
+    land(v = 1) { squash = v; },
     // speed: metres a second over the ground. up: how high it is. trick: 0 to 1 through a jump, and which kind. swim: 0 to 1. want: how wide the mouth should be. look: [round, up]. Returns true when a foot lands
     step(dt, t, { speed, up, rise = 0, trick = 0, kind = 0, swim = 0, want = 0, look = [0, 0], glad = false, steer = 0 }) {
       const run = min(1, speed / 7), air = up > 0.12 && !swim, rate = swim ? 2.0 : speed > 0.4 ? 1.7 + run * 2.0 : 0, was = floor(phase * 2); phase += rate * dt; const a = phase * 2 * PI, idle = 1 - run; squash *= exp(-6 * dt);
@@ -39,9 +42,9 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
   const HI = 12, LO = 1.5, REST = 12; // how far in front of the ute it may run, and how long before it plays by itself
   const Y = {
     on: false, player: false, idle: 99, x: 0, y: 0, press: 0, // stick, and presses waiting to be used
-    run: 6, o: -3, vs: 0, vo: 0, h: 0, vh: 0, yaw: 0, kind: 0, air: 0, long: 0.85, twist: 0, eat: 0, hatch: -1, capT: 0, swim: 0, wet: false, happy: 0, side: -1, target: null, leapt: null, squeak: 0, ride: 0, mouth: tot.mouth, root: spin, tot, egg,
+    run: 6, o: -3, vs: 0, vo: 0, h: 0, vh: 0, yaw: 0, kind: 0, air: 0, long: 0.85, twist: 0, eat: 0, hatch: -1, capT: 0, swim: 0, wet: false, happy: 0, side: -1, target: null, leapt: null, squeak: 0, ride: 0, bump: 0, held: 0, whip: null, mouth: tot.mouth, root: spin, tot, egg,
     fresh(on, through) { // a new drive
-      Object.assign(Y, { on, idle: Y.player ? 0 : 99, vs: 0, vo: 0, h: through ? 13 : 0, vh: through ? -1 : 0, yaw: 0, twist: 0, eat: 0, swim: 0, wet: false, happy: through ? 1.6 : 0, side: -1, run: G.run + 5.5, o: G.mode === 'title' ? 0 : -3.2, target: null, leapt: null, ride: 0, hatch: on && !through && G.mode !== 'title' ? 0 : -1, press: 0, air: through ? 0.01 : 0, long: 1.2, kind: 0 });
+      Object.assign(Y, { on, idle: Y.player ? 0 : 99, vs: 0, vo: 0, h: through ? 13 : 0, vh: through ? -1 : 0, yaw: 0, twist: 0, eat: 0, swim: 0, wet: false, happy: through ? 1.6 : 0, side: -1, run: G.run + 5.5, o: G.mode === 'title' ? 0 : -3.2, target: null, leapt: null, ride: 0, bump: 0, held: 0, whip: null, hatch: on && !through && G.mode !== 'title' ? 0 : -1, press: 0, air: through ? 0.01 : 0, long: 1.2, kind: 0 });
       tot.cap.visible = Y.hatch >= 0; Y.capT = 0; for (const b of bits) b.t = 9; egg.visible = false; spin.visible = on && Y.hatch < 0; shade.visible = false;
     },
     join() { if (Y.on || G.stage !== 'go') return; Y.fresh(true, false); Y.side = G.o > 0 ? -1 : 1; Y.run = G.run + 7 * G.f; Y.o = clamp(G.o + Y.side * 3.4, -6, 6); Y.hatch = -0.55; sound.whee(); }, // somebody picked up the second controller: an egg drops in
@@ -60,10 +63,10 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
       if (!playing) { place(dt, t, 0, G.speed); return; }
       if (Y.leapt || G.stage === 'leap' || G.stage === 'gone') { plunge(dt, t); return; }
       if (won || cut || shop) { // the camera has gone round to the side: stand where it can see you
-        const to = won ? SPOT : shop ? [9.5, 5.4] : [8.4, -2.6], tx = to[1] + (mine && won ? Y.x * 0.8 : 0), gx = tx - Y.o, gd = to[0] - dl, l = hypot(gx, gd), v = min(7, l * 4); Y.vs += ((l > 0.05 ? gd / l * v * G.f : 0) - Y.vs) * ease(10, dt); Y.vo += ((l > 0.05 ? gx / l * v : 0) - Y.vo) * ease(10, dt); Y.run += Y.vs * dt; Y.o += Y.vo * dt; place(dt, t, Y.vo, Y.vs); return;
+        const to = won ? [G.place === 2 ? 4.2 : SPOT[0], SPOT[1]] : shop ? [9.5, 5.4] : [8.4, -2.6], tx = to[1] + (mine && won ? Y.x * 0.8 : 0), gx = tx - Y.o, gd = to[0] - dl, l = hypot(gx, gd), v = min(7, l * 4); Y.vs += ((l > 0.05 ? gd / l * v * G.f : 0) - Y.vs) * ease(10, dt); Y.vo += ((l > 0.05 ? gx / l * v : 0) - Y.vo) * ease(10, dt); Y.run += Y.vs * dt; Y.o += Y.vo * dt; meet(dt, -8, 8); place(dt, t, Y.vo, Y.vs); return;
       }
       // it always keeps up: its speed is the ute's, a bit more or a bit less
-      const along = G.f * G.speed * (G.turn > 0 ? cos(G.spin) * G.f : 1), top = min(HI, (END - 3.4 - G.run) * G.f > 0 && G.f > 0 ? max(LO, END - 3.6 - G.run) : HI), tall = G.tall, wall = tall ? 13 : 7.6; let vs = along + sy * 7 * G.f, vo = sx * 8.4, d = dl;
+      const along = G.f * G.speed * (G.turn > 0 ? cos(G.spin) * G.f : 1), top = min(HI, (END - 3.4 - G.run) * G.f > 0 && G.f > 0 ? max(LO, END - (G.place === 2 ? 4.4 : 3.6) - G.run) : HI), tall = G.tall, wall = tall ? 13 : 7.6; let vs = along + sy * 7 * G.f, vo = sx * 8.4, d = dl;
       const err = clamp(d, LO, top) - d; if (err) vs = along + G.f * clamp(err * 5, -14, 16) + (sign(err) === sign(sy) ? sy * 3 * G.f : 0);
       const half = max(3.4, camera.aspect * 0.4245 * (max(d, 0) + 8.6) - 1.5), mid = FOLLOW * G.o, lo = max(-min(7, level().edge(-1, Y.run) + 0.4), G.peek > 0.3 ? -9 : mid - half), hi = min(min(7, level().edge(1, Y.run) + 0.4), G.peek > 0.3 ? 9 : mid + half);
       // never hidden in front of the ute: it's nudged out to one side, where it can be seen. Crossing over is quick
@@ -75,18 +78,37 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
       if (near && abs(dx) < wide && (Y.o <= lo + 0.2 || Y.o >= hi - 0.2)) vs = along + G.f * 9; // squeezed between the ute and the edge? Run on ahead
       Y.vs += (vs - Y.vs) * ease(9, dt); Y.vo += (vo - Y.vo) * ease(11, dt); Y.run += Y.vs * dt; Y.o += Y.vo * dt; if (abs(dx) > 1) Y.side = sign(dx);
       { const d1 = (Y.run - G.run) * G.f, x1 = Y.o - G.o; if (d1 > -G.reach[1] && d1 < G.reach[0] && abs(x1) < 1.65) { if (Y.o > hi - 0.3 && x1 > 0 || Y.o < lo + 0.3 && x1 < 0) Y.run += G.f * (G.reach[0] - d1) * ease(12, dt); else { const out = sign(x1 || Y.side) * 1.65 - x1; Y.o += abs(out) < 0.5 ? out : out * ease(16, dt); } } } // the ute never drives through it
-      place(dt, t, Y.vo, Y.vs);
+      if (!(Y.ride > 0)) meet(dt, lo, hi); place(dt, t, Y.vo, Y.vs);
     },
     showAll(on) { spin.visible = egg.visible = shade.visible = tot.cap.visible = on; for (const b of bits) b.m.visible = on; },
   };
+  // Nothing walks through anything: it springs up and bounces along the backs of soft, low things, like the caterpillar and the sheep, and tall things turn it aside
+  const SOON = 0.72, up = (v) => { if (Y.swim > 0.5) act.drops(at.copy(spin.position).setY(0.2), 9, 2.6); Y.vh = v; Y.h = max(Y.h, 0.01); Y.air = 0.001; Y.long = 2 * v / 17; Y.kind = (Y.kind + 1) % 4; }, reachTop = (h, T) => clamp((h + 8.5 * T * T) / T, 5, 10.8); // the speed it needs to be that high in that many seconds
+  function meet(dt, lo, hi) {
+    const s = G.s + Y.run - G.run; let x = roadX(s) + Y.o, z = -s, against = false; const grounded = () => Y.h < 0.05 && Y.vh <= 0, move = (dx, dz) => { x += dx; z += dz; Y.o += dx; Y.run -= dz; }; Y.bump = max(0, Y.bump - dt);
+    for (const k of level().solid()) {
+      let dx = x - k.x, dz = z - k.z, d = hypot(dx, dz); const R = k.r + 0.5; if (d > 14) continue;
+      if (!k.tall && k.low < 1 && k.top > 0.3) {
+        if (d < k.r + 0.25 && Y.vh < 0 && Y.h > k.top - 1.1 && Y.h < k.top + 0.1) { Y.h = k.top; up(7.2); Y.happy = max(Y.happy, 0.3); if (k.hit) k.hit(k.who); sound.boing(); if (Y.bump <= 0) { sound.giggle(); Y.bump = 1.2; } act.count('tot'); continue; } // boing!
+        if (grounded()) { const vz = -Y.vs, v2 = Y.vo * Y.vo + vz * vz, T = v2 > 1 ? -(dx * Y.vo + dz * vz) / v2 : 9; if (T > 0.1 && T < SOON && hypot(dx + Y.vo * T, dz + vz * T) < k.r) { up(reachTop(k.top + 0.12, T)); continue; } if (d < R) up(9.6); } // here it comes: up it goes, to land right on top
+      }
+      if (d >= R || Y.h > k.top - (k.tall ? 0.15 : 0.5) || Y.h + 1.7 < k.low) continue;
+      if (d < 0.02) { dx = 0.02; dz = 0; d = 0.02; } const nx = dx / d, nz = dz / d, into = Y.vo * nx - Y.vs * nz, ease1 = R - d < 0.4 ? 1 : ease(30, dt); against = true; move(nx * (R - d) * ease1, nz * (R - d) * ease1); if (into < 0) { Y.vo -= into * nx; Y.vs += into * nz; }
+      const way = Y.o > hi - 0.7 ? -1 : Y.o < lo + 0.7 ? 1 : abs(nx) > 0.12 ? sign(nx) : Y.o > G.o ? 1 : -1; move(way * 8 * dt * (1 - abs(nx)), 0); // round the side of it
+      if (k.tall && into < -3 && Y.bump <= 0) { Y.bump = 0.6; if (grounded()) up(4.4); Y.vo += nx * 5; sound.boing(); sound.squeak(1); if (k.hit) k.hit(k.who, x); act.count('totBump'); }
+    }
+    Y.held = against ? Y.held + dt : max(0, Y.held - dt * 2); if (Y.held > 0.75 && Y.h < 1 && G.stage === 'go') { Y.held = 0; up(15.5); sound.whee(); } // stuck behind something? Then right over the top of it
+    // the crocodile's tail comes sweeping by: up and over it, at just the right moment
+    const w = level().whip(x), was = Y.whip; Y.whip = w ? w.z - z : null; if (w && was !== null && grounded()) { const v = (Y.whip - was) / max(dt, 0.001), T = v ? -Y.whip / v : 9; if (T > 0.08 && T < 0.6 && w.y < 3.4) { up(clamp((w.y + 0.9 + 8.5 * T * T) / T, 7, 12.5)); sound.giggle(); act.count('totOver'); } }
+  }
   const wish = (dl) => { // by itself: off to the next coin, balloon first, but always beside the ute rather than in its way
     let best = null, bd = 1e9; for (const c of coins) { if (c.gone || c.fly >= 0 || c.pay >= 0 || c.drop < 1 || !ours(c) || c.kind === 'high' || (c.kind === 'loon' && !c.low)) continue; const d = ahead(c) - dl; if (d < -0.5 || d > 26) continue; const k = d + (c.baby ? 0 : 9) + abs(c.o - Y.o) * 0.7; if (k < bd) { bd = k; best = c; } }
     if (best && best.kind === 'loon' && ahead(best) - dl < 2.6 && Y.h < 0.05 && abs(best.o - Y.o) < 1.6) Y.hop();
     else if (Y.h < 0.05 && G.time > (Y.again || 0)) { if (Y.again) Y.hop(0.85); Y.again = G.time + 5 + random() * 6; }
-    const to = best ? best.o : G.o + Y.side * 3.4, far = 5.2 + 1.6 * sin(G.time * 0.6); return [clamp((to - Y.o) * 0.7, -0.85, 0.85), clamp((far - dl) * 0.4, -0.8, 0.8) * 1];
+    let to = best ? best.o : G.o + Y.side * 3.4; for (const k of level().solid()) { const s = G.s + Y.run - G.run, dz = (-s - k.z) * G.f, o = k.x - roadX(s); if (k.tall && dz > 0 && dz < 8 && k.low < 1.6 && abs(to - o) < k.r + 1) to = o + (Y.o > o ? 1 : -1) * (k.r + 1.2); } const far = 5.2 + 1.6 * sin(G.time * 0.6); return [clamp((to - Y.o) * 0.7, -0.85, 0.85), clamp((far - dl) * 0.4, -0.8, 0.8) * 1];
   };
   function place(dt, t, vo, vs) { // move it, and move its legs
-    const s = G.s + Y.run - G.run, playing = G.mode !== 'title', river = playing && rivers(G).some((r) => abs(Y.run - r.at) < 4.6), busy = G.stage !== 'go' && playing; if (!playing) { Y.run = G.run + TITLE[0]; Y.o = TITLE[1]; }
+    const sky = act.sky(); tot.wear(sky.snow ? 0 : sky.wet ? 1 : -1); const s = G.s + Y.run - G.run, playing = G.mode !== 'title', river = playing && rivers(G).some((r) => abs(Y.run - r.at) < 4.6), busy = G.stage !== 'go' && playing; if (!playing) { Y.run = G.run + TITLE[0]; Y.o = TITLE[1]; }
     if (river !== Y.wet) { Y.wet = river; sound.splash(); act.drops(at.copy(spin.position).setY(0.2), 12, 3); } const deep = river && Y.h < 0.3 ? 1 : 0; Y.swim += (deep - Y.swim) * ease(10, dt); if (river && (Y.drip = (Y.drip || 0) - dt) < 0) { Y.drip = 0.06; act.drops(at.set(spin.position.x + (random() - 0.5) * 0.9, 0.12, spin.position.z + 0.4), 1, 1.4, true); }
     if (Y.h > 0 || Y.vh > 0) { Y.vh -= 17 * dt; Y.h += Y.vh * dt; Y.air += dt; if (Y.h <= 0) { const v = -Y.vh; Y.h = Y.vh = 0; Y.air = 0; tot.land(min(1, v / 7)); if (river) { act.drops(at.copy(spin.position).setY(0.2), 10, 2.8); sound.splash(); } else { sound.pat(); act.puffs(at.copy(spin.position), 3); } } }
     const x = roadX(s) + Y.o, slope = roadSlope(s), sp = hypot(vs, vo), glad = playing && (G.party > 0 || Y.happy > 0 || Y.ride > 0.9) && Y.h < 0.05; Y.happy -= dt; Y.eat -= dt; Y.twist = max(0, Y.twist - dt); if (tot.cap.visible) Y.capT += dt;

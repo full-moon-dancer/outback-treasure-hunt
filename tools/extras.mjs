@@ -89,7 +89,7 @@ export function extras({ part, mir, c3, grown, dino }) {
   return {
     models: {
       rideBody: { parts: rideBody, evenSun: true }, rideLeg: { parts: rideLeg, evenSun: true }, saddle: { parts: saddle, near: () => [back()], evenSun: true },
-      toySurf: { parts: () => surf(), ...s }, toyBoard: { parts: () => surf(false), ...s }, snag: { parts: snag, ...s }, fish: { parts: fish, ...s }, loon: { parts: loon, ...s }, pup: { parts: pup, ...s }, pupHead: { parts: pupHead, ...s }, pupTail: { parts: pupTail, ...s }, toyDuck: { parts: duck, ...s }, toyFlag: { parts: flag, ...s }, balloons: { parts: balloons, ...s }, toyTeddy: { parts: teddy, ...s }, toyHorns: { parts: horns, ...s },
+      toySurf: { parts: () => surf(), ...s }, toyBoard: { parts: () => surf(false), ...s }, snag: { parts: snag, ...s }, fish: { parts: fish, ...s }, loon: { parts: loon, ...s }, loonFar: { parts: () => loon().map((p) => ({ ...p, err: (p.err || 0.004) * 4, care: 1.4 })), ...s }, pup: { parts: pup, ...s }, pupHead: { parts: pupHead, ...s }, pupTail: { parts: pupTail, ...s }, toyDuck: { parts: duck, ...s }, toyFlag: { parts: flag, ...s }, balloons: { parts: balloons, ...s }, toyTeddy: { parts: teddy, ...s }, toyHorns: { parts: horns, ...s },
       pinStick: { parts: pinStick, ...s }, pinWheel: { parts: pinWheel, ...s }, toyGarland: { parts: garland, ...s }, toyPuss: { parts: puss, ...s }, toyRockets: { parts: rockets, ...s }, flame: { parts: flame, ...s }, toySunnies: { parts: sunnies, ...s }, gift: { parts: gift, floor: true, ...s },
     },
     icons: { jarBack: { parts: jarBack, ...s }, jarFront: { parts: jarFront, ...s }, gift: { parts: gift, ...s }, pauseKnob: { parts: pauseKnob, ...s } },

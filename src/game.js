@@ -63,6 +63,11 @@ async function start() {
   // The tyres ride over whatever they roll across: the fat edge of the road, and the pads and scales beside it. The ute tips a little with them, and each wheel moves up and down by itself for the rest
   const spring4 = { y: 0, pitch: 0, roll: 0 }, ground = (x, z, on) => { let h = 0; for (const k of [-0.24, 0, 0.24, on]) for (const w of [-0.11, 0.11]) h = max(h, land.under.at(k - z, x + w - roadX(k - z)) - (abs(k) === 0.24 ? 0.05 : 0)); return h; };
   const feet = [[-0.8, -1.3], [0.8, -1.3], [-0.8, 1.3], [0.8, 1.3]].map(([x, z]) => ({ x, y: 0, z, up: 0 })); // for the ones without wheels
+  // On the wind turbine's tray: rock with it, with every foot flat on it. (The hills lift each dot of clay on its own, which would bend the legs, so that's taken away again here)
+  const lean4 = new THREE.Matrix4(), flat4 = new THREE.Matrix4(), rock = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), sit = (fly) => {
+    ute.matrixAutoUpdate = !fly || !fly.flat; if (ute.matrixAutoUpdate) return; const { x, y, z } = ute.position, k = fly.flat, d = 1.1, gx = k * (hillAt(x + d, z) - hillAt(x - d, z)) / (2 * d), gz = k * (hillAt(x, z + d) - hillAt(x, z - d)) / (2 * d);
+    ute.updateMatrix(); rock.setFromUnitVectors(UP, p3.copy(UP).lerp(fly.lean, k).normalize()); lean4.makeRotationFromQuaternion(rock); ute.matrix.setPosition(0, 0, 0).premultiply(lean4).premultiply(flat4.set(1, 0, 0, 0, -gx, 1, -gz, 0, 0, 0, 1, 0, 0, 0, 0, 1)).setPosition(x, y, z); ute.matrixWorldNeedsUpdate = true;
+  };
   const tread = (x, z, turned, k, dt) => {
     const wheels = car.wheels.length ? car.wheels : feet, c = cos(turned), n = sin(turned), on = G.speed * 0.045 * (cos(G.spin) < 0 ? -1 : 1); for (const w of wheels) { const h = k * ground(x + w.x * c + w.z * n, z - w.x * n + w.z * c, on); w.up += (h - w.up) * ease(h > w.up ? 30 : 12, dt); }
     let mean = 0, zm = 0, sx = 0, sxx = 0, sz = 0, szz = 0; for (const w of wheels) { mean += w.up / wheels.length; zm += w.z / wheels.length; sx += w.x * w.up; sxx += w.x * w.x; } for (const w of wheels) { sz += (w.z - zm) * w.up; szz += (w.z - zm) ** 2; } const side = sxx ? sx / sxx : 0, back = sz / szz, mid = mean - zm * back; spring4.y = mid; spring4.roll = 0.6 * side; spring4.pitch = -0.6 * back;
@@ -114,7 +119,7 @@ async function start() {
   const SPARE = 14, SHOWN = 48, DUST = 56, GOLD = 40, DROPS = 56;
   const many = (g, mat, n) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
   const coinMesh = many(geo.coin, clay({ lump: 0.5, freq: 0.62, glow: 0.07 }), SHOWN), coinFar = many(geo.coinFar, coinMesh.material, SHOWN);
-  const loonMat = clay({ lump: 0.4, freq: 0.4, round: true }), loonMesh = [null, [150, 104, 214], [84, 156, 226]].map((c) => many(c ? kit.get('loon', { pink: c }) : geo.loon, loonMat, 6)); // clay balloons, to jump up and pop
+  const loonMat = clay({ lump: 0.4, freq: 0.4, round: true }), loonMesh = ['loon', 'loonFar'].flatMap((n) => [null, [150, 104, 214], [84, 156, 226]].map((c) => many(kit.get(n, c ? { pink: c } : undefined), loonMat, 6))); // clay balloons, to jump up and pop
   const dustMesh = many(geo.puff, clay({ tint: [0.80, 0.29, 0.12], lump: 0.6, freq: 0.32, glow: 0.12 }), DUST); // dust is little lumps of clay too, nothing see-through
   const goldMesh = many(geometry(M.crumb), clay({ tint: [0.93, 0.50, 0.012], lump: 0.8, freq: 0.3, glow: 0.12 }), GOLD); // pinched-off bits
   const blob = (() => { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = hypot((i % n) - 15.5, floor(i / n) - 15.5) / 15.5; d[i * 4] = 255 * clamp(1 - r, 0, 1) ** 1.3 * 1.0; d[i * 4 + 3] = 255; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
@@ -164,11 +169,11 @@ async function start() {
   function go(mode, through = false) { // through: out of one treasure chest and into the next place, with the same hat
     const { hat, lost } = G, trip = through && G.place < lands.length - 1; if (through) { saved.place = trip ? G.place + 1 : 0; saved.found = max(saved.found, saved.place); keep(); } settle(saved.place); // the last chest leads round to the first place, and a new trip
     G.paused = false; G.mode = mode; G.stage = 'go'; document.body.className = mode; const play = mode !== 'title';
-    const mine = quick(saved.car); if (mine !== car) mount(mine); flatten(); B.wind = 1; B.dash = B.quake = B.think = 0; if (G.gift) { G.gift = null; gift.visible = false; } $('prize').className = ''; $('counter').classList.remove('full'); tip(); if (!trip) G.toys = [...saved.toys]; toys.show(worn()); // a bare ute again: the presents are there to be won
+    const mine = quick(saved.car); if (mine !== car) mount(mine); flatten(); Object.assign(jets, { t: 0, k: 0, cool: 0, auto: 0, due: 0 }); B.wind = 1; B.dash = B.quake = B.think = 0; if (G.gift) { G.gift = null; gift.visible = false; } $('prize').className = ''; $('counter').classList.remove('full'); tip(); if (!trip) G.toys = [...saved.toys]; toys.show(worn()); // a bare ute again: the presents are there to be won
     Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, skid: 0, drift: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, nose: 0, tilt: 0, f: 1, turn: 0, spin: 0, look: 0, tapped: -9, whirl: 0, quake: 0, bump: 0, asked: 0, roam: 0, brace: false, chestT: 0, target: null, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1, bee: floor(random() * 3), grub: floor(random() * 3), lane: turnabout }, fly: null });
     if (trip) Object.assign(G, { hat, lost }); if (through) { Object.assign(G, { y: 10.5, vy: -1, party: 1.6 }); sound.drop(); } // they drop in out of the sky
     fork.m = fork.lane = 0; split(0); G.camYaw = roadSlope(G.s); if (play && G.next) weather.force(G.next); else weather.plan(play); if (weather.S.snow) dustMesh.material.uniforms.uTint.value.set(0.86, 0.90, 0.98); /* the wheels throw up snow */ if (play) { G.next = null; about(); } for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0); spring.t = -1; spring.long = LONG; if (!play) { pal.player = false; joined = false; } pal.fresh(mode === 'both' || (play ? joined : stick.on), through);
-    setCount(trip ? G.count : 0, true); layCoins(); stats.fresh(); ptr.x = 0; ptr.seen = false; hover = null; ute.visible = true;
+    setCount(trip ? G.count : 0, true); layCoins(); stats.fresh(); ptr.x = 0; ptr.seen = false; ptr.steer = using !== 'pad'; hover = null; ute.visible = true;
   }
   const jar = (el, n, most) => { el.style.transform = `translateY(${(100 - 96 * min(1, n / most) ** 0.9).toFixed(1)}%)`; }; // the heap of coins rises
   const purse = (d) => { saved.coins = clamp(saved.coins + d, 0, JAR); keep(); jar($('heap2'), saved.coins, JAR); }; // what they have saved up to spend on hats and costumes
@@ -219,7 +224,7 @@ async function start() {
     gift.visible = a > 1.0 && a < 2.5; if (gift.visible) { const k = min(1, (a - 1.0) / 0.45), b = max(0, a - 1.45), sq = 0.22 * exp(-b * 6) * cos(b * 24) * (a > 1.45 ? 1 : 0), big = a > 2.25 ? 1 + (a - 2.25) * 1.6 : 1; gift.position.set(0, mix(top + 7, top, k * k), 0.6); gift.scale.set(big * (1 + sq * 0.6), big * (1 - sq), big * (1 + sq * 0.6)); gift.rotation.set(0, 0.5, a > 1.6 ? 0.13 * sin((a - 1.6) * 34) * min(1, (a - 1.6) * 2) : 0); }
     if (now(1.45)) sound.thud();
     if (now(2.5)) { gift.getWorldPosition(p3); act.burst(p3.clone(), 40, 8); sound.present(); sound.hooray(); toys.show(worn()); toys.pop(g.id); const i = TOYS.findIndex((q) => q.id === g.id); $('prize').firstElementChild.style.backgroundPosition = `${(i % 7) * 100 / 6}% ${floor(i / 7) * 100}%`; $('prize').className = 'on'; }
-    if (now(2.7)) sound.boing(); if (a > 5.4) { $('prize').className = ''; G.gift = null; }
+    if (now(2.7)) { sound.boing(); if (g.id === 'rockets') jets.due = 9; } if (a > 5.4) { $('prize').className = ''; G.gift = null; }
   }
   function banked(c, hand) {
     setCount(G.count + 1); purse(1); sound.ding(G.count - 1); c.gone = true;
@@ -241,18 +246,24 @@ async function start() {
   };
   let hover = null;
   let using = 'remote'; // what was touched last: 'remote' or 'pad'
-  const moved = (e) => { if (echo()) return; using = 'remote'; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.seen = ptr.steer = true; keys.l = keys.r = 0; };
+  const wave = { t: 0, sum: 0 }, moved = (e, sure) => {
+    if (echo()) return; const x = e.clientX / innerWidth * 2 - 1, y = 1 - e.clientY / innerHeight * 2;
+    if (sure !== true && stick.on && ptr.steer === false && (G.mode === 'drive' || G.mode === 'both') && !builder.S.on) { // a controller is driving. The remote only has to be nudged on the sofa to move, so it must be waved about or clicked before it takes the wheel
+      const now = performance.now(), far = Math.hypot(x - ptr.x, y - ptr.y); if (now - wave.t > 500) wave.sum = 0; else wave.sum += far; wave.t = now; ptr.x = x; ptr.y = y; if (menus() || G.stage !== 'go') { using = 'remote'; ptr.seen = true; return; } if (wave.sum < 1.8 || stick.t - stick.drove < 2.5) return;
+    }
+    using = 'remote'; ptr.x = x; ptr.y = y; ptr.seen = ptr.steer = true; keys.l = keys.r = 0;
+  };
   const P = window.PointerEvent ? 'pointer' : 'mouse';
   addEventListener(P + 'move', moved, { passive: true });
   addEventListener(P + 'down', (e) => {
-    moved(e); sound.wake(); if (builder.S.on || G.paused || echo()) return;
+    moved(e, true); sound.wake(); if (builder.S.on || G.paused || echo()) return;
     if ((e.target.closest && e.target.closest('button')) || level.press(true)) return; tap('pointer');
   });
   // ---------- the collector's one button: OK or a click with the remote, or the big buttons on a controller ----------
   // If a creature is hungry it throws a snack. Pointing at a coin grabs it. Anything else is a jump, and a jump catches whatever is overhead.
   const spring = { t: -1, kind: 3, land: 9, got: false }, LONG = 0.9, TALL = 1.55;
   function tap(by) {
-    if (G.mode === 'title' || G.stage !== 'go' || G.paused || builder.S.on || (G.tapBy !== by && G.time - G.tapped < 0.3)) return; G.tapped = G.time; G.tapBy = by; if (saved.robot && !riding && (G.mode !== 'collect' || by === 'driver')) { if (robotPress() || by === 'driver') return; } else if (G.mode !== 'collect' || by === 'driver') { if (!(G.fun > 0)) { G.fun = 1.6; sound.voice(car.c.voice); } if (by === 'driver') return; } /* everything has a voice, and something funny it can do */ if (G.mode === 'both' && !pal.player) pal.press++; /* nobody has the second controller: the baby dinosaur jumps too */ // the TV may pass on one press twice, once as the controller and once as the remote
+    if (G.mode === 'title' || G.stage !== 'go' || G.paused || builder.S.on || (G.tapBy !== by && G.time - G.tapped < 0.3)) return; G.tapped = G.time; G.tapBy = by; if (saved.robot && !riding && (G.mode !== 'collect' || by === 'driver')) { if (robotPress() || by === 'driver') return; } else if (G.mode !== 'collect' || by === 'driver') { fire(); if (!(G.fun > 0)) { G.fun = 1.6; sound.voice(car.c.voice); } if (by === 'driver') return; } /* everything has a voice, and something funny it can do */ if (G.mode === 'both' && !pal.player) pal.press++; /* nobody has the second controller: the baby dinosaur jumps too */ // the TV may pass on one press twice, once as the controller and once as the remote
     if (level.feed(palm)) { G.grab = 0.35; G.target = null; return; }
     if (by === 'pointer' && G.mode === 'collect') { const c = nearest(); if (c && !high(c)) { grabCoin(c); return; } }
     if (spring.t < 0) { spring.t = 0; spring.got = false; spring.long = LONG; spring.kind = (spring.kind + 1) % 4; sound.hop(); act.count('jump'); }
@@ -289,12 +300,12 @@ async function start() {
   }
   $('cars').onclick = () => { sound.wake(); sound.shutter(); choose(() => door(true), true); }; $('shut').onclick = () => choose(() => door(false)); parked();
   const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, menus = () => builder.S.on || G.paused || G.mode === 'title' || G.stage === 'end';
-  const hush = () => { sound.motor(false, 0); sound.rain(0); sound.buzz(0); sound.wind(0); };
-  const pause = (on) => { if (on === !!G.paused || (on && (busy || builder.S.on || G.mode === 'title' || G.stage === 'end'))) return; G.paused = on; document.body.classList.toggle('paused', on); if (on) { hush(); keys.l = keys.r = 0; } else { ptr.seen = false; if (document.activeElement) document.activeElement.blur(); } sound.click(); };
+  const hush = () => { sound.jets(0); sound.motor(false, 0); sound.rain(0); sound.buzz(0); sound.wind(0); };
+  const pause = (on) => { if (on === !!G.paused || (on && (busy || builder.S.on || G.mode === 'title' || G.stage === 'end'))) return; G.paused = on; document.body.classList.toggle('paused', on); if (on) { hush(); keys.l = keys.r = 0; } else { ptr.seen = false; ptr.steer = using !== 'pad'; if (document.activeElement) document.activeElement.blur(); } sound.click(); };
   $('onward').onclick = () => pause(false); $('home3').onclick = () => choose('title'); $('halt').onclick = () => pause(true); $('me3').onclick = $('me').onclick;
   addEventListener('keydown', (e) => { // arrow buttons work too, as a backup
     if (echo()) { e.preventDefault(); return; } const d = DIRS[e.key]; if (e.key === 'Enter' && !menus() && !(document.activeElement && document.activeElement.closest('button')) && !e.repeat) { e.preventDefault(); if (!level.press(false)) tap('key'); return; } if (!d) return;
-    if (d[1] > 0 && !menus() && !e.repeat && !(stick.on && abs(stick.y) > 0.3)) askTurn(); e.preventDefault(); if (menus()) { using = 'pad'; if (!e.repeat) nav(...d); return; } if (!d[0]) return; if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
+    if (d[1] > 0 && !menus() && !e.repeat && !(stick.on && abs(stick.y) > 0.3)) askTurn(); e.preventDefault(); if (menus()) { using = 'pad'; if (!e.repeat) nav(...d); return; } if (!d[0] || (stick.on && performance.now() - stick.at < 1500)) return; /* that's the TV passing on what the controller has already said */ keys.t = performance.now(); if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
   });
   function nav(dx, dy) { // the nearest button in that direction
     const at = document.activeElement, all = [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden'), mid = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -304,24 +315,50 @@ async function start() {
 
   // ---------- a game controller, if there is one: one stick, one button ----------
   // In the menus a ring shows what's chosen. It appears when someone uses the controller, and goes when the remote moves.
-  const stick = { x: 0, y: 0, tilt: 0, on: false, down: false, side: 0, wait: 0, back: false, again: 0, lead: null, gone: 0, two: false, at: -1e9, pull: 0 }; // lead: which controller steers, when there are two of them. pull: how long the stick has been held back
+  const stick = { x: 0, y: 0, tilt: 0, on: false, down: false, side: 0, wait: 0, back: false, again: 0, lead: null, gone: 0, t: 0, last: 0, kid: 0, used: -99, hold: 0, told: false, boss: null, lost: 0, drove: -99, two: false, at: -1e9, pull: 0 }; // lead: which controller steers, when there are two of them. pull: how long the stick has been held back
   const chosen = () => { const b = document.activeElement && document.activeElement.closest('button'); return b && b.offsetWidth && getComputedStyle(b).visibility !== 'hidden' ? b : null; };
   let lit = false; const ring = () => { const on = using === 'pad' && menus(); if (on !== lit) { lit = on; document.documentElement.classList.toggle('steer', on); } if (on && !busy && !chosen()) { const b = yard.on ? stalled.find((q) => q.classList.contains('on')) : builder.S.on ? $('shelf').firstChild : G.paused ? $('onward') : G.stage === 'end' ? $('next') : $('drive'); if (b) b.focus({ focusVisible: true }); } };
+  // A TV can lose a controller for a moment, and then it may come back under a new number, while the old number stays on the list as if nothing had happened.
+  // So keep notes on each one: when it turned up, and when it last did anything. One that turns up and gets used, while an older one has gone dead, is that older one come back
+  const notes = new Map(), alive = (l, i) => (i === null || i === undefined ? undefined : l.find((q) => q.i === i));
+  // A worn stick doesn't come back quite to the middle, and then the ute keeps pulling to one side. If it sits still, a little way off, that's its middle
+  function worn2(q, dt) {
+    const m = q.n.mid || (q.n.mid = { v: [0, 0], at: [0, 0], t: [0, 0] }); ['x', 'y'].forEach((k, i) => {
+      const v = q[k]; if (abs(v) > 0.3 || abs(v - m.at[i]) > 0.03) { m.at[i] = v; m.t[i] = 0; } else if ((m.t[i] += dt) > 1.6) m.v[i] += (m.at[i] - m.v[i]) * ease(3, dt); const r = m.v[i]; if (abs(v) < 1) q[k] = clamp((v - r) / (1 - r * Math.sign(v - r)), -1, 1);
+    });
+  }
+  function roll(all, play) { // returns the controllers that count
+    const t = stick.t; for (const i of notes.keys()) if (!alive(all, i)) notes.delete(i);
+    const give = (q, z) => { const n = notes.get(z.i); n.ghost = true; n.was = z.i === stick.lead ? 'lead' : z.i === pal.pad ? 'pal' : ''; if (n.was === 'lead') { stick.lead = q.i; stick.used = t; if (pal.pad === q.i) pal.pad = null; } else if (n.was) pal.pad = q.i; stick.lost++; };
+    for (const q of all) {
+      let sum = 0; for (const a of q.q.axes) sum = sum * 1.37 + a; for (const b of q.q.buttons) sum = sum * 1.37 + b.value + (b.pressed ? 1 : 0); let n = notes.get(q.i); if (!n) notes.set(q.i, n = { born: t, at: t, sum, ghost: false, was: '', push: q.push }); q.n = n; q.held = q.push || q.back || abs(q.x) > 0.5 || abs(q.y) > 0.5; q.fresh = q.push && !n.push; n.push = q.push;
+      if (sum !== n.sum) { n.sum = sum; n.at = t; if (n.ghost && q.held) { n.ghost = false; if (n.was === 'lead') { if (pal.pad === null) pal.pad = stick.lead; stick.lead = q.i; } else if (n.was === 'pal') pal.pad = q.i; } } // it wasn't dead after all: it gets its old job back
+    }
+    const l = all.filter((q) => !q.n.ghost); if (pal.pad === null || alive(l, pal.pad)) stick.kid = t; else if (t - stick.kid > 10) pal.pad = null; /* the baby dinosaur's controller has been away for a while: don't keep its number for it */ if (play && !alive(l, stick.lead) && !alive(l, pal.pad) && stick.lead !== null && stick.gone > 1) { stick.lead = pal.pad = null; pal.player = false; } // both have gone: whoever comes back and presses first drives
+    for (const q of l) { if (!q.held || q.n.ghost) continue;
+      for (const z of l) if (z !== q && !z.n.ghost && z.held && z.n.at < q.n.born) give(q, z); // stuck with something held down
+      if (!play || stick.lead === null || q.i === stick.lead || q.i === pal.pad) continue; const lead = alive(l, stick.lead), small = alive(l, pal.pad), dead = (z) => z && !z.n.ghost && z.n.at < q.n.born && z.n.at > q.n.born - 25;
+      if (!lead) { if (pal.pad !== null || !q.n.born) { stick.lead = q.i; stick.used = t; } } else if (pal.pad !== null && !small) pal.pad = q.i; else if (dead(lead) || dead(small)) { if (t - q.n.born < 1.2) q.n.soon = true; else give(q, dead(lead) ? lead : small); }
+    }
+    for (const q of l) if (q.n.soon && (t - q.n.born > 1.2 || q.i === stick.lead || q.i === pal.pad)) q.n.soon = false; return l.filter((q) => !q.n.ghost);
+  }
   function readPad(dt) {
-    ring(); if ((stick.wait -= dt) > 0) return; const l = [], play = G.mode !== 'title' && !builder.S.on; let x = 0, y = 0, down = false, back = false;
+    stick.t += dt; ring(); if ((stick.wait -= dt) > 0) return; let l = []; const play = G.mode !== 'title' && !builder.S.on, gap = stick.t - stick.last; stick.last = stick.t; let x = 0, y = 0, down = false, back = false;
     try { for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && q.axes.length > 1 && q.buttons.length) {
       const b = (i) => !!(q.buttons[i] && q.buttons[i].pressed), u = (b(15) ? 1 : 0) - (b(14) ? 1 : 0) || q.axes[0], v = (b(13) ? 1 : 0) - (b(12) ? 1 : 0) || q.axes[1]; // the cross pad counts as the stick
-      l.push({ q, i: q.index, x: u, y: v, push: b(0) || b(1) || b(2) || b(3), back: b(8) || b(9) || b(16) || b(17) || (b(4) && b(5)) }); /* back: any of the small buttons in the middle, or both shoulder buttons */
-    } } catch (e) { l.length = 0; }
+      l.push({ q, i: q.index, x: u, y: v, push: b(0) || b(1) || b(2) || b(3), back: b(8) || b(9) || b(16) || b(17) || (b(4) && b(5)), menu: b(8) || b(9) || b(16) || b(17) }); /* back: any of the small buttons in the middle, or both shoulder buttons */
+    } l = roll(l, play); for (const q of l) worn2(q, gap); } catch (e) { l = []; }
     if (!!l.length !== stick.on) { stick.on = !!l.length; document.documentElement.classList.toggle('pad', stick.on); tip(); if (G.mode === 'title') pal.fresh(stick.on); } if (l.length > 1 !== stick.two) { stick.two = l.length > 1; document.documentElement.classList.toggle('duo', stick.two); }
     // Two controllers: whoever starts the game drives, and the other one is the baby dinosaur. (If the driver's controller goes flat, the other one takes over after a while)
-    if (stick.lead !== null && !l.some((q) => q.i === stick.lead)) { if ((stick.gone += dt) > 15) { stick.lead = pal.pad = null; pal.player = false; } } else stick.gone = 0;
-    for (const q of l) { const used = q.push || abs(q.x) > 0.5 || abs(q.y) > 0.5; if (used) stick.at = performance.now(); if (play ? stick.lead === null && used && q.i !== pal.pad : q.push) stick.lead = q.i; }
-    let small = null; for (const q of l) { if (play && stick.lead !== null && q.i !== stick.lead && (l.length > 1 || q.i === pal.pad)) { small = small || q; continue; } if (abs(q.x) > abs(x)) x = q.x; if (abs(q.y) > abs(y)) y = q.y; down = down || q.push; back = back || q.back; }
+    if (stick.lead !== null && !alive(l, stick.lead)) { if (!G.paused) stick.gone += gap; if (stick.gone > 1 && play && !stick.told && stick.t - stick.used < 25) { pause(true); if (G.paused) { stick.told = true; stick.lost++; using = 'pad'; } } if (stick.gone > 15) { stick.lead = pal.pad = null; pal.player = false; } } else { stick.gone = 0; stick.told = false; } // the driver's controller has dropped out: wait for it
+    for (const q of l) { const used = q.push || abs(q.x) > 0.5 || abs(q.y) > 0.5; if (used) stick.at = performance.now(); if (play ? stick.lead === null && (menus() ? q.push : used) && q.i !== pal.pad : q.fresh) stick.lead = q.i; if (used && q.i === stick.lead) stick.used = stick.t; }
+    if (!menus()) stick.boss = null; let small = null; const lead = alive(l, stick.lead); for (const q of l) {
+      if (play && stick.lead !== null && q.i !== stick.lead && !(menus() && (!lead || q.i === stick.boss))) { if (q.n.soon) { back = back || q.menu; continue; } if (!small || q.i === pal.pad) small = q; continue; } if (abs(q.x) > abs(x)) x = q.x; if (abs(q.y) > abs(y)) y = q.y; down = down || q.push; back = back || q.back; }
     stick.rx = stick.ry = 0; for (const q of l) if (q !== small && q.q.mapping === 'standard') { const [, , a = 0, b = 0] = q.q.axes; if (abs(a) > abs(stick.rx)) stick.rx = a; if (abs(b) > abs(stick.ry)) stick.ry = b; } // the other stick, for the digger's arm
+    if (small && small.menu && !menus()) { if ((stick.hold += gap) > 0.8) { pause(true); if (G.paused) { stick.boss = small.i; stick.back = back = true; using = 'pad'; } } } else stick.hold = 0; // any controller can pause: the baby dinosaur's has to hold the button down for a moment
     second(small); if (!l.length) { stick.wait = 0.5; stick.x = stick.y = 0; return; } stick.y = y;
     const was = using === 'pad'; if (down || back || abs(x) > 0.5 || abs(y) > 0.5) using = 'pad';
-    stick.x = abs(x) < 0.15 ? 0 : (x - 0.15 * Math.sign(x)) / 0.85; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0;
+    stick.x = abs(x) < 0.18 ? 0 : (x - 0.18 * Math.sign(x)) / 0.82; if (stick.x) stick.drove = stick.t; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0;
     let move = (side || v) && (side !== stick.side || v !== stick.tilt); if (move) stick.again = 0.45; else if ((side || v) && menus() && (stick.again -= dt) <= 0) { stick.again = 0.17; move = true; } // hold it over to keep going
     if (move) { if (menus()) { if (was && chosen()) nav(side, v); } else if (side && G.stage !== 'go') level.pick(side); } stick.side = side; stick.tilt = v;
     if (y > 0.5 && y > abs(x) * 0.85 && !menus()) { const was = stick.pull; stick.pull += dt; if (was < 0.13 && stick.pull >= 0.13) askTurn(); } else if (y < 0.35) stick.pull = 0; // pull it back for a moment. It needn't be straight, or all the way: small thumbs
@@ -329,14 +366,14 @@ async function start() {
     if (back && !stick.back) { if (yard.on) $('shut').click(); else if (builder.S.on) $('done').click(); else if (G.stage === 'end') choose('title'); else pause(!G.paused); } stick.back = back; // pause, and carry on
     ring();
   }
-  // The second controller is for small hands: either stick runs the baby dinosaur about, every button makes it jump, and none of them can stop the game
+  // The second controller is for small hands: either stick runs the baby dinosaur about, and every button makes it jump
   let joined = false, held = 0; function second(p) {
     if (!p) { pal.x = pal.y = 0; held = 0; return; } const [x, y] = [0, 1].map((i) => { const a = i ? p.y : p.x, b = p.q.axes[i + 2] || 0, v = abs(b) > abs(a) ? b : a; return abs(v) < 0.18 ? 0 : clamp(v * 1.15, -1, 1); });
     let now = 0, fresh = 0; p.q.buttons.forEach((b, i) => { if (i > 11 && i < 16) return; if (b && (b.pressed || b.value > 0.4)) { now |= 1 << i; if (!(held & 1 << i)) fresh = 1; } }); held = now; if (G.paused || busy) { pal.x = pal.y = 0; return; }
     pal.x = x; pal.y = y; if (!fresh && abs(x) < 0.5 && abs(y) < 0.5) return; sound.wake(); pal.pad = p.i; const old = pal.on; if (!old && G.stage !== 'go') return; pal.player = true; if (!old) { joined = true; treats(G.run + 45); pal.join(); } else pal.press = min(2, pal.press + fresh);
   }
   const echo = () => stick.two && G.mode !== 'title' && !builder.S.on && performance.now() - stick.at < 1500; // some TVs pass a controller on as arrow keys too, and then the second one would steer the ute
-  $('swap').onclick = () => { const l = [...navigator.getGamepads()].filter((q) => q && q.connected && q.index !== stick.lead); if (l.length) { pal.pad = stick.lead; stick.lead = l[0].index; if (pal.on) pal.player = true; } pause(false); }; // the driver and the baby dinosaur change places
+  $('swap').onclick = () => { const l = [...navigator.getGamepads()].filter((q) => q && q.connected && q.index !== stick.lead && !(notes.get(q.index) || {}).ghost), o = l.find((q) => q.index === pal.pad) || l[0]; if (o) { pal.pad = stick.lead; stick.lead = o.index; if (pal.on) pal.player = true; } pause(false); }; // the driver and the baby dinosaur change places
   addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') keys.l = 0; if (e.key === 'ArrowRight') keys.r = 0; });
   addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -345,14 +382,15 @@ async function start() {
   const forced = +(new URLSearchParams(location.search).get('q')) || 0; let studio = false; // studio: the dressing-up screen is open
   const stats = {
     size: SIZES.length - 1, good: 0, need: 4, wait: 30, hold: 0, slow: 0, sum: 0, trial: null, n: 0, t0: 0, last: 0, low: 0, skip: 2, fps: 0, hz: 60, work: 0, gaps: [],
+    away: 0, rest() { this.n = this.t0 = this.work = 0; this.gaps.length = 0; this.skip = 2; }, // after an interruption: don't count it as a slow second
     fresh() { this.low = 0; this.skip = 2; this.slow = this.sum = 0; if (this.trial) { this.size = this.trial.from; this.trial = null; resize(); } },
     to(size) { this.size = size; this.slow = this.sum = this.good = 0; this.skip = 1; resize(); },
     tick(now, work = 0) {
-      if (!this.t0) { this.t0 = this.last = now; return; } this.gaps.push(now - this.last); this.last = now; this.work += work; this.n++; const d = now - this.t0; if (d < 1000) return;
+      if (!this.t0) { this.t0 = this.last = now; return; } if (now - this.last > 400) { if (!document.hidden && G.mode !== 'title' && G.run > 2) this.away++; this.rest(); this.t0 = this.last = now; return; } this.gaps.push(now - this.last); this.last = now; this.work += work; this.n++; const d = now - this.t0; if (d < 1000) return; stayUp();
       this.fps = this.n * 1000 / d; const each = this.work / this.n, g = this.gaps.sort((a, b) => a - b), beat = 1000 / g[floor(g.length * 0.25)], near = SCREENS.find((h) => abs(h - beat) < h * 0.03); this.hz = near || Math.round(beat); // how often the screen itself changes
       this.n = 0; this.t0 = now; this.work = 0; this.gaps.length = 0;
       if (this.skip > 0) this.skip--; else { if (!this.low || this.fps < this.low) this.low = this.fps; if (!forced && !studio) this.judge(this.fps); }
-      $('stats').textContent = `${Math.round(this.fps)} fps${this.low ? ` · lowest ${Math.round(this.low)}` : ''} · ${canvas.height}p · screen ${this.hz} · work ${each.toFixed(1)} · v${VERSION}`;
+      $('stats').textContent = `${Math.round(this.fps)} fps${this.low ? ` · lowest ${Math.round(this.low)}` : ''} · ${canvas.height}p · screen ${this.hz} · work ${each.toFixed(1)} · v${VERSION}${this.sound ? ` · sound restarted ${this.sound}` : ''}${stick.lost ? ` · controller lost ${stick.lost}` : ''}${this.away ? ` · interrupted ${this.away}` : ''}`;
     },
     judge(fps) { // two slow seconds: try a smaller picture, but only keep it if it really does run faster
       this.hold--; const top = this.hz >= 48 && this.hz < 60 ? this.hz : 60; // some TVs show 50 pictures a second, and then 50 is full speed
@@ -368,7 +406,9 @@ async function start() {
     renderer.setSize(Math.round(h * a), h, false); camera.aspect = a; camera.fov = a < 1.4 ? 62 : 46; camera.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
-  document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); stats.n = 0; stats.t0 = 0; stats.work = 0; stats.gaps.length = 0; stats.skip = 2; });
+  // The TV may put its own screen saver up in the middle of a game, because it only counts the remote as somebody being there. Ask it not to, and carry on neatly if it does anyway
+  let awake = null; function stayUp() { const want = G.mode !== 'title' && !document.hidden; try { if (want && !awake && navigator.wakeLock) { awake = 'asked'; navigator.wakeLock.request('screen').then((l) => { awake = l; l.addEventListener('release', () => { awake = null; }); if (G.mode === 'title') l.release(); }, () => { awake = 'no'; }); } else if (!want && awake && awake.release) awake.release(); } catch (e) { awake = 'no'; } }
+  document.addEventListener('visibilitychange', () => { sound.sleep(document.hidden); if (document.hidden) { stats.away++; if (awake === 'no') awake = null; } else stayUp(); stats.rest(); });
 
   const near = { get: (n, swap, hat) => (closeUp || kit).get(n, swap, hat) }; // people: smoother models, once they have arrived
   const builder = makeBuilder({ kit, near, blob, shadowMap, ute, paint, toys, worn, onCoins: () => purse(0), onDone: () => choose(() => {
@@ -408,8 +448,18 @@ async function start() {
   function landed() { // a big soft stomp, which shakes the nearest coins loose
     bot.land(1); B.quake = 1; sound.stomp(); act.puffs(at.set(roadX(G.s) + G.o, 0, -G.s - 0.5), 12); for (const c of coins) if (!c.gone && c.fly < 0 && c.pay < 0 && c.drop >= 1 && ours(c) && !high(c) && ahead(c) > -7 && ahead(c) < 13) grabCoin(c, true);
   }
+  // The rockets really work! A long burst when they're won, then a short one every now and then, or whenever the button is pressed
+  const jets = { t: 0, k: 0, cool: 0, auto: 0, due: 0 }, roomy = () => toys.lit && !B.up && G.mode !== 'title' && G.stage === 'go' && !G.paused && !(G.turn > 0) && !G.wet && !(G.slowT > 0) && !(G.bump > 0) && !level.cutting && !level.tied && !(G.fly && G.fly.on) && G.run < END - 80 && !(G.lost && stalls(G).some((q) => q.at - G.run > -4 && q.at - G.run < 45));
+  function fire(long) {
+    if (jets.t > 0 || jets.cool > 0 || !roomy()) return false; jets.t = long ? 5 : 3; jets.cool = jets.t + 2.5; jets.auto = jets.t + 11; jets.due = 0; sound.jets(jets.t); if (long) { act.party(2); sound.whee(); } G.vy = max(G.vy, 2.2); G.y = max(G.y, 0.01); act.count('boost'); return true;
+  }
+  function stepJets(dt) {
+    jets.cool = max(0, jets.cool - dt); jets.auto = max(0, jets.auto - dt); if (jets.t > 0 && (jets.t -= dt) > 0 && !roomy()) { jets.t = 0; sound.jets(0); }
+    if (jets.due > 0 && (jets.due -= dt) < 3) fire(true); else if (!jets.t && !jets.due && !jets.auto && !G.gift && toys.lit && [0, 15, 30, 45].every((d) => !noRoom(G.run + d * G.f) && !level.busy(G.run + d * G.f, fork.lane))) fire(false);
+    jets.k += ((jets.t > 0 ? 1 : 0) - jets.k) * ease(jets.t > 0 ? 5 : 2.2, dt); if (jets.k < 0.002) jets.k = 0; toys.boost = jets.k;
+  }
   function robotPress() { // press once to stand up, and again to leap
-    if (B.up) { if (B.to && B.k > 0.85 && !(G.turn > 0)) leapUp(9.4); return true; } if (canStand()) { standUp(); if (saved.robot < 2) { saved.robot = 2; keep(); } return true; } B.wiggle = 0.5; return false;
+    if (B.up) { if (B.to && B.k > 0.85 && !(G.turn > 0)) leapUp(9.4); return true; } if (canStand()) { standUp(); if (saved.robot < 2) { saved.robot = 2; keep(); } return true; } if (fire()) return true; B.wiggle = 0.5; return false;
   }
   function stepBot(dt) {
     if (B.show >= 0) stepShow(dt); else if (B.up) {
@@ -461,15 +511,15 @@ async function start() {
   function step(dt) {
     G.time += dt; shared.uTime.value = G.time; readPad(dt); stepBot(dt);
     const playing = G.mode !== 'title', steering = G.mode === 'drive' || G.mode === 'both', leap = level.leap();
-    let go = G.mode === 'drive' ? 13 : G.mode === 'both' ? 10 : G.mode === 'collect' ? 8.5 : 8; G.slowT = max(0, G.slowT - dt); G.shock = max(0, G.shock - dt);
+    let go = G.mode === 'drive' ? 13 : G.mode === 'both' ? 10 : G.mode === 'collect' ? 8.5 : 8; G.slowT = max(0, G.slowT - dt); G.shock = max(0, G.shock - dt); stepJets(dt); go *= 1 + (G.mode === 'collect' ? 0.3 : 0.5) * jets.k;
     if (G.wet && !B.up) go = min(go, 8.5); if (G.slowT > 0) go = min(go, G.slowV); const calm = go; if (playing) go = level.speed(go); if (B.dash > 0) { B.dash -= dt; go = max(go, 15.5); } const turning = G.turn > 0; if (turning) go = min(go, 4.2);
-    G.speed += (go - G.speed) * ease(G.slowT > 0 || go < calm ? 7 : 1.7, dt); if (go === 0 && G.speed < 0.05) G.speed = 0;
+    G.speed += (go - G.speed) * ease(G.slowT > 0 || go < calm ? 7 : jets.t > 0 ? 3 : 1.7, dt); if (go === 0 && G.speed < 0.05) G.speed = 0;
     if (G.bump > 0) { G.speed = 0; G.bump = G.bump < 0.6 ? 0 : G.bump * exp(-4.6 * dt); if (!G.bump) G.nose = 0; } if (leap >= 0) G.speed = 0; const jump = leap >= 0 ? dive(leap) : null; if (!jump) G.from = null; else if (!G.from) G.from = { o: G.o, run: G.run };
     if (jump) { G.vo = 0; G.o = mix(G.from.o, 0, jump.along); }
     // where should the ute be across the road?
     let want = 1.2 * sin(G.time * 0.5), push = null; // push: how hard the stick is held over
     if (steering) {
-      if ((keys.l || keys.r) && G.stage === 'go') { ptr.x = clamp(ptr.x + (keys.r - keys.l) * dt * 1.4, -0.75, 0.75); ptr.seen = ptr.steer = true; }
+      if ((keys.l || keys.r) && stick.on && performance.now() - (keys.t || 0) > 1300) keys.l = keys.r = 0; /* a key that never came back up */ if ((keys.l || keys.r) && G.stage === 'go') { ptr.x = clamp(ptr.x + (keys.r - keys.l) * dt * 1.4, -0.75, 0.75); ptr.seen = ptr.steer = true; }
       if (stick.x) { push = G.f * Math.sign(stick.x) * Math.pow(abs(stick.x), 1.4); want = G.o + push * 3; ptr.steer = false; } else if (ptr.seen && ptr.steer !== false) want = G.f * ptr.x * camera.aspect * 0.4245 * 10.5 / (1 - FOLLOW); else { want = stick.on ? G.o : 0; if (stick.on) push = 0; } // ends up under the pointer
       want = clamp(want, -level.edge(-1), level.edge(1));
     }
@@ -493,8 +543,8 @@ async function start() {
     G.steer += ((turning ? -0.55 * G.swing : clamp(G.f * (want - G.o) * 0.16 + (roadSlope(G.s + 6 * G.f) - slope) * 1.2, -0.55, 0.55)) - G.steer) * ease(18, dt);
     G.lean += ((turning ? 0.08 * G.swing * sin(PI * G.turn / TURN) : clamp(-acc * G.f * 0.0016, -0.09, 0.09)) - G.lean) * ease(9, dt);
     const onDirt = abs(G.o) < ROAD - 0.6, rough = onDirt ? 0.012 : 0.03, t = G.time;
-    const fly = jump ? null : G.fly, up0 = jump ? jump.y + G.high * jump.along : G.y + (fly ? fly.y + (fly.z ? hillAt(x, z) - hillAt(x, z + fly.z) : 0) : 0), uz = jump ? z - jump.along * (END - 1.5 - G.from.run) : z + (fly ? fly.z : 0), ux = jump ? mix(x, roadX(G.s + END - G.run), jump.along) : x; ute.visible = leap < 1;
-    G.whirl = max(0, G.whirl - dt); const turned = (G.spin - G.yaw - G.drift + 4 * PI * (G.whirl > 0 ? smooth(1 - G.whirl / 1.5) : 0)) * (jump ? 1 - jump.along : 1); /* whirl: spun round like a top */ tread(ux, uz, turned, jump ? 1 - jump.along : fly && fly.on ? 0 : 1, dt); ute.position.set(ux, up0 + spring4.y, uz); if (jump) ute.rotation.set(jump.pitch, turned, jump.roll, 'YXZ'); else { G.tilt += ((G.y > 0.02 ? G.nose : 0) - G.tilt) * ease(11, dt); ute.rotation.set(clamp(G.vy * 0.02, -0.12, 0.12) + G.tilt + (G.tall || car.c.walks ? 0 : spring4.pitch), turned, G.tall || car.c.walks ? 0 : spring4.roll, 'YXZ'); } uteShade.position.set(ux - LIGHT[0] * up0 * 0.6, 0.055, uz - LIGHT[2] * up0 * 0.6); uteShade.rotation.y = rideShade.rotation.y = garage.shade.rotation.y = turned - (cos(G.spin) < 0 ? PI : 0); rideShade.position.copy(uteShade.position); garage.shade.position.copy(uteShade.position); garage.shade.visible = leap < 0.36 && !!car.shadow && !(fly && fly.on); botShade.position.copy(uteShade.position); botShade.rotation.y = rideShade.rotation.y + B.face; botShade.visible = leap < 0.36 && B.k > 0.4; botShade.scale.setScalar(clamp(B.k * 1.4 - 0.4, 0.1, 1)); uteShade.visible = leap < 0.36 && !riding && B.k <= 0.4 && !(fly && fly.on); rideShade.visible = leap < 0.36 && car === DINO; if (wool.t < 1.5 && car.fleece) { wool.t += dt; car.fleece.scale.setScalar(max(0.4, 1 - exp(-wool.t * 5) * cos(wool.t * 16) * 0.5)); }
+    level.lead(dt, t); const fly = jump ? null : G.fly, up0 = jump ? jump.y + G.high * jump.along : G.y + (fly ? fly.y + (fly.z ? hillAt(x, z) - hillAt(x, z + fly.z) : 0) : 0), uz = jump ? z - jump.along * (END - 1.5 - G.from.run) : z + (fly ? fly.z : 0), ux = jump ? mix(x, roadX(G.s + END - G.run), jump.along) : x; ute.visible = leap < 1;
+    G.whirl = max(0, G.whirl - dt); const turned = (G.spin - G.yaw - G.drift + 4 * PI * (G.whirl > 0 ? smooth(1 - G.whirl / 1.5) : 0)) * (jump ? 1 - jump.along : 1); /* whirl: spun round like a top */ tread(ux, uz, turned, jump ? 1 - jump.along : fly && fly.on ? 0 : 1, dt); ute.position.set(ux, up0 + spring4.y, uz); if (jump) ute.rotation.set(jump.pitch, turned, jump.roll, 'YXZ'); else { G.tilt += ((G.y > 0.02 ? G.nose : 0) - G.tilt) * ease(11, dt); ute.rotation.set(clamp(G.vy * 0.02, -0.12, 0.12) + G.tilt + (G.tall || car.c.walks ? 0 : spring4.pitch), turned, G.tall || car.c.walks ? 0 : spring4.roll, 'YXZ'); } sit(fly); uteShade.position.set(ux - LIGHT[0] * up0 * 0.6, 0.055, uz - LIGHT[2] * up0 * 0.6); uteShade.rotation.y = rideShade.rotation.y = garage.shade.rotation.y = turned - (cos(G.spin) < 0 ? PI : 0); rideShade.position.copy(uteShade.position); garage.shade.position.copy(uteShade.position); garage.shade.visible = leap < 0.36 && !!car.shadow && !(fly && fly.on); botShade.position.copy(uteShade.position); botShade.rotation.y = rideShade.rotation.y + B.face; botShade.visible = leap < 0.36 && B.k > 0.4; botShade.scale.setScalar(clamp(B.k * 1.4 - 0.4, 0.1, 1)); uteShade.visible = leap < 0.36 && !riding && B.k <= 0.4 && !(fly && fly.on); rideShade.visible = leap < 0.36 && car === DINO && !(fly && fly.on); if (wool.t < 1.5 && car.fleece) { wool.t += dt; car.fleece.scale.setScalar(max(0.4, 1 - exp(-wool.t * 5) * cos(wool.t * 16) * 0.5)); }
     const shake = min(1, G.speed / 6), rumble = rough * (sin(t * 21) + sin(t * 33.7)) * shake + 0.006 * sin(t * 40) + 0.012;
     const { c } = car, soft = c.walks || c.float !== undefined; for (const h of car.halves) { // leaning over lifts it a touch, so the tyres never poke through the tray
       if (soft) { h.shell.rotation.set(0, 0, c.bank ? 0 : -G.lean * 1.2); h.shell.position.y = (c.float || 0) * (1 + 0.35 * sin(t * 2.3)) * (jump ? 1 - jump.along : 1); } else { h.shell.rotation.set(rough * 0.35 * sin(t * 17) * shake, 0, -G.lean * (c.bank ? 0 : 1) + rough * 0.4 * sin(t * 13.3) * shake); h.shell.position.y = rumble + 0.9 * abs(h.shell.rotation.z) + 1.7 * abs(h.shell.rotation.x); } }
@@ -548,7 +598,7 @@ async function start() {
 
     // ---------- coins ----------
     hover = G.mode === 'collect' && ptr.seen && G.stage === 'go' ? nearest() : null;
-    const A = G.camYaw - G.look, round = turning || abs(G.spin - G.look) > 0.3, loons = [0, 0, 0]; let shown = 0, close = 0, distant = 0; // only things you can see are drawn. A: which way the camera faces
+    const A = G.camYaw - G.look, round = turning || abs(G.spin - G.look) > 0.3, loons = [0, 0, 0, 0, 0, 0]; let shown = 0, close = 0, distant = 0; // only things you can see are drawn. A: which way the camera faces
     coins.forEach((c) => {
       if (c.gone) return; const d = ahead(c); if (c.fly < 0 && c.pay < 0 && c.drop >= 1 && (d > 95 || d < (round ? -95 : -12))) return;
       const cs = coinS(c); let cx = coinX(c), cy = c.y + (high(c) ? 3.4 * smooth(B.k) : 0) + 0.12 * sin(t * 2.6 + c.i), cz = -cs, sz = 1, spin = 0.55 * sin(t * 2.1 + c.i * 0.8);
@@ -572,7 +622,7 @@ async function start() {
       }
       if (d < 0 && sz > 0) sz *= clamp((hypot(camera.position.x - cx, camera.position.y - cy, camera.position.z - cz) - 1.6) / 3, 0, 1); // so one going right past the camera never fills the whole picture
       const lean = 0.22 * sin(c.i * 2.3), tall = 1 + 0.045 * sin(c.i * 3.7); // no two coins sit quite the same
-      if (sz < 0.01 || c.gone || shown >= SHOWN) return; const i = shown++, kl = c.i % 3; if (c.kind === 'loon') { if (loons[kl] < 6) put(loonMesh[kl], loons[kl]++, cx, cy, cz, sz, sz, sz, 0.05 * sin(t * 1.7 + c.i), spin * 0.6 - A, 0.10 * sin(t * 1.3 + c.i * 2)); } else if (c.fly < 0 && abs(d) > 24) put(coinFar, distant++, cx, cy, cz, sz, sz * tall, sz, 0, -A + spin, lean); else put(coinMesh, close++, cx, cy, cz, sz, sz * tall, sz, 0, -A + spin, lean);
+      if (sz < 0.01 || c.gone || shown >= SHOWN) return; const i = shown++, kl = c.i % 3 + (abs(d) > 24 ? 3 : 0); if (c.kind === 'loon') { if (loons[kl] < 6) put(loonMesh[kl], loons[kl]++, cx, cy, cz, sz, sz, sz, 0.05 * sin(t * 1.7 + c.i), spin * 0.6 - A, 0.10 * sin(t * 1.3 + c.i * 2)); } else if (c.fly < 0 && abs(d) > 24) put(coinFar, distant++, cx, cy, cz, sz, sz * tall, sz, 0, -A + spin, lean); else put(coinMesh, close++, cx, cy, cz, sz, sz * tall, sz, 0, -A + spin, lean);
       const k = cy / LIGHT[1]; put(coinShade, i, cx - LIGHT[0] * k, 0, cz - LIGHT[2] * k, 1.5 * sz, 1, 1.15 * sz);
     });
     loonMesh.forEach((m, i) => { m.count = loons[i]; m.instanceMatrix.needsUpdate = true; }); coinShade.count = shown; coinMesh.count = close; coinFar.count = distant; coinFar.instanceMatrix.needsUpdate = coinMesh.instanceMatrix.needsUpdate = coinShade.instanceMatrix.needsUpdate = true;
@@ -613,7 +663,7 @@ async function start() {
     const v = G.view, big = max(car.c.tall || 0, 1.25 * smooth(B.k)), orbit = mix(PI + 0.86 + (G.place === 2 ? 0 : 0.1 * sin(t * 0.25)), 0, v), dist = mix(10.4 + 2.6 * big, 9.3 + 2.4 * big + 1.1 * max(0, car.back - 2.95), v) + sin(v * PI) * 2.5, up2 = mix(2.3 + 0.5 * big, 4.7 + 2.1 * big, v), follow = mix(1, FOLLOW, v);
     const past = (G.run - BIG.at) * G.f, tummy = playing && G.place === 3 && fork.lane === 1 ? smooth((past + 14) / 10) * smooth((32 - past) / 9) : 0; // duck: under the very big sheep
     const ax = roadX(G.s) + follow * G.o, A2 = G.camYaw - G.look, ca = A2 + orbit; // stand here...
-    camera.position.set(ax - sin(ca) * dist, up2 + 0.8 * sin(G.look) ** 2 - level.low() * mix(0.7, 2.0, car.c.tall || 0) - tummy * 2.1 * big, z + cos(ca) * dist);
+    const dist2 = dist + 1.5 * jets.k * v; camera.position.set(ax - sin(ca) * dist2, up2 + 0.8 * sin(G.look) ** 2 - level.low() * mix(0.7, 2.0, car.c.tall || 0) - tummy * 2.1 * big, z + cos(ca) * dist2);
     const fwd = mix(0, 7, v); look.set(ax + sin(A2) * fwd, mix(0.1 + 1.1 * big, 1.15 + 0.3 * big, v), z - cos(A2) * fwd); camera.lookAt(look);
     const special = playing && level.camera(camAt, camLook); G.peek += ((special ? 1 : 0) - G.peek) * ease(level.cutting ? 6 : special ? 2.6 : 3.2, dt); if (!special && G.peek < 0.003) G.peek = 0;
     if (G.peek > 0) { const k = G.peek * G.peek * (3 - 2 * G.peek); camera.position.lerp(camAt, k); look.lerp(camLook, k); }
@@ -642,13 +692,13 @@ async function start() {
   if (!window.ASSETS) fetch(asset('people.bin')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => { closeUp = makeKit(unpack(b)); builder.redress(); }).catch(() => { /* the lighter models still work */ });
   function frame(now) {
     requestAnimationFrame(frame); const dt = clamp((now - last) / 1000, 0.001, 0.05); last = now;
-    const from = performance.now(); stats.tick(now, spent); // before drawing, because changing the picture size wipes it
+    const from = performance.now(); stats.sound = sound.tend(dt); stats.tick(now, spent); // before drawing, because changing the picture size wipes it
     if (yard.on) readPad(dt); else if (builder.S.on) { readPad(dt); builder.step(dt); builder.paint(); } else { if (G.paused) readPad(dt); else step(dt); renderer.render(scene, camera); } spent = performance.now() - from;
   }
   requestAnimationFrame(frame);
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chrome = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
   machine = `${chrome ? 'Chromium ' + chrome[1] : 'browser ?'} · ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?'} · ${innerWidth}×${innerHeight}`; about();
-  window.__game = { yard, pad: readPad, bot, B, canStand, noRoom, standUp, foldUp, robotPress, tailKey, flyKey, fork, gap, mid, laneX, hillAt, split, wool, coinX, layCoins, heave, ute, roadX, settle, lands, mount, ride, garage, bring, quick, get car() { return car; }, pal, treats, toys, spring, tap, turnRound, grabCoin, coinS, ahead, full, gift, about, get riding() { return riding; }, G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
+  window.__game = { jets, fire, yard, pad: readPad, bot, B, canStand, noRoom, standUp, foldUp, robotPress, tailKey, flyKey, fork, gap, mid, laneX, hillAt, split, wool, coinX, layCoins, heave, ute, roadX, settle, lands, mount, ride, garage, bring, quick, get car() { return car; }, pal, treats, toys, spring, tap, turnRound, grabCoin, coinS, ahead, full, gift, about, get riding() { return riding; }, G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
 
   // TVs hang on to old copies, so check whether a newer one has been published
   if (!window.ASSETS) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ version }) => {

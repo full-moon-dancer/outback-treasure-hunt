@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue, row, rows } from './clay.js';
 import { FARM_SHADOWS as SHADOWS, TRIM } from './baked.js';
+import { farm as seenFarm } from './seen.js';
 import { LOOP, CHUNK, ROAD, CHEST, bends, rng, hex, wobble, roadCols, farGround, pad } from './world.js';
-import { fork, gap, mid, hill } from './hills.js';
+import { fork, gap, mid, hill, hillAt } from './hills.js';
 import { handles, dye } from './garden.js';
 
 const { sin, cos, abs, min, max, floor, ceil, PI, hypot } = Math, TAU = 2 * PI, mix = (a, b, t) => a + (b - a) * t;
@@ -106,7 +107,7 @@ export function buildFarm(scene, models, shadowMap) {
     let L = 0, g = 0, run = s; if (fork.on) { run = s + fork.shift; g = gap(run); const u = fork.m * g + o; L = u < 0 ? -1 : 1; o = u - L * g; if (g < EDGE && o * L < -g) o = -L * g; } const a = abs(o); if (a > EDGE + 0.5) return 0; return across(a > 3.4 ? o - wobble(run, o < 0 ? 1 : 2) : o)[0]; } };
   const where = (c, s, turned, d) => { // how far ahead this stretch starts
     if (!fork.on) return c.run === undefined ? d : 999; const run = s + fork.shift, to = (b) => (turned ? run - b - CHUNK : b - run); if (c.run !== undefined) return to(c.run); for (const j of [-1, 0, 2, 3]) { const b = c.base + j * LOOP; if (b >= 180 && b < 1020) continue; const e = to(b); if (e > -150 && e < 345) return e; } return 999; };
-  const base = handles({ root, under, mats, chunks, pools, back, clouds, plain, at: where, snug: true, aside: (c, j) => c.run !== undefined && j < 2 !== fork.m < 0 && gap(c.run + (j & 1 ? 45 : 15)) > 9, bands: [26, 28, 64, 67], lod: [318, -70, -330] }); let last = 0, rate = 0.7, snowing = false, every = false;
+  const base = handles({ root, under, mats, chunks, pools, back, clouds, plain, at: where, snug: true, aside: (c, j) => c.run !== undefined && j < 2 !== fork.m < 0 && gap(c.run + (j & 1 ? 45 : 15)) > 9, bands: [21, 23, 54, 57], height: (cam) => cam.y - hillAt(cam.x, cam.z), seen: seenFarm, lod: [318, -70, -330] }); let last = 0, rate = 0.7, snowing = false, every = false;
   return { ...base, windy(v) { rate = 0.7 + 2.1 * v; }, snowy(on) { snowing = on; for (const c of chunks) if (c.snow) c.snow.visible = every || on; },
     update(s, cam, time, looksBack, turned) {
       base.update(s, cam, time, looksBack, turned); const n = [0, 0, 0], dt = min(0.1, max(0, time - last)); last = time;

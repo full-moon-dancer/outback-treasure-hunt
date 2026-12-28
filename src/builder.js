@@ -76,7 +76,7 @@ export function makeBuilder({ kit, near, blob, shadowMap, ute, paint, toys, onDo
 
   return {
     S, scene, camera, redress() { if (S.look) me.wear(S.look); },
-    open(who = 0) { S.on = true; S.t = 0; S.air = S.up = 0; S.home = ute.parent; scene.add(ute); ute.position.set(0, 0, 0); ute.rotation.set(0, 0, 0); ute.scale.set(1, 1, 1); for (const h of ute.children) { h.position.z = 0; h.rotation.x = 0; } document.body.classList.add('build'); show(who); },
+    open(who = 0) { S.on = true; S.t = 0; S.air = S.up = 0; S.home = ute.parent; scene.add(ute); ute.matrixAutoUpdate = true; ute.position.set(0, 0, 0); ute.rotation.set(0, 0, 0); ute.scale.set(1, 1, 1); for (const h of ute.children) { h.position.z = 0; h.rotation.x = 0; } document.body.classList.add('build'); show(who); },
     close() { S.on = false; S.home.add(ute); ute.visible = true; document.body.classList.remove('build'); },
     step(dt) {
       S.t += dt; S.pop += dt; S.party = max(0, S.party - dt); const t = S.t, car = S.who === 2, H = innerHeight, u = min(H / 100, innerWidth / 178), size = car ? 8.4 : 3.3, D = car ? 28.7 : 11.3; shared.uTime.value = t;

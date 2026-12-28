@@ -3,7 +3,7 @@ let ac, out, engine;
 export function wake() {
   if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-  ac = new A(); out = ac.createGain(); out.gain.value = 0.5; out.connect(ac.destination);
+  try { ac = new A({ latencyHint: 0.05 }); } catch { ac = new A(); } out = ac.createGain(); /* a cushion of a twentieth of a second, so the sound doesn't run dry while the TV is busy drawing */ out.gain.value = 0.5; out.connect(ac.destination);
   const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), putt = ac.createOscillator(), pg = ac.createGain();
   o1.type = 'sawtooth'; o1.frequency.value = 52; o2.type = 'triangle'; o2.frequency.value = 104; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0;
   putt.frequency.value = 13; pg.gain.value = 0.02; putt.connect(pg); pg.connect(g.gain);
@@ -17,11 +17,18 @@ export function motor(on, push, kind = 'ute') { // push 0..1: how hard you're tu
   engine.g.gain.setTargetAtTime(on ? loud : 0, t, 0.2); engine.pg.gain.setTargetAtTime(on ? deep : 0, t, 0.2); engine.f.frequency.setTargetAtTime(bright, t, 0.2);
   engine.o1.frequency.setTargetAtTime(f + push * up, t, 0.12); engine.o2.frequency.setTargetAtTime((f + push * up) * 2, t, 0.12); engine.putt.frequency.setTargetAtTime(putt * (1 + push * 0.42), t, 0.12);
 }
+// Now and then a TV lets go of the sound while it's busy, and never picks it up again. So keep an eye on the sound's own clock: if it stops, wake it up, and if that doesn't help, start afresh
+const guard = { t: 0, was: -1, stuck: 0, again: 0 };
+export function tend(dt) { // returns how many times it has had to start afresh
+  if (!ac || document.hidden || (guard.t += dt) < 0.5) return guard.again; const going = ac.state === 'running' && ac.currentTime > guard.was; guard.was = ac.currentTime; guard.stuck = going ? 0 : guard.stuck + guard.t; guard.t = 0;
+  if (guard.stuck > 0.9 && ac.state !== 'running') ac.resume().catch(() => {}); if (guard.stuck > 2.4) { const old = ac; ac = out = engine = hiss = shower = hum = breeze = undefined; live = 0; guard.stuck = guard.again < 5 ? -2 : -40; guard.was = -1; guard.again++; old.close().catch(() => {}); wake(); } return guard.again;
+}
+let live = 0; const MOST = 26, room = (vol) => live < MOST || vol > 0.25, count = (o) => { live++; o.onended = () => { live = Math.max(0, live - 1); }; }; // when there's a lot going on, the quietest sounds are left out
 function note(freq, at, len, vol, type = 'sine', slide = 1) {
-  if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  if (!ac || !room(vol)) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(freq * slide, t + len);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.02);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.02); count(o);
 }
 const TUNE = [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760];
 export const ding = (n) => { const f = TUNE[n % 10]; note(f, 0, 0.12, 0.3, 'triangle'); note(f * 1.5, 0.07, 0.35, 0.28, 'triangle'); note(f * 3, 0.07, 0.25, 0.06); };
@@ -43,9 +50,16 @@ export function thunder(vol = 1) { // a deep, rolling rumble, never a sudden cra
   n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + 3.4);
 }
 function rush(at, len, vol, from, to, q = 1) { // a burst of filtered noise: splashes, chomps, sawing
-  if (!ac) return; const t = ac.currentTime + at;
+  if (!ac || !room(vol)) return; const t = ac.currentTime + at;
   const n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + len);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + len); n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + len + 0.02); count(n);
+}
+let jet = null; // the rockets: a roar for as long as they burn. 0 cuts it short
+export function jets(len) {
+  if (!ac) return; const t = ac.currentTime; if (jet) { jet.gain.cancelScheduledValues(t); jet.gain.setTargetAtTime(0.0001, t, 0.12); jet = null; } if (!len) return;
+  const n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'lowpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.5); f.frequency.exponentialRampToValueAtTime(420, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.30, t + 0.18); g.gain.setTargetAtTime(0.17, t + 0.5, 0.4); g.gain.setTargetAtTime(0.0001, t + len - 0.3, 0.25); n.connect(f); f.connect(g); g.connect(out); n.start(t, Math.random() * 0.5); n.stop(t + len + 1.4); count(n); jet = g;
+  note(130, 0, 0.7, 0.14, 'sawtooth', 2.6); note(392, 0.05, 0.5, 0.10, 'triangle', 2);
 }
 export const splash = () => { rush(0, 0.7, 0.5, 1800, 500, 0.7); rush(0.08, 0.5, 0.25, 3500, 1200, 0.8); };
 export const moo = () => { note(150, 0, 0.55, 0.3, 'sawtooth', 0.7); note(226, 0.02, 0.5, 0.14, 'triangle', 0.7); }; // the dinosaur says hello
@@ -82,7 +96,12 @@ export const yum = () => { munch(); note(294, 0.5, 0.28, 0.22, 'triangle', 1.25)
 export const skid = () => { rush(0, 0.9, 0.35, 1500, 420, 1.6); note(250, 0, 0.6, 0.12, 'sawtooth', 0.6); };
 export const boing = () => { note(210, 0, 0.32, 0.3, 'triangle', 2.4); note(330, 0.16, 0.22, 0.2, 'sine', 1.7); };
 // the jungle: a very big sleepy crocodile
-export const snore = (inwards, v) => { if (inwards) { rush(0, 2.5, 0.20 * v, 130, 240, 2.5); for (let i = 0; i < 12; i++) note(50 + i * 1.2, 0.15 + i * 0.17, 0.15, 0.15 * v, 'sawtooth', 0.85); } else { rush(0, 1.7, 0.14 * v, 640, 230, 1.2); note(420, 0.1, 1.2, 0.025 * v, 'sine', 0.6); } };
+function rattle(v) { // twelve little snorts, all from one voice
+  if (!ac) return; const t0 = ac.currentTime + 0.15, o = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; g.gain.setValueAtTime(0.0001, ac.currentTime);
+  for (let i = 0; i < 12; i++) { const t = t0 + i * 0.17, f = 50 + i * 1.2; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.85, t + 0.15); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.15 * v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15); }
+  o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + 2.1); count(o);
+}
+export const snore = (inwards, v) => { if (inwards) { rush(0, 2.5, 0.20 * v, 130, 240, 2.5); rattle(v); } else { rush(0, 1.7, 0.14 * v, 640, 230, 1.2); note(420, 0.1, 1.2, 0.025 * v, 'sine', 0.6); } };
 export const ah = (n) => { rush(0, 0.5 + 0.1 * n, 0.10 + 0.07 * n, 380 + 90 * n, 800 + 260 * n, 2.2); note(130 + 26 * n, 0, 0.45 + 0.1 * n, 0.07 + 0.035 * n, 'sawtooth', 1.45); }; // ah... aah... aaah...
 export const choo = () => { rush(0, 0.10, 0.45, 2600, 3800, 1.5); rush(0.10, 1.5, 0.75, 1500, 210, 0.7); note(210, 0.10, 0.55, 0.30, 'sawtooth', 0.4); note(105, 0.12, 0.7, 0.30, 'triangle', 0.45); };
 export const swoosh = (v) => rush(0, 0.45, 0.34 * v, 300, 1500, 1.1);

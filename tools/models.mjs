@@ -114,7 +114,7 @@ const wheel = () => {
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; tread.push(turn(box([0, 0.5, 0], [0.19, 0.035, 0.05], 0.03), 0, a)); }
   const rim = bothSides([[0.01, 0.142, 0, 1, H], [0.1, 0.142, 0, 1, H], [0.19, 0.142, 0, 1, H], [0.212, 0.143, -0.3, 1, D], [0.222, 0.152, -1, 0.4, D], [0.224, 0.154, -1, 0.5, H], [0.234, 0.17, -0.5, 1, H], [0.25, 0.174, 0.1, 1, H], [0.266, 0.166, 0.8, 0.8, H], [0.276, 0.13, 1, 0.1, H]]);
   return [
-    part('tyre', lumpy(blend(0.03, carve(drum(0, [0, 0, 0], 0.5, 0.19, 0.1), 0.04, ...mir(0.2).map((x) => drum(0, [x, 0, 0], 0.27, 0.1, 0.02))), ...tread), 0.018, 3.6), 0.04, 0.009, { care: 4 }),
+    part('tyre', lumpy(blend(0.03, carve(drum(0, [0, 0, 0], 0.5, 0.19, 0.1), 0.04, ...mir(0.2).map((x) => drum(0, [x, 0, 0], 0.27, 0.1, 0.02))), ...tread), 0.018, 3.6), 0.04, 0.013, { care: 4 }),
     { ...part('hub', carve(drum(0, [0, 0, 0], 0.27, 0.172, 0.03), 0.01, ...mir(0.172).map((x) => drum(0, [x, 0, 0], 0.22, 0.03, 0.01)))), made: () => pottery({ rows: rim, axis: 0, K: 26, wob: 0.05, amp: 0.012 }) },
     ...mir(1).map((s) => part('alloy', only(join(egg([s * 0.142, 0, 0], [0.05, 0.075, 0.075]), ...[0, 1, 2, 3, 4].map((i) => ball([s * 0.142, Math.cos(i * 1.2566) * 0.142, Math.sin(i * 1.2566) * 0.142], 0.03))), box([s * 0.24, 0, 0], [0.102, 1, 1], 0.001)), 0.02, 0.005, { care: 2 })),
   ];
@@ -277,6 +277,7 @@ const shark = () => [
 
 // ---------- the treasure chest ---------- the front (with the latch) faces +Z
 const planks = (x, y, z) => { const t = Math.abs(((y * 2.6 + 0.25) % 1 + 1) % 1 - 0.5) > 0.42 ? 1 : 0; return c3('wood').map((v, i) => v + (c3('woodDark')[i] - v) * t); };
+const lighter = (parts, k = 4.5) => parts().map((p) => ({ ...p, err: (p.err || 0.004) * k, care: 1.4 })); // for when it's still a long way off
 const chestBase = () => [
   part(planks, lumpy(carve(box([0, 0.7, 0], [1.55, 0.7, 1.0], 0.1), 0.05, box([0, 1.2, 0], [1.36, 1.0, 0.82], 0.08)), 0.018, 2.5), 0.05, 0.005),
   part('gold', lumpy(join(...mir(0.95).map((x) => carve(box([x, 0.7, 0], [0.15, 0.74, 1.07], 0.068), 0.03, box([x, 1.2, 0], [0.4, 1.02, 0.84], 0.05))), carve(box([0, 1.33, 0], [1.63, 0.105, 1.09], 0.075), 0.03, box([0, 1.3, 0], [1.38, 0.4, 0.84], 0.05)), box([0, 1.12, 1.08], [0.26, 0.24, 0.08], 0.075)), 0.008, 2.4), 0.032, 0.0025),
@@ -381,7 +382,7 @@ export const MODELS = {
   hatBush: { parts: hatBush, near: () => [egg([0, 0.3, 0], [0.34, 0.32, 0.32])], evenSun: true }, hatCap: { parts: hatCap, evenSun: true }, hatPink: { parts: hatPink, evenSun: true },
   ...dressing.models, ...more.models, ...bot.models, ...tot.models, ...RIDES.people,
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
-  shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true }, signDino: { parts: hello.signDino, floor: true },
+  shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, chestBaseFar: { parts: () => lighter(chestBase), floor: true }, chestLidFar: { parts: () => lighter(chestLid), evenSun: true }, stall: { parts: stall, floor: true }, signDino: { parts: hello.signDino, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
   coin: { parts: coinNear, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true },
   gum1: { parts: gum1, floor: true }, gum2: { parts: gum2, floor: true }, gum3: { parts: gum3, floor: true },
@@ -414,6 +415,6 @@ export const uteShadowCasters = () => [...ute().map((p) => p.shape), ...shadowPe
 
 // Lighter copies of the scenery, for the far end of the road, and smoother copies of the people, for the dressing-up screen.
 for (const [n, k] of Object.entries({ gum1: 3, gum2: 3, gum3: 3, spinifex: 2.4, rock1: 4, rock2: 4, mound: 4, crumb: 2.6, dune: 3, cloud1: 4, cloud2: 4 })) MODELS[n + 'Far'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * k, care: 2 })) };
-for (const n of ['gum1', 'gum2', 'gum3']) MODELS[n + 'Dot'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * 8, care: 1.4 })) }; // for the farm, where trees show from far away
+for (const n of ['gum1', 'gum2', 'gum3']) MODELS[n + 'Dot'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * 9.5, care: 1.3 })) }; // for the farm, where trees show from far away
 MODELS.stallFar = { ...MODELS.stall, parts: () => stall().map((p) => ({ ...p, res: p.res * 1.2, err: p.err * 4, care: 1.6 })) }; for (const n of Object.keys(MODELS).filter((k) => /^hat[A-Z]/.test(k))) MODELS[n + 'Far'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, res: p.res * 1.4, err: Math.max(p.err * 5, 0.02), care: 1.5 })) }; // the hat stall from a long way down the road
 export const CLOSE = Object.fromEntries(['legs', 'body', 'face', 'arm', 'hatBush', 'hatCap', 'hatPink', ...Object.keys(dressing.models)].map((n) => [n, { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * 0.2, res: p.res * (['bodyOveralls', 'bodyCow'].includes(n) ? 0.42 : 0.6) })) }]));
