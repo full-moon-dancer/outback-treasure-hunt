@@ -5,6 +5,7 @@ import { writeFileSync, rmSync, readFileSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { lineOf } from './models.mjs';
 import { SIGNS } from './words.mjs';
+import { CARS } from '../src/cars.js';
 const BUNDLE = `tools/icons.${process.pid}.bundle.js`; // one each, so several can run at once
 const say = (text, o = {}) => ({ text, line: lineOf(text), ...o });
 const { chromium } = createRequire('/')('playwright');
@@ -71,13 +72,18 @@ const pics = {
   tileon: [[{ n: 'tileOn' }], 4.5, 4.1, 720, 656],
   tilebare: [TILE, 4.1, 3.6, 656, 576],
   swap: [[{ n: 'slabPurple', y: 0 }, { n: 'swapping', y: -0.95, z: 0.1, k: 0.72 }, { n: 'bigWheel', x: -1.15, y: 0.42, k: 0.72, rx: -0.2, rz: -0.22 }, { wear: [['babyHead', [0, -0.5, 0]], ['babyJaw', [0, -0.30, -0.14], 0, undefined, -0.34]], x: 1.12, y: 0.30, z: 0.9, k: 1.42, ry: 0.34, rx: 0.06 }], 5.7, 3.8, 1440, 960],
+  garage: [[{ n: 'slabPurple' }, { n: 'shed', z: 0.25, y: 0.02 }], 5.7, 3.8, 960, 640],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 920, 920],
 };
-const only = process.argv.slice(2), presents = !only.length || only.includes('toys'), digits = !only.length || only.includes('digits'), sheet = !only.length || only.includes('shelf'), turning = !only.length || only.includes('spin');
+// everything in the garage, five by three, in the order they stand in src/cars.js: [how big, how high, turned how far]
+const PARK = { ute: [0.60, -0.74, 2.35], wagon: [0.56, -0.86, 2.35], taxi: [0.64, -0.66, 2.35], limo: [0.50, -0.56, 2.25], bus: [0.52, -0.80, 2.35], bike: [0.92, -0.80, 2.2], tractor: [0.60, -0.76, 2.35], dumper: [0.54, -0.84, 2.35], digger: [0.52, -0.92, 2.3], hover: [0.62, -0.72, 2.35], ship: [0.62, -0.66, 2.25], cow: [0.80, -1.02, 2.3], unicorn: [0.70, -1.12, 2.3], camel: [0.68, -1.06, 2.3], dino: [0.40, -1.10, 2.3] };
+const only = process.argv.slice(2), parked = !only.length || only.includes('cars'), presents = !only.length || only.includes('toys'), digits = !only.length || only.includes('digits'), sheet = !only.length || only.includes('shelf'), turning = !only.length || only.includes('spin');
 if (turning) { const files = [], N = 10; for (let i = 0; i < N; i++) { const f = `img/spin-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [[{ n: 'coin', ry: i / N * Math.PI, rx: 0.12 }], 1.36, 1.36, 800, 800])).split(',')[1], 'base64')); files.push(f); } // half a turn of a coin, for the loading screen: both its faces are the same
   execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(${N}*200,200))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((200,200),Image.LANCZOS),(i*200,0))\no.save('img/spin.webp',quality=86,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
 if (sheet) { const files = []; for (let i = 0; i < cells.length; i++) { const f = `img/shelf-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [cells[i], 4.1, 3.6, 656, 576])).split(',')[1], 'base64')); files.push(f); }
   execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(6*328,4*288))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((328,288),Image.LANCZOS),(i%6*328,i//6*288))\no.save('img/shelf.webp',quality=86,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
+if (parked) { const files = []; for (let i = 0; i < CARS.length; i++) { const { id } = CARS[i], [k, y, ry] = PARK[id], f = `img/car-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate(async ([c, ...a]) => { await window.fetchCar(c); return window.shoot(...a); }, [id, [{ car: id, k, y, ry, z: 1.2, rx: 0.2 }], 4.1, 3.6, 984, 864])).split(',')[1], 'base64')); files.push(f); }
+  execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(5*410,3*360))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((410,360),Image.LANCZOS),(i%5*410,i//5*360))\no.save('img/cars.webp',quality=88,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
 if (presents) { const files = []; for (let i = 0; i < gifts.length; i++) { const f = `img/toy-${i}.png`; writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [gifts[i], 4.1, 3.6, 984, 864])).split(',')[1], 'base64')); files.push(f); }
   execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\no=Image.new('RGBA',(7*492,2*432))\nfor i,f in enumerate(sys.argv[1:]): o.paste(Image.open(f).convert('RGBA').resize((492,432),Image.LANCZOS),(i%7*492,i//7*432))\no.save('img/toys.webp',quality=88,method=6)`, ...files]); files.forEach((f) => rmSync(f)); }
 if (digits) { const files = [], ten = lineOf('0123456789'); for (let i = 0; i < 10; i++) { const f = `img/digit-${i}.png`, t = String(i); writeFileSync(f, Buffer.from((await p.evaluate((a) => window.shoot(...a), [[{ text: t, line: { w: 0.76, x: [0.38 - ((ten.x[i + 1] ?? ten.w) - ten.x[i]) / 2] }, y: -0.35 }], 1.2, 1.2, 480, 480])).split(',')[1], 'base64')); files.push(f); }

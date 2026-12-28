@@ -107,12 +107,17 @@ export const rise = (x, z, cam) => heave(z) + (shared.uHills.value.x ? hillAt(x,
 // Wind only ever leans things along the road, all by the same rule, so nothing is squashed or stretched. hang: vines, which are tied up at the top and swing from there, their ends the most
 // The farm's land has its hills sculpted in already (BAKED), so only the things that move about on it are lifted here. STIFF: too heavy for the wind to bend
 export const BEND = `uniform float uBend; uniform vec4 uHeave; ${HILLS}
+#ifdef HIGH
+attribute float high;
+#endif
 vec3 bend(vec3 w, float hang) {
   vec2 q = w.xz - cameraPosition.xz; float r = length(q), d = max(r - ${FLAT}.0, 0.0), e = clamp(abs(q.x) - 14.0, 0.0, 50.0);
   #ifndef STIFF
     float up = hang > 0.5 ? 8.4 : clamp(w.y - 1.2, 0.0, 9.0);
     if (uHills.x > 0.5) { if (uHeave.w != 0.0) {
-      #ifdef BAKED
+      #ifdef HIGH
+        float y = high * 16.0; /* worked out beforehand: summing the hills again for every dot of every flower was most of the farm's work */
+      #elif defined(BAKED)
         float y = w.y - hill(w.xz);
       #else
         float y = w.y;
@@ -294,7 +299,7 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -308,7 +313,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (up) m.defines.UP = 1; // hangs in the sky, so it doesn't sink with the land
   if (tracks) m.defines.TRACKS = 1;
   if (foam) m.defines.FOAM = 1;
-  if (baked) m.defines.BAKED = 1; if (stiff) m.defines.STIFF = 1; if (snowy) m.defines.SNOWY = 1; // for the farm, see BEND
+  if (baked) m.defines.BAKED = 1; if (stiff) m.defines.STIFF = 1; if (snowy) m.defines.SNOWY = 1; if (high) m.defines.HIGH = 1; // for the farm, see BEND
   if (melt) { m.defines.MELT = 1; m.uniforms.uMelt = { value: 1 }; }
   return m;
 }
@@ -360,7 +365,7 @@ export function skyMesh() {
 export function unpack(buf) {
   const len = new Uint32Array(buf, 0, 1)[0], head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))), o = 4 + len, out = {};
   for (const k in head) {
-    const h = head[k], q = new Int16Array(buf, o + h.p, h.n * 4), pos = new Float32Array(h.n * 3), s = h.s / 32767;
+    if (k === '_spots') continue; const h = head[k], q = new Int16Array(buf, o + h.p, h.n * 4), pos = new Float32Array(h.n * 3), s = h.s / 32767;
     for (let i = 0; i < h.n; i++) { pos[i * 3] = q[i * 4] * s; pos[i * 3 + 1] = q[i * 4 + 1] * s; pos[i * 3 + 2] = q[i * 4 + 2] * s; }
     out[k] = { n: h.n, pos, nrm: new Int8Array(buf, o + h.r, h.n * 4), col: new Uint8Array(buf, o + h.c, h.n * 4), idx: new Uint16Array(buf, o + h.i, h.t) };
   }
@@ -371,20 +376,20 @@ export function geometry(m) {
   g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
   g.setAttribute('nrm', new THREE.BufferAttribute(m.nrm, 4, true));
   g.setAttribute('col', new THREE.BufferAttribute(m.col, 4, true));
-  g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+  if (m.high) g.setAttribute('high', new THREE.BufferAttribute(m.high, 1, true)); g.setIndex(new THREE.BufferAttribute(m.idx, 1));
   g.computeBoundingSphere();
   return g;
 }
 // glue many placed copies into one object so the TV draws them in one go
-export function glue(items) { // [{m, x,y,z, s, r, tint}]
+export function glue(items) { // [{m, x,y,z, s, r, tint, foot}] foot: how high the ground is there, if the wind needs to know how far above it each bit is
   let n = 0, t = 0; for (const i of items) { n += i.m.n; t += i.m.idx.length; }
-  const out = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 4), col: new Uint8Array(n * 4), idx: n > 65535 ? new Uint32Array(t) : new Uint16Array(t) };
+  const out = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 4), col: new Uint8Array(n * 4), idx: n > 65535 ? new Uint32Array(t) : new Uint16Array(t) }; if (items.some((i) => i.foot !== undefined)) out.high = new Uint16Array(n);
   let v = 0, w = 0;
-  for (const { m, x = 0, y = 0, z = 0, s = 1, r = 0, tint = 1 } of items) {
+  for (const { m, x = 0, y = 0, z = 0, s = 1, r = 0, tint = 1, foot = 0 } of items) {
     const c = Math.cos(r) * s, d = Math.sin(r) * s, c1 = Math.cos(r), d1 = Math.sin(r);
     for (let i = 0; i < m.n; i++) {
       const j = v + i, px = m.pos[i * 3], pz = m.pos[i * 3 + 2], nx = m.nrm[i * 4], nz = m.nrm[i * 4 + 2];
-      out.pos[j * 3] = px * c + pz * d + x; out.pos[j * 3 + 1] = m.pos[i * 3 + 1] * s + y; out.pos[j * 3 + 2] = pz * c - px * d + z;
+      out.pos[j * 3] = px * c + pz * d + x; out.pos[j * 3 + 1] = m.pos[i * 3 + 1] * s + y; out.pos[j * 3 + 2] = pz * c - px * d + z; if (out.high) out.high[j] = Math.max(0, Math.min(1, (out.pos[j * 3 + 1] - foot) / 16)) * 65535;
       out.nrm[j * 4] = nx * c1 + nz * d1; out.nrm[j * 4 + 1] = m.nrm[i * 4 + 1]; out.nrm[j * 4 + 2] = nz * c1 - nx * d1; out.nrm[j * 4 + 3] = m.nrm[i * 4 + 3];
       for (let k = 0; k < 3; k++) out.col[j * 4 + k] = Math.min(255, m.col[i * 4 + k] * tint); out.col[j * 4 + 3] = m.col[i * 4 + 3];
     }

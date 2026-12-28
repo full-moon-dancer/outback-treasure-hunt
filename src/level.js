@@ -2,8 +2,8 @@
 // dinosaur was, and the bee and the caterpillar from critters.js. In the jungle: everything in wild.js. At the farm: everything in flock.js. In all of them: the hat stall, and the treasure chest at the end. Distances are metres from the start.
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, shared, lift, MURK } from './clay.js';
-import { BIG_SHADOWS, GARDEN_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
-import { roadX, LOOP, RIVER, DINO, SHOP, CHEST } from './world.js';
+import { BIG_SHADOWS, GARDEN_SHADOWS, JUNGLE_SHADOWS, DINO_TURN, LIGHT } from './baked.js';
+import { roadX, LOOP, RIVER, DINO, SHOP, CHEST, HELLO } from './world.js';
 import { BEES, GRUBS, dye } from './garden.js';
 import { saved } from './saved.js';
 import { HAT_MODELS } from './people.js';
@@ -50,6 +50,9 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   const spotGeo = new THREE.PlaneGeometry(1, 1); spotGeo.rotateX(-PI / 2); const spot = new THREE.Mesh(spotGeo, shadowMaterial(blob, 0.85)); spot.renderOrder = -3; spot.frustumCulled = false; scene.add(spot);
   const hp = V(), aim = V(), eye = V(), tmp = V(), mateAt = V(); let bite = null; // hp: where the head is; eye: what it looks at
 
+  // the big sign over the road at the start. The farm looks after its own
+  const wood = clay({ lump: 0.45, freq: 0.3, round: true, stiff: true }), SIGNS = [['signDino', BIG_SHADOWS, bigShadow, 2], ['signBee', GARDEN_SHADOWS, greenShadow, 4], ['signCroc', JUNGLE_SHADOWS, wildShadow, 4]].map(([n, list, sheet, down]) => { const m = mesh(n, wood, scene); m.geometry.boundingSphere.radius += 18; /* so it isn't drawn once it's behind. The land dips, hence the generous guess */ return [m, shade(n, 1, list, sheet, down)]; });
+  const stepSigns = () => SIGNS.forEach((pair, i) => { const on = i === G.place && abs(HELLO - G.run) < seen(); for (const m of pair) { m.visible = on; if (on) { m.position.x = X(HELLO); m.position.z = Z(HELLO); } } });
   function stepBeast(dt, t) {
     if (G.place > 1) { for (const b of BEASTS) { b.root.visible = false; for (const m of b.shades) m.visible = false; } spot.visible = false; bite = null; return; }
     const plant = G.place === 1, B = BEASTS[G.place], dino = B.root, dHead = B.head, { jaw, snack, bend } = B, other = BEASTS[1 - G.place]; other.root.visible = false; for (const m of other.shades) m.visible = false;
@@ -138,7 +141,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       k.f.visible = froth > 0.02; k.f.position.set(x, 0.06, Z(s)); k.f.rotation.y = k.turn; k.f.scale.set(froth * (1 + 0.08 * sin(t * 9)), froth * (1 + 0.25 * sin(t * 7 + j)), froth * (1 + 0.05 * sin(t * 8 + 1)));
       k.drip = (k.drip || 0) - dt; if (k.drip < 0 && k.y > -2.2) { k.drip = 0.07; act.drops(tmp.set(x + (random() - 0.5) * 1.4, 0.15, Z(s) + (random() - 0.5) * 0.5), 1, 1.6, true); }
       if (!title && !cut && !crossed.has(i) && onward() && G.run >= r.at - 0.25 && j === r.sharks - 1) { // is a fin right under us?
-        crossed.add(i); const hit = !full && G.run < r.at + 3 && sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.tall) { // (sharks leave dinosaurs and robots alone)
+        crossed.add(i); const hit = !full && G.run < r.at + 3 && sharks.slice(0, r.sharks).find((q) => abs(q.o - G.o) < 1.65); if (hit && !G.tall && !G.whole) { // (sharks leave dinosaurs and robots alone, and animals, and anything that floats)
           cut = { k: hit, t: 0 }; sound.saw(); act.slow(1.3, 2.4); G.shock = 2.6; act.count('cut'); } else act.count('swim');
       }
     });
@@ -272,7 +275,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     coinAt(run) { if (G.place === 3) return 0; if (G.place > 1) return wild.coinAt(run); const d = DINOS.find((q) => run > q.at - 30 && run < q.at + 10); if (d) return -d.side * 3.3; if (!G.place) return 0; /* near a dinosaur the coins show the safe side */ const g = GRUBS.find((q) => run > q.at - 26 && run < q.at + 9); return g ? g.dir * 4.4 : 0; }, // near a caterpillar the coins show the way round it
     get hungry() { return !!(G.place > 1 ? extra().meal() : meal()); }, feed, shift(z) { hp.z += z; critters.shift(z); wild.shift(z); flock.shift(z); if (toss) { toss.from.z += z; toss.p.z += z; } },
     busy(run, lane) { return G.place === 3 ? flock.busy(run, lane) : (G.place > 1 ? [...TREES, ...TAILS, ...SNEEZES] : [...DINOS, ...(G.place ? BEES : RIVERS)]).some((q) => run > q.at - 42 && run < q.at + 14); }, // where the button is for feeding, not jumping
-    step(dt, t) { tick = dt; stepFood(dt, t); stepBeast(dt, t); if (G.place === 1) critters.step(dt, t); if (G.place === 2) wild.step(dt, t); if (G.place === 3) flock.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
+    step(dt, t) { tick = dt; stepFood(dt, t); stepSigns(); stepBeast(dt, t); if (G.place === 1) critters.step(dt, t); if (G.place === 2) wild.step(dt, t); if (G.place === 3) flock.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
     leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'gone' ? 1 : -1; },
     get choosing() { return G.stage === 'end' && chest.t > 0.4 && calm > 0.7; }, poke() { calm = 0; }, // the two buttons are up, and nobody is just hammering the button
     dive() { if (!this.choosing) return; G.stage = 'leap'; chest.t = 0; act.fold(); document.body.classList.remove('end'); document.body.classList.add('chest'); sound.whee(); },
@@ -289,8 +292,8 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     hint(out) { // where a little hand should point, if anywhere
       if (G.stage === 'chest' && chest.t > 1) { out.set(X(END) + 0.4, 1.2 + G.high, Z(END) + 1.6); return true; } if (shop && shop.done < 0 && shop.t > 2.5 && !ptr.seen) { hats[shop.pick].m.getWorldPosition(out); out.y += 0.4; return true; } return false;
     },
-    showAll(on) { critters.showAll(on); wild.showAll(on); flock.showAll(on); if (on) critters.root.visible = true; for (const o of [spot, ...BEASTS.flatMap((b) => [b.root, b.snack, ...b.shades]), ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, ...Object.values(FOOD), box, cShade, ...blooms]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
-    gaze: (dt) => (G.place === 3 ? flock.gaze(dt) : 0), tight: (run, lane) => G.place === 3 && flock.tight(run, lane), low: () => (G.place === 3 && G.mode !== 'title' ? flock.low() : 0),
+    showAll(on) { for (const [m] of SIGNS) m.frustumCulled = !on; critters.showAll(on); wild.showAll(on); flock.showAll(on); if (on) critters.root.visible = true; for (const o of [spot, ...BEASTS.flatMap((b) => [b.root, b.snack, ...b.shades]), ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, ...Object.values(FOOD), box, cShade, ...blooms, ...SIGNS.flat()]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
+    gaze: (dt) => (G.place === 3 ? flock.gaze(dt) : 0), tight: (run, lane) => G.place === 3 && flock.tight(run, lane) || (G.place < 3 && abs(run - HELLO) < 3), low: () => (G.place === 3 && G.mode !== 'title' ? flock.low() : 0),
     test: { sharks, critters, wild, flock, met, FOOD, hp, SIP, BEASTS, get toss() { return toss; }, get bite() { return bite; }, get shop() { return shop; }, get chest() { return chest; }, petals, hats },
   };
 }

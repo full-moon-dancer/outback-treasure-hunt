@@ -46,7 +46,7 @@ export function buildWeather({ scene, M, world, camera }) {
   const round = new THREE.IcosahedronGeometry(0.5).attributes.position, BALL = { n: round.count, pos: round.array, nrm: Int8Array.from({ length: round.count * 4 }, (_, i) => (i % 4 === 3 ? 127 : round.array[(i >> 2) * 3 + i % 4] * 254)), col: new Uint8Array(round.count * 4).fill(255), idx: Uint16Array.from({ length: round.count }, (_, i) => i) }; // tiny round flakes, far away
   const WHITE = ['vec3(0.74, 0.80, 0.92)', 'vec3(0.94, 0.96, 1.0)'], snow = [many(M.crumbFar, 240, flakes(40, '2.0, 5.0', '1.0'), ...WHITE), many(BALL, 420, flakes(120, '28.0, 40.0', '1.2'), ...WHITE)];
   // wind: petals and leaves tumbling across the road
-  const petals = many(M.jungleLeaf, 34, `vec2 q = around(vec2(seed.x * 40.0 + uTime * (4.5 + 3.0 * seed.y), seed.z * 40.0 + uTime * 2.2)); float a = uTime * (2.4 + 2.0 * seed.y) + seed.x * 40.0, y = 0.5 + 3.6 * seed.y + 0.7 * sin(a * 0.6); vec3 p = position * (0.17 + 0.10 * fract(seed.x * 31.0)) * smoothstep(3.0, 7.0, distance(q, cameraPosition.xz)); mat2 spin = turn(a), tip = turn(a * 0.7 + seed.z * 9.0); p.xz = spin * p.xz; N.xz = spin * N.xz; p.xy = tip * p.xy; N.xy = tip * N.xy; w = vec3(q.x, y, q.y) + p;`, 'vec3(0.90, 0.28, 0.46)', 'vec3(1.0, 0.80, 0.36)');
+  const petals = many(M.jungleLeafFar, 34, `vec2 q = around(vec2(seed.x * 40.0 + uTime * (4.5 + 3.0 * seed.y), seed.z * 40.0 + uTime * 2.2)); float a = uTime * (2.4 + 2.0 * seed.y) + seed.x * 40.0, y = 0.5 + 3.6 * seed.y + 0.7 * sin(a * 0.6); vec3 p = position * (0.17 + 0.10 * fract(seed.x * 31.0)) * smoothstep(3.0, 7.0, distance(q, cameraPosition.xz)); mat2 spin = turn(a), tip = turn(a * 0.7 + seed.z * 9.0); p.xz = spin * p.xz; N.xz = spin * N.xz; p.xy = tip * p.xy; N.xy = tip * N.xy; w = vec3(q.x, y, q.y) + p;`, 'vec3(0.90, 0.28, 0.46)', 'vec3(1.0, 0.80, 0.36)');
 
   // a blanket of heavy clay clouds, three rows deep, that fills the sky ahead. All one piece, so it is quick to draw
   const far = new THREE.Group(), grey = clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
@@ -76,12 +76,12 @@ export function buildWeather({ scene, M, world, camera }) {
   const set = (kind) => { S.kind = kind; S.mist = kind === 'fog' ? 1 : 0; S.wet = kind === 'rain' || kind === 'storm' ? 1 : 0; S.cloud = !S.wet ? 0 : kind === 'storm' ? 1 : 0.78; S.snow = kind === 'snow' ? 1 : 0; S.wind = kind === 'wind' ? 1 : 0; shared.uSnow.value = S.snow; shared.uSky.value = (S.snow && PLACES[S.place].snow) || PLACES[S.place].sky; world.snowy(S.snow > 0); S.next = 3; S.flash = 9; S.boom = 0; world.rainy(S.wet > 0); world.foggy(S.mist > 0); };
   return {
     S,
-    plan(playing, special) { // called at the start of each drive: whatever is picked lasts until the end of it. special: something else is going on, so keep it sunny
-      if (!playing) return set('sun'); const due = (k) => { if (saved[k] > 0) { saved[k]--; return false; } return !special; }, rain = due('dry'), fog = due('mist'), snow = S.place === 3 && due('snow'); // anything that has to wait comes on the next drive
+    plan(playing) { // called at the start of each drive: whatever is picked lasts until the end of it
+      if (!playing) return set('sun'); const due = (k) => { if (saved[k] > 0) { saved[k]--; return false; } return true; }, rain = due('dry'), fog = due('mist'), snow = S.place === 3 && due('snow'); // anything that has to wait comes on the next drive
       if (snow) { saved.snow = nextSnow(); set('snow'); } // once every five to seven drives at the farm
       else if (fog) { saved.mist = nextMist(); set('fog'); } // once every twelve or thirteen drives
       else if (rain) { saved.dry = random() < 0.5 ? 4 : 5; set(random() < 0.55 ? 'rain' : 'storm'); } // once every five or six drives
-      else if (S.place === 3 && !special && random() < 0.22) set('wind'); // and it's often windy there: that's why it has windmills
+      else if (S.place === 3 && random() < 0.22) set('wind'); // and it's often windy there: that's why it has windmills
       else set('sun'); keep();
     },
     go(place) { S.place = place; SUNNY = PLACES[place].light; FOGGY.uFogC = PLACES[place].mist || PALE; shared.uSky.value = PLACES[place].sky; }, // a different place has different light

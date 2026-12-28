@@ -6,8 +6,8 @@ import { BEND3, fork, gap } from './hills.js';
 
 export const LOOP = 480, CHUNK = 60, ROAD = 4.7;
 // Places along the loop that must stay clear of trees and rocks
-export const RIVER = 450, RIVER_HALF = 8, DINO = 205, SHOP = 275, CHEST = 160;
-const reserved = (s, o) => { s = ((s % LOOP) + LOOP) % LOOP; return Math.abs(s - RIVER) < 17 || (Math.abs(s - DINO) < 17 && Math.abs(o) < 24) || (Math.abs(s - SHOP) < 14 && o > 2 && o < 15) || (Math.abs(s - CHEST) < 14 && Math.abs(o) < 9); };
+export const RIVER = 450, RIVER_HALF = 8, DINO = 205, SHOP = 275, CHEST = 160, HELLO = 62; // HELLO: the big welcome sign over the road
+const reserved = (s, o) => { s = ((s % LOOP) + LOOP) % LOOP; return Math.abs(s - RIVER) < 17 || (Math.abs(s - HELLO) < 5 && Math.abs(o) < 17) || (Math.abs(s - DINO) < 17 && Math.abs(o) < 24) || (Math.abs(s - SHOP) < 14 && o > 2 && o < 15) || (Math.abs(s - CHEST) < 14 && Math.abs(o) < 9); };
 const W = Math.PI * 2 / LOOP;
 // each place has its own bends: two waves, [how wide, how many in a loop, where they start]
 const BENDS = [[[15, 1, 0], [6, 3, 1]], [[9, 2, 0.6], [4.5, 3, 2.4]], [[12, 2, 0.5236], [4, 5, 0.5236]], BEND3]; let [P, N] = BENDS[0];

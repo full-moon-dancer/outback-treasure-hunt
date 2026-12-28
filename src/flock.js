@@ -15,12 +15,12 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), K = 1.12; // K: h
 export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, camera, onward, met }) {
   const root = new THREE.Group(); scene.add(root); root.visible = false;
   const soft = clay({ lump: 0.42, freq: 0.55, round: true }), wood = clay({ lump: 0.45, freq: 0.3, round: true, snowy: true, stiff: true }), hide = clay({ lump: 0.5, freq: 0.13, round: true, snowy: true, stiff: true }), still = clay({ lump: 0.5, freq: 0.24, round: true, snowy: true, stiff: true, baked: true }), gold = clay({ lump: 0.5, freq: 0.62, glow: 0.10, baked: true, stiff: true });
-  const mesh = (g, mat, parent = root) => { const m = new THREE.Mesh(typeof g === 'string' ? geometry(M[g]) : g, mat); m.frustumCulled = false; parent.add(m); return m; }, group = (parent = root) => { const g = new THREE.Group(); parent.add(g); return g; };
+  const mesh = (g, mat, parent = root) => { const m = new THREE.Mesh(typeof g === 'string' ? geometry(M[g]) : g, mat); m.frustumCulled = false; parent.add(m); return m; }, stays = [], stay = (m) => { m.geometry.boundingSphere.radius += 18; stays.push(m); return m; }, /* stay: a big thing that stands in one place, so it needn't be drawn once it's behind. The land it stands on dips, so its edges are guessed generously */ group = (parent = root) => { const g = new THREE.Group(); parent.add(g); return g; };
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const many = (g, mat, n) => { const m = new THREE.InstancedMesh(typeof g === 'string' ? geometry(M[g]) : g, mat, n); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); root.add(m); return m; };
   const TILES = Object.keys(FARM_SHADOWS), DOWN = Math.max(4, Math.ceil(TILES.length / 4)), shade = (name, k = 1) => { const h = FARM_SHADOWS[name] * k, N = 12, g = new THREE.PlaneGeometry(h * 2, h * 2, N, N), i = TILES.indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2); for (let j = 0; j < u.count; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (DOWN - 1 - floor(i / 4) + u.getY(j)) / DOWN); const m = mesh(g, shadowMaterial(sheet, 0.6)); m.position.y = 0.06; m.renderOrder = -4; return m; };
   const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(0, 0, 0, 'YXZ'), s4 = V(), tmp = V(), aim = V(), job = () => G.mode === 'collect', odd = (n, k) => { const v = sin(n * 91.7 + k * 47.3) * 9301.7; return v - floor(v); };
   const put = (m, i, x, y, z, sx, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) => m.setMatrixAt(i, m4.compose(tmp.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz)), s4.set(sx, sy, sz)));
-  const LX = (q) => (q.lane && fork.on ? laneX(q.at, q.lane) : X(q.at)), mine = (q) => !q.lane || q.lane === fork.lane, playing = () => G.mode !== 'title', coming = (list, by) => { const l = list.filter(mine); return G.back ? l.findLast((q) => q.at < G.run + by) : l.find((q) => G.run < q.at + by); }, nearby = (list) => list.reduce((a, q) => (!a || abs(q.at - G.run) < abs(a.at - G.run) ? q : a), null), pace = () => max(G.speed, 4), shown = (at) => playing() && abs(at - G.run) < seen();
+  const LX = (q) => (q.lane && fork.on ? laneX(q.at, q.lane) : X(q.at)), mine = (q) => !q.lane || q.lane === fork.lane, playing = () => G.mode !== 'title', robot = () => G.tall && G.car !== 'dino', coming = (list, by) => { const l = list.filter(mine); return G.back ? l.findLast((q) => q.at < G.run + by) : l.find((q) => G.run < q.at + by); }, nearby = (list) => list.reduce((a, q) => (!a || abs(q.at - G.run) < abs(a.at - G.run) ? q : a), null), pace = () => max(G.speed, 4), shown = (at) => playing() && abs(at - G.run) < seen();
 
   // ---------- loose tufts of wool ----------
   const TUFTS = 60, tuftMesh = many('woolTuft', soft, TUFTS), tufts = Array.from({ length: TUFTS }, () => ({ t: 9, life: 1 }));
@@ -41,18 +41,18 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
   }
 
   // ---------- the big sign over the road, with somebody sitting on it ----------
-  const gate = mesh('welcome', wood), gateShade = shade('welcome'), post = mesh('signpost', wood), postShade = shade('signpost', 1.25); post.scale.setScalar(1.25);
+  const gate = stay(mesh('welcome', wood)), gateShade = shade('welcome'), post = stay(mesh('signpost', wood)), postShade = shade('signpost', 1.25); post.scale.setScalar(1.25);
   function stepSigns(t) {
     gate.visible = gateShade.visible = shown(GATE); if (gate.visible) { const x = mid(GATE), z = Z(GATE), k = smooth((26 - abs(GATE - G.run)) / 10); gate.position.set(x, 0, z); gateShade.position.set(x, 0.06, z); [[-4.6, 0.5], [5.2, -0.4]].forEach(([dx, r], i) => { const a = t * 8 + i * 1.7; sheep(x + dx, 11.46 + abs(sin(a)) * 0.6 * k, z, PI + r, { k: 0.95, pitch: 0.12 * cos(a) * k, top: 1 }); }); }
     post.visible = postShade.visible = shown(POST); if (post.visible) { post.position.set(mid(POST), 0, Z(POST)); postShade.position.set(mid(POST), 0.06, Z(POST)); }
   }
 
   // ---------- the shearing shed: in one end as a ute, out the other as a sheep ----------
-  const sheds = ['shed', 'shedFar', 'shedDot'].map((n) => { const m = mesh(n, wood); m.scale.setScalar(K); return m; }), shedShade = shade('shed', K); let shorn = { cut: false, done: false };
+  const sheds = ['shed', 'shedFar', 'shedDot'].map((n) => { const m = stay(mesh(n, wood)); m.scale.setScalar(K); return m; }), shedShade = shade('shed', K); let shorn = { cut: false, done: false };
   function stepShed(dt) {
     const d = SHED - G.run, on = shown(SHED), lod = abs(d) < 62 ? 0 : abs(d) < 150 ? 1 : 2; sheds.forEach((m, i) => { m.visible = on && i === lod; m.position.set(mid(SHED), 0, Z(SHED)); }); shedShade.visible = on; shedShade.position.set(mid(SHED), 0.06, Z(SHED)); if (!on || !onward()) return;
     if (!shorn.cut && d < 11 && d > 0) { shorn.cut = true; sound.shears(); } if (shorn.cut && !shorn.done && d > -8) { if (random() < dt * 26) fluff(1, X(G.run) + G.o + (random() - 0.5) * 3, 1.2 + random() * 2.4, Z(G.run + 2), 1, 2.4); }
-    if (!shorn.done && d < 0.5 && d > -20) { shorn.done = true; if (!G.tall) { act.wool(true); act.party(1.5); act.count('woolly'); } fluff(24, X(G.run) + G.o, 2, Z(G.run), 2.6, 4.4, -G.speed * 0.6); sound.baa(0.75, 1); }
+    if (!shorn.done && d < 0.5 && d > -20) { shorn.done = true; if (!robot()) { act.wool(true); act.party(1.5); act.count('woolly'); } fluff(24, X(G.run) + G.o, 2, Z(G.run), 2.6, 4.4, -G.speed * 0.6); sound.baa(0.75, 1); }
   }
 
   // ---------- a mob of sheep on the road ---------- whistle, and they line up and leap over the ute, one by one, like counting sheep
@@ -147,11 +147,11 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     } else if (live) { wheel.a += (0.035 * sin(t * 1.4) * smooth((abs(left) - 9) / 6) - wheel.a) * ease(2.5, dt); if (left < 0.14 && left > -2 && abs(wheel.a) < 0.05) { wheel.t = 0; sound.creak(); act.party(1.2); } }
     else if (fork.lane !== q.lane) wheel.a = (wheel.a + dt * 0.45) % TAU; // nobody can get on, so round it goes
     else if (left < -5.5 || left > 9 || !wheel.done) wheel.a += (PI - wheel.a) * ease(1.8, dt); // out of the way: straight up
-    const a = wheel.a, dx = x, dy = up + HUB - L * cos(a), dz = z - L * sin(a); tower.position.set(x - SIDE, up, z); tower.rotation.y = PI / 2; fan.position.set(x - SIDE + 6.0, up + HUB, z); fan.rotation.set(0, PI / 2, PI + a); dish.position.set(dx, dy, dz); dish.rotation.set(0.04 * sin(t * 2.3), a, 0.05 * sin(t * 1.7) * (wheel.t >= 0 ? 1 : 0.3)); towerShade.position.set(x - SIDE, 0.06, z); const h = dy - up - 0.4; dishShade.position.set(dx - LIGHT[0] * h * 0.35, 0.07, dz - LIGHT[2] * h * 0.35); dishShade.scale.set(7.2 + h * 0.05, 1, 7.2 + h * 0.05);
-    prize.visible = !met.has(q) && fork.lane === q.lane && !G.tall; COINS.forEach((c, i) => { const b = c * PI / 180, gone = i < wheel.got; put(prize, i, x, up + HUB - (L - 4.6) * cos(b), z - (L - 4.6) * sin(b), gone ? 0 : 1.1, undefined, undefined, 0, t * 2 + i); }); prize.instanceMatrix.needsUpdate = true;
+    const a = wheel.a, dx = x, dy = up + HUB - L * cos(a), dz = z - L * sin(a); tower.position.set(x - SIDE, up, z); tower.rotation.y = PI / 2; fan.position.set(x - SIDE + 6.0, up + HUB, z); fan.rotation.set(0, PI / 2, PI + a); dish.position.set(dx, dy, dz); const wide = Math.min(1.16, (max(...G.reach) - 0.1) / 2.5); dish.scale.set(wide, 1, wide); /* a bigger tray for longer things */ dish.rotation.set(0.04 * sin(t * 2.3), a, 0.05 * sin(t * 1.7) * (wheel.t >= 0 ? 1 : 0.3)); towerShade.position.set(x - SIDE, 0.06, z); const h = dy - up - 0.4; dishShade.position.set(dx - LIGHT[0] * h * 0.35, 0.07, dz - LIGHT[2] * h * 0.35); dishShade.scale.set(7.2 + h * 0.05, 1, 7.2 + h * 0.05);
+    prize.visible = !met.has(q) && fork.lane === q.lane && !robot(); COINS.forEach((c, i) => { const b = c * PI / 180, gone = i < wheel.got; put(prize, i, x, up + HUB - (L - 4.6) * cos(b), z - (L - 4.6) * sin(b), gone ? 0 : 1.1, undefined, undefined, 0, t * 2 + i); }); prize.instanceMatrix.needsUpdate = true;
     if (mine(q) && fork.lane && (wheel.t >= 0 || wheel.done || live) && abs(left) < 6) fly = { y: wheel.t >= 0 ? L * (1 - cos(a)) + LIP : LIP * smooth((4.9 - abs(left)) / 1.3), z: wheel.t >= 0 ? -L * sin(a) : 0, on: wheel.t >= 0 }; G.fly = fly;
   }
-  const ready = (q) => mine(q) && !!fork.lane && onward() && !G.tall && !met.has(q) && G.stage === 'go';
+  const ready = (q) => mine(q) && !!fork.lane && onward() && !robot() && !met.has(q) && G.stage === 'go';
 
   // ---------- a great gust of wind ---------- off comes the wool. And the hat, unless somebody holds on to it
   const puff = group(), curls = [[-1.1, 0.9, 1.0], [1.2, 0.5, 0.85], [0.1, -0.6, 1.1], [0.2, 1.9, 0.7]].map(([x, y, k]) => { const m = mesh('curl', clay({ lump: 0.4, freq: 0.6, round: true, glow: 0.16, stiff: true }), puff); m.position.set(x, y, 0); m.scale.setScalar(k); return m; }), gustShade = mesh(flat, shadowMaterial(blob, 0.7)); gustShade.renderOrder = -3; gustShade.position.y = 0.07;
@@ -163,7 +163,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
       const tb = (q.at - G.run) / pace(), live = onward() && !b.how && !met.has(q); if (live) {
         if (tb < 3.6 && b.n < 1) { b.n = 1; b.big = 0.55; sound.gust(0.5, 2.6); } if (tb < 1.6 && b.n === 1) { b.n = 2; b.big = 1.7; b.t = 0; b.lock = clamp(G.o + G.vo * 0.15, -6, 6); sound.gust(1, 2.0); }
         if (b.n === 2 && tb < 0.02) { met.add(q); act.mateHead(aim); const near = abs(G.o - b.lock) < 2.9, wool = act.woolly(); if (wool) { act.wool(false); fluff(46, X(G.run) + G.o, 2.0, Z(G.run), 3.2, 4.6, 9); sound.pop(); act.count('fleeced'); }
-          b.how = G.tall ? 'pass' : b.held ? 'held' : near ? 'blown' : 'miss'; if (b.how === 'held') { act.treat(aim.setY(aim.y + 0.8), 3); act.party(1.2); sound.giggle(); act.count('held'); } else if (b.how === 'blown') { G.shock = 1.3; act.slow(5.5, 0.9); sound.oops(); if (G.hat) { hat.geometry = geo[G.hat]; Object.assign(lost, { t: 0, x: aim.x, y: aim.y, z: aim.z, s: G.o > 0 ? -1 : 1 }); G.hat = null; G.lost = true; act.count('hat'); } } else act.count('miss'); }
+          b.how = robot() ? 'pass' : b.held ? 'held' : near ? 'blown' : 'miss'; if (b.how === 'held') { act.treat(aim.setY(aim.y + 0.8), 3); act.party(1.2); sound.giggle(); act.count('held'); } else if (b.how === 'blown') { G.shock = 1.3; act.slow(5.5, 0.9); sound.oops(); if (G.hat) { hat.geometry = geo[G.hat]; Object.assign(lost, { t: 0, x: aim.x, y: aim.y, z: aim.z, s: G.o > 0 ? -1 : 1 }); G.hat = null; G.lost = true; act.count('hat'); } } else act.count('miss'); }
       } else if (!b.how) { b.n = 0; b.big = 0; }
       if (b.n === 2) { b.t += dt; b.big = 1.7 * exp(-max(0, b.t - 1.7) * 2.2); if (b.t < 2.2 && random() < dt * 14) fluff(1, X(G.run + 20 + random() * 20) + (random() - 0.5) * 22, 1 + random() * 4, Z(G.run + 24 + random() * 14), 1, 1.2, 26 + random() * 10); const d = b.how ? b.d0 = (b.d0 ?? 0) - dt * 34 : tb * (pace() + 22); puff.visible = gustShade.visible = d > -22 && d < 60; const s = G.run + d, k = min(1, b.t * 5); puff.position.set(X(s) + b.lock, 1.75 + 0.15 * sin(t * 17), Z(s)); puff.scale.setScalar(1.3 * k); curls.forEach((c, i) => { c.rotation.z = -t * (9 + i * 2) + i; }); gustShade.position.x = puff.position.x; gustShade.position.z = puff.position.z; gustShade.scale.set(5 * k, 1, 3.4 * k); if (random() < dt * 20) fluff(1, puff.position.x, 1.6, puff.position.z, 3, 2, 18); }
       to = max(to, b.big * (1 + 0.12 * sin(t * 11)));
@@ -181,7 +181,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     if (farm.met && !farm.tooted && farm.v > 3 && abs(farm.run - G.run) < 16) return { kind: 'toot' };
     if (crossing()) return { kind: 'horn' }; // toot, and it jumps right out of the way
     if (!huge.tickle && mine(BIG) && fork.lane && !met.has(BIG)) { const tb = (BIG.at - G.run) / pace(); if (tb < 1.9 && tb > 0.1) return { kind: 'tickle', tb }; }
-    if (blow && !blow.how && !blow.held && blow.n > 0 && !G.tall && !met.has(blow.q)) return { kind: 'hold' }; return null;
+    if (blow && !blow.how && !blow.held && blow.n > 0 && !robot() && !met.has(blow.q)) return { kind: 'hold' }; return null;
   }
   function press() { const m = meal(); if (!m) return false; act.count('fed'); if (m.kind === 'whistle') whistle(); else if (m.kind === 'toot') { sound.horn(); wheelie(); } else if (m.kind === 'horn') { const r = crossing(); met.add(r.q); r.how = 'over'; r.hop = max(r.hop, 0.02); r.dir = r.o - G.o < 0 ? -1 : 1; sound.horn(); act.party(1); act.treat(aim.set(LX(r.q) + r.o, 2.4, Z(r.q.at)), 2); act.count('toot'); } else if (m.kind === 'tickle') { huge.tickle = true; act.leap(max(0.1, m.tb)); } else { blow.held = true; sound.gulp(); } return m.kind; }
 
@@ -205,6 +205,6 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     camera(pos, to) { // for the ride: from the side, going up with them
       if (!riding() && !(look.on && wheel.done && wheel.q.at - G.run > -3)) { look.on = false; return false; } look.on = true; const f = G.fly || { y: 0, z: 0 }, x = LX(wheel.q), z = Z(wheel.q.at); pos.set(x + 18.5, 5.4 + 0.62 * f.y, z + 15.5 + 0.35 * f.z); to.set(x - 1.5, 2.6 + 0.80 * f.y, z - 1 + 0.7 * f.z); return true;
     },
-    showAll(on) { for (const m of root.children) m.visible = on; if (on) { root.visible = true; for (const m of [...PENS, dark, tuftMesh, prize]) m.count = 1; } }, test: { roos, get leaps() { return leaps; }, set leaps(v) { leaps = v; }, get mob() { return mob; }, get huge() { return huge; }, get wheel() { return wheel; }, get blow() { return blow; }, get shorn() { return shorn; }, get air() { return air; } },
+    showAll(on) { for (const m of root.children) m.visible = on; for (const m of stays) m.frustumCulled = !on; if (on) { root.visible = true; for (const m of [...PENS, dark, tuftMesh, prize]) m.count = 1; } }, test: { roos, get leaps() { return leaps; }, set leaps(v) { leaps = v; }, get mob() { return mob; }, get huge() { return huge; }, get wheel() { return wheel; }, get blow() { return blow; }, get shorn() { return shorn; }, get air() { return air; } },
   };
 }

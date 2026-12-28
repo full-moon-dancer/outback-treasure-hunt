@@ -16,7 +16,8 @@ export function makeRide(kit) {
   const legs = HIPS.map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 3.0, z); add('rideLeg', skin, g); dino.add(g); return g; });
   const saddle = add('saddle', clay({ lump: 0.4, freq: 0.5, round: true }), deck), at = V(0, 8.3, -4.9); let phase = 0, open = 0, turn = 0; root.visible = false;
   return {
-    root, deck, head,
+    root, deck, head, hide(M) { const a = M.rideBody, b = M.saddle, n = a.pos.length / 3; return { pos: new Float32Array([...a.pos.map((v) => v * SIZE), ...b.pos]), idx: new Uint32Array([...a.idx, ...[...b.idx].map((i) => i + n)]) }; }, // its back and its saddle, to put presents on
+   
     colour(c) { saddle.geometry = kit.get('saddle', { blanket: c }); }, // the blanket is the colour of your ute
     // steer: which way it's turning. look: where a friend is, if there's one about. dive: 0 to 1, into the treasure chest. low: neck down, clear of the title. Returns true when feet land
     step(dt, t, { speed, steer, up, shock, party, look, dive = 0, low = false }) {

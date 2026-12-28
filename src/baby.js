@@ -67,14 +67,14 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
       const err = clamp(d, LO, top) - d; if (err) vs = along + G.f * clamp(err * 5, -14, 16) + (sign(err) === sign(sy) ? sy * 3 * G.f : 0);
       const half = max(3.4, camera.aspect * 0.4245 * (max(d, 0) + 8.6) - 1.5), mid = FOLLOW * G.o, lo = max(-min(7, level().edge(-1, Y.run) + 0.4), G.peek > 0.3 ? -9 : mid - half), hi = min(min(7, level().edge(1, Y.run) + 0.4), G.peek > 0.3 ? 9 : mid + half);
       // never hidden in front of the ute: it's nudged out to one side, where it can be seen. Crossing over is quick
-      const wide = tall ? 2.5 : 2.1, near = d < wall && d > -4; if (near && abs(dx) < wide) {
+      const wide = tall ? 2.5 : 2.1, near = d < wall && d > -G.reach[1] - 0.8; if (near && abs(dx) < wide) {
         let go = abs(sx) > 0.3 ? sign(sx) : dx ? sign(dx) : Y.side; if (go > 0 ? hi - G.o < wide + 0.1 : G.o - lo < wide + 0.1) go = -go;
-        if (go * dx < 0 && d < 4.2) { vs = along + G.f * 9; vo = -go * max(0, 1.9 - abs(dx)) * 6; } else vo = go * max(abs(vo), 6.5 + (G.vo * go > 0 ? abs(G.vo) : 0)); // wants to be on the other side? Round the front it goes
+        if (go * dx < 0 && d < G.reach[0] + 0.8) { vs = along + G.f * 9; vo = -go * max(0, 1.9 - abs(dx)) * 6; } else vo = go * max(abs(vo), 6.5 + (G.vo * go > 0 ? abs(G.vo) : 0)); // wants to be on the other side? Round the front it goes
       }
       if (Y.o < lo) vo = max(vo, min(9, (lo - Y.o) * 5)); else if (Y.o > hi) vo = min(vo, max(-9, (hi - Y.o) * 5)); else vo = clamp(vo, (lo - Y.o) * 6, (hi - Y.o) * 6);
       if (near && abs(dx) < wide && (Y.o <= lo + 0.2 || Y.o >= hi - 0.2)) vs = along + G.f * 9; // squeezed between the ute and the edge? Run on ahead
       Y.vs += (vs - Y.vs) * ease(9, dt); Y.vo += (vo - Y.vo) * ease(11, dt); Y.run += Y.vs * dt; Y.o += Y.vo * dt; if (abs(dx) > 1) Y.side = sign(dx);
-      { const d1 = (Y.run - G.run) * G.f, x1 = Y.o - G.o; if (d1 > -3.2 && d1 < 3.4 && abs(x1) < 1.65) { if (Y.o > hi - 0.3 && x1 > 0 || Y.o < lo + 0.3 && x1 < 0) Y.run += G.f * (3.4 - d1) * ease(12, dt); else { const out = sign(x1 || Y.side) * 1.65 - x1; Y.o += abs(out) < 0.5 ? out : out * ease(16, dt); } } } // the ute never drives through it
+      { const d1 = (Y.run - G.run) * G.f, x1 = Y.o - G.o; if (d1 > -G.reach[1] && d1 < G.reach[0] && abs(x1) < 1.65) { if (Y.o > hi - 0.3 && x1 > 0 || Y.o < lo + 0.3 && x1 < 0) Y.run += G.f * (G.reach[0] - d1) * ease(12, dt); else { const out = sign(x1 || Y.side) * 1.65 - x1; Y.o += abs(out) < 0.5 ? out : out * ease(16, dt); } } } // the ute never drives through it
       place(dt, t, Y.vo, Y.vs);
     },
     showAll(on) { spin.visible = egg.visible = shade.visible = tot.cap.visible = on; for (const b of bits) b.m.visible = on; },
@@ -94,7 +94,7 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
     const k = Y.air > 0 ? clamp(Y.air / Y.long, 0, 1) : 0, flip = Y.kind === 1 && k ? -2 * PI * smooth((k - 0.1) / 0.8) : 0, twirl = (Y.kind === 2 && k ? 2 * PI * smooth((k - 0.05) / 0.85) : 0) + (Y.twist > 0 ? 2 * PI * smooth(1 - Y.twist / 0.5) : 0);
     spin.position.set(x, Y.h - 0.72 * Y.swim + 0.07 * Y.swim * sin(t * 5), -s); spin.rotation.set(0, Y.yaw + twirl, 0); inner.position.y = 0.95 * (1 - cos(flip)); inner.position.z = -0.95 * sin(flip); inner.rotation.x = flip; spin.visible = true;
     // when the ute goes for a ride on a wind turbine, the baby hops onto the bonnet and goes too
-    const up1 = G.fly && G.fly.on ? 1 : 0; Y.ride += clamp(up1 - Y.ride, -dt / 0.5, dt / 0.35); if (Y.ride > 0) { p.set(0, 1.42, -1.75).applyMatrix4(ute.matrixWorld); const k = smooth(Y.ride); spin.position.lerp(p, k); spin.position.y += 1.6 * sin(k * PI); Y.h = 0; }
+    const up1 = G.fly && G.fly.on ? 1 : 0; Y.ride += clamp(up1 - Y.ride, -dt / 0.5, dt / 0.35); if (Y.ride > 0) { p.set(...G.perch).applyMatrix4(ute.matrixWorld); const k = smooth(Y.ride); spin.position.lerp(p, k); spin.position.y += 1.6 * sin(k * PI); Y.h = 0; }
     // what it looks at: the next thing to eat, or its friends
     let near = null, bd = 9; if (playing && !busy) for (const c of coins) { if (c.gone || c.fly >= 0 || !ours(c) || c.kind === 'high') continue; const d = hypot(coinS(c) - s, c.o - Y.o); if (d < bd && (coinS(c) - s) * G.f > -0.5) { bd = d; near = c; } }
     let round = 0.5 * sin(t * 0.9) * max(0, sin(t * 0.31)), up = 0; if (near) { p.set(coinX(near) - x, 0, s - coinS(near)); const a = atan2(-p.x, -p.z) - Y.yaw; round = atan2(sin(a), cos(a)); up = near.kind === 'loon' ? 0.35 : 0; } if (!playing) { round = -0.75 + 0.2 * sin(t * 0.7); up = 0.05; }

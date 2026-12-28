@@ -23,7 +23,7 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
   const place = (m, i, x, y, z, k, rx = 0, ry = 0, rz = 0) => m.setMatrixAt(i, m4.compose(tmp.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz)), s4.set(k, k, k)));
 
   // ---------- loose leaves, for when things get shaken or blown about ----------
-  const LEAVES = 44, leafMesh = ['#46a04a', '#7dc84c'].map((c) => many(geometry(dye(M.jungleLeaf, 'jungle', c)), soft, LEAVES / 2)), leaves = Array.from({ length: LEAVES }, () => ({ t: 9, life: 1 }));
+  const LEAVES = 44, leafMesh = ['#46a04a', '#7dc84c'].map((c) => many(geometry(dye(M.jungleLeafFar, 'jungle', c)), soft, LEAVES / 2)), leaves = Array.from({ length: LEAVES }, () => ({ t: 9, life: 1 }));
   function shed(n, x, y, z, wide, v, vz = 0) { for (const l of leaves) { if (!n) break; if (l.t < l.life) continue; n--; const a = random() * 6.283; Object.assign(l, { t: 0, life: 1.1 + random() * 0.8, x: x + (random() - 0.5) * wide, y: y + (random() - 0.5) * wide * 0.6, z: z + (random() - 0.5) * 2, vx: cos(a) * v, vy: v * (0.3 + random() * 0.7), vz: sin(a) * v + vz, r: random() * 6, w: (random() - 0.5) * 12, k: 0.32 + random() * 0.3, fall: vz ? 1.5 : 7 }); } }
   function stepLeaves(dt) { const c = [0, 0]; leaves.forEach((l, i) => { l.t += dt; if (l.t >= l.life) return; l.vy -= l.fall * dt; l.vx *= exp(-0.8 * dt); l.x += l.vx * dt; l.y = max(0.1, l.y + l.vy * dt); l.z += l.vz * dt; l.r += l.w * dt; const j = i % 2; place(leafMesh[j], c[j]++, l.x, l.y, l.z, l.k * min(1, l.t * 8, (l.life - l.t) * 4), l.r, l.r * 0.7, l.r * 0.4); }); leafMesh.forEach((m, j) => { m.count = c[j]; m.visible = c[j] > 0; m.instanceMatrix.needsUpdate = true; }); }
 

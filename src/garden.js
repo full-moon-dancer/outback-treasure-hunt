@@ -2,14 +2,14 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue, MURK } from './clay.js';
 import { GARDEN_SHADOWS as SHADOWS, CLAY } from './baked.js';
-import { LOOP, CHUNK, ROAD, DINO, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad, patches } from './world.js';
+import { HELLO, LOOP, CHUNK, ROAD, DINO, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad, patches } from './world.js';
 
 const { sin, cos, abs, min, max, floor, PI, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v));
 const LAWN = hex('#8cc04c'), PATH = [LAWN, hex('#a86d47'), hex('#93593a'), hex('#c18a5c')], TONES = [[120, 178, 66], [160, 207, 92], [110, 168, 62], [172, 214, 104]];
 export const BEES = [{ at: 120, side: 1 }, { at: 475, side: -1 }, { at: 860, side: 1 }]; // where they swoop. side: where they wait
 export const GRUBS = [{ at: 370, dir: 1 }, { at: 590, dir: -1 }, { at: 950, dir: 1 }]; // where a caterpillar crosses, and which way
 const near = (s, at) => { const d = abs(((s - at) % LOOP + LOOP) % LOOP); return Math.min(d, LOOP - d); };
-const reserved = (s, o) => (near(s, DINO) < 17 && abs(o) < 24) || (near(s, SHOP) < 14 && o > 2 && o < 15) || (near(s, CHEST) < 14 && abs(o) < 9) || GRUBS.some((g) => near(s, g.at) < 5 && abs(o) < 19) || BEES.some((b) => near(s, b.at) < 7 && abs(o) < 14);
+const reserved = (s, o) => (near(s, HELLO) < 5 && abs(o) < 13) || (near(s, DINO) < 17 && abs(o) < 24) || (near(s, SHOP) < 14 && o > 2 && o < 15) || (near(s, CHEST) < 14 && abs(o) < 9) || GRUBS.some((g) => near(s, g.at) < 5 && abs(o) < 19) || BEES.some((b) => near(s, b.at) < 7 && abs(o) < 14);
 export const dye = (m, from, to) => { // the same model, with one of its clays swapped for another colour
   const a = hex(CLAY[from]), b = hex(to), col = m.col.slice(); for (let i = 0; i < col.length; i += 4) if (abs(col[i] - a[0]) + abs(col[i + 1] - a[1]) + abs(col[i + 2] - a[2]) < 24) { col[i] = b[0]; col[i + 1] = b[1]; col[i + 2] = b[2]; } return { ...m, col };
 };
@@ -90,7 +90,7 @@ export function buildGarden(scene, models, shadowMap) {
 // sky: stars, if it's evening there. lod: where the lighter copies take over, near and far, where nothing more can be seen, and the same three looking back from the start screen
 export function handles({ root, under, mats, chunks, pools, back, clouds, plain, at = null, aside = null, sky = null, lod: [NEAR, FAR, END, BACK, GONE] = [54, 150, 330, -240, -370] }) {
   let every = false, murky = false; const MELT = 0.35, busy = [null, null];
-  return {
+  return { chunks,
     root, ground: mats.ground, clouds: clouds.material, pools, under,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; if (sky && on) sky.visible = false; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; if (sky) sky.visible = every || !on; },
     update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
@@ -99,7 +99,7 @@ export function handles({ root, under, mats, chunks, pools, back, clouds, plain,
         c.halves.forEach((q, j) => { // one shape melts into the next, so nothing jumps. It takes a moment, wherever the ute is, so nothing stays half melted when they stop
           const e = d + (turned ? 1 - (j & 1) : j & 1) * CHUNK / 2, w0 = aside ? aside(c, j) : 0, use = e > FAR - w0 || e < back0 - 60 ? 2 : e > NEAR - w0 || e < back0 ? 1 : 0, /* aside: how much further off it is because it's beside the other road */ show = e > gone + CHUNK / 2;
           if (use !== q.use) { const p = min(use, q.use); q.melt = null; if (e > 0 && abs(use - q.use) === 1) { if (busy[p]) busy[p].melt = null; busy[p] = q; q.melt = { p, t: time }; } q.use = use; }
-          const w = q.melt ? (time - q.melt.t) / MELT : 1; if (every || !(w >= 0 && w < 1)) q.melt = null; q.forEach((m, i) => { m.visible = every || (i === use && show); if (!every) m.material = mats.stuff; });
+          const w = q.melt ? (time - q.melt.t) / MELT : 1; if (every || !(w >= 0 && w < 1)) q.melt = null; q.forEach((m, i) => { m.visible = every || (i === use && show); if (!every) m.material = i > 1 && mats.dots || mats.stuff; });
           if (q.melt) { const p = q.melt.p, k = clamp(use === p ? w : 1 - w, 0.01, 0.99); [0, 1].forEach((i) => { const m = q[p + i]; m.visible = show; m.material = mats.melt[p * 2 + i]; m.material.uniforms.uMelt.value = i ? -k : k; }); }
         }); }
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.x = cam.x; plain.position.z = cam.z; clouds.position.copy(back.position); clouds.rotation.y = time * 0.002; if (sky) sky.position.copy(back.position);

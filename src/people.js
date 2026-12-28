@@ -82,15 +82,17 @@ const swaps = (piece, dye) => { // the piece's own colours first, then the paint
 };
 export const hatOf = (kit, look) => { const h = HATS[look.hat]; return h && h.m ? kit.get(h.m, swaps(h, DYES[look.dye])) : null; };
 
+const trousers = (leg, dye, skin) => { const s = swaps(leg, dye), first = (...l) => { for (const k of l) if (s[k]) return s[k]; }, main = first('navy', 'dino', 'skirt', 'robe') || rgb(CLAY[leg.m === 'legsPaws' ? 'dino' : leg.m === 'legsSkirt' ? 'skirt' : leg.m === 'legsRobe' ? 'robe' : 'navy']); return { navy: main, cuff: leg.bare ? skin : main, boot: first('boot') || (leg.m === 'legsPaws' ? main : rgb(CLAY[leg.m === 'legsSkirt' ? 'shoe' : 'boot'])) }; }; // the same clothes, on legs that are sitting down
 export function makePerson(kit, mat, { seated = false } = {}) {
   const root = new THREE.Group(), chest = new THREE.Group(), head = new THREE.Group(), back = new THREE.Group(), mesh = (p) => { const m = new THREE.Mesh(kit.get('face'), mat); m.frustumCulled = false; p.add(m); return m; };
   const legs = mesh(root); root.add(chest); const body = mesh(chest); chest.add(head, back); head.position.y = 0.98; const face = mesh(head), hair = mesh(head), hat = mesh(head), tail = mesh(back);
   const arms = [-1, 1].map((s) => { const a = mesh(chest); a.position.set(s * 0.27, 0.9, 0); return a; }); legs.visible = !seated; hair.scale.set(1.015, 1, 1.015); // hair sits just clear of the head, so no skin shows through it
-  const me = {
+  let sit = null; const me = {
+    astride(how) { sit = how; legs.visible = !seated || !!how; }, // sitting where you can see their legs: 'ride' is astride, and 'sit' is on a chair
     root, chest, head, legs, arms, back, hat, look: null, kind: null,
     wear(look, bare) { // bare: the hat is gone, for now
       me.look = look; const top = TOPS[look.top] || TOPS.tee, leg = LEGS[look.legs] || LEGS.pants, dye = DYES[look.dye], sw = swaps(top, dye), skin = rgb(SKINS[look.skin]);
-      body.geometry = kit.get(top.m, sw); legs.geometry = kit.get(leg.m, leg.bare ? { ...swaps(leg, dye), skin } : swaps(leg, dye));
+      body.geometry = kit.get(top.m, sw); legs.geometry = sit ? kit.get(sit === 'sit' ? 'legsSit' : 'legsRide', trousers(leg, dye, skin)) : kit.get(leg.m, leg.bare ? { ...swaps(leg, dye), skin } : swaps(leg, dye));
       const [sleeve, glove] = top.arm, has = (k) => sw[k] || rgb(CLAY[k]); arms.forEach((a) => { a.geometry = kit.get('arm', { shirt: has(sleeve), skin: glove ? has(glove) : skin }); });
       face.geometry = kit.get('face', { skin, cheek: skin.map((v, i) => Math.round(v * [0.98, 0.76, 0.83][i])) });
       me.kind = top.back || null; tail.visible = !!top.back && !seated; if (tail.visible) { tail.geometry = kit.get('back' + top.back[0].toUpperCase() + top.back.slice(1), top.back === 'cape' ? {} : sw); back.position.set(...BACKS[top.back]); }

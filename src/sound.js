@@ -8,12 +8,14 @@ export function wake() {
   o1.type = 'sawtooth'; o1.frequency.value = 52; o2.type = 'triangle'; o2.frequency.value = 104; f.type = 'lowpass'; f.frequency.value = 260; g.gain.value = 0;
   putt.frequency.value = 13; pg.gain.value = 0.02; putt.connect(pg); pg.connect(g.gain);
   o1.connect(f); o2.connect(f); f.connect(g); g.connect(out); o1.start(); o2.start(); putt.start();
-  engine = { o1, o2, g, putt, pg };
+  engine = { o1, o2, g, putt, pg, f };
 }
-export function motor(on, push) { // push 0..1: how hard you're turning
-  if (!ac) return; const t = ac.currentTime;
-  engine.g.gain.setTargetAtTime(on ? 0.075 : 0, t, 0.2); engine.pg.gain.setTargetAtTime(on ? 0.025 : 0, t, 0.2);
-  engine.o1.frequency.setTargetAtTime(50 + push * 16, t, 0.12); engine.o2.frequency.setTargetAtTime(100 + push * 32, t, 0.12); engine.putt.frequency.setTargetAtTime(12 + push * 5, t, 0.12);
+// how each engine sounds: its note, how much it rises when it works hard, how bright it is, how fast it putters, how loud, and how much it putters
+const ENGINES = { ute: [50, 16, 260, 12, 0.075, 0.025], car: [62, 20, 230, 19, 0.060, 0.012], bus: [38, 9, 210, 9, 0.090, 0.030], truck: [33, 8, 240, 8, 0.095, 0.034], tractor: [44, 7, 330, 6.2, 0.080, 0.052], bike: [74, 40, 420, 21, 0.055, 0.026], fan: [118, 26, 520, 33, 0.040, 0.016], ship: [146, 60, 620, 5, 0.030, 0.012] };
+export function motor(on, push, kind = 'ute') { // push 0..1: how hard you're turning
+  if (!ac) return; const t = ac.currentTime, [f, up, bright, putt, loud, deep] = ENGINES[kind] || ENGINES.ute;
+  engine.g.gain.setTargetAtTime(on ? loud : 0, t, 0.2); engine.pg.gain.setTargetAtTime(on ? deep : 0, t, 0.2); engine.f.frequency.setTargetAtTime(bright, t, 0.2);
+  engine.o1.frequency.setTargetAtTime(f + push * up, t, 0.12); engine.o2.frequency.setTargetAtTime((f + push * up) * 2, t, 0.12); engine.putt.frequency.setTargetAtTime(putt * (1 + push * 0.42), t, 0.12);
 }
 function note(freq, at, len, vol, type = 'sine', slide = 1) {
   if (!ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
@@ -114,3 +116,24 @@ export const nibble = () => { note(300, 0, 0.09, 0.2, 'sine', 1.9); note(190, 0.
 export const crack = () => { rush(0, 0.05, 0.6, 2600, 1500, 3); rush(0.07, 0.05, 0.5, 3000, 1700, 3); rush(0.13, 0.16, 0.6, 2200, 700, 1.4); };
 export const pat = () => { note(210, 0, 0.09, 0.2, 'sine', 0.6); };
 export const patter = (left) => { note(left ? 250 : 285, 0, 0.045, 0.05, 'sine', 0.6); };
+export const clop = (left) => { note(left ? 330 : 392, 0, 0.05, 0.16, 'triangle', 0.6); rush(0, 0.035, 0.12, 900, 500, 2); }; // a hoof
+
+// what each ride says when you press the button, or pick it in the garage
+const VOICES = {
+  toot() { for (const at of [0, 0.22]) { note(349, at, 0.16, 0.15, 'square'); note(440, at, 0.16, 0.11, 'square'); } },
+  beep() { for (const at of [0, 0.13, 0.26]) { note(587, at, 0.08, 0.13, 'square'); note(740, at, 0.08, 0.10, 'square'); } },
+  posh() { [784, 988, 1175, 1568].forEach((f, i) => { note(f, i * 0.15, 0.9, 0.16, 'triangle'); note(f * 2.76, i * 0.15, 0.5, 0.03); note(f / 2, i * 0.15, 0.5, 0.08); }); }, // wedding bells
+  bus() { rush(0, 0.55, 0.34, 5200, 2400, 0.8); for (const f of [233, 294]) note(f, 0.34, 0.42, 0.14, 'square'); },
+  meep() { for (const at of [0, 0.15]) { note(880, at, 0.09, 0.12, 'square'); note(1109, at, 0.09, 0.06, 'square'); } },
+  putt() { for (let i = 0; i < 7; i++) { note(88, i * 0.10, 0.08, 0.34, 'sawtooth', 0.6); rush(i * 0.10, 0.05, 0.22, 700, 200, 1); } note(262, 0.72, 0.30, 0.14, 'square'); note(330, 0.72, 0.30, 0.10, 'square'); },
+  airhorn() { for (const f of [139, 175, 208]) { note(f, 0, 0.32, 0.15, 'sawtooth'); note(f, 0.36, 0.70, 0.15, 'sawtooth'); } },
+  backing() { for (const at of [0, 0.42, 0.84]) note(1245, at, 0.22, 0.09, 'square'); rush(0, 1.1, 0.10, 240, 520, 2); },
+  whoosh() { rush(0, 1.1, 0.42, 300, 2100, 0.9); note(120, 0, 0.9, 0.12, 'sawtooth', 2.1); },
+  zap() { note(220, 0, 0.55, 0.13, 'sawtooth', 5.2); note(1760, 0.16, 0.5, 0.10, 'triangle', 0.28); [1319, 1568, 2093, 2637].forEach((f, i) => note(f, 0.5 + i * 0.07, 0.16, 0.09, 'triangle')); },
+  moo() { cow(0.95, 1.1); },
+  neigh() { for (let i = 0; i < 9; i++) note(980 - i * 62 + (i % 2) * 90, i * 0.075, 0.10, 0.11, 'sawtooth', 0.86); rush(0.62, 0.35, 0.20, 900, 420, 1.2); [1568, 1976, 2349, 3136].forEach((f, i) => note(f, 0.25 + i * 0.09, 0.3, 0.06, 'triangle')); },
+  grumble() { for (let i = 0; i < 13; i++) note(96 + 26 * Math.sin(i * 0.55), i * 0.075, 0.085, 0.24, 'sawtooth', i % 2 ? 0.8 : 1.15); note(210, 0.2, 0.7, 0.10, 'triangle', 0.55); },
+  rumble() { moo(); },
+};
+export const voice = (kind) => (VOICES[kind] || VOICES.toot)();
+export const shutter = () => { for (let i = 0; i < 9; i++) { rush(i * 0.055, 0.05, 0.20, 1500 + i * 130, 700, 2.2); note(150 + i * 14, i * 0.055, 0.04, 0.09, 'square'); } note(420, 0.52, 0.12, 0.14, 'triangle', 1.5); }; // a garage door rattling up

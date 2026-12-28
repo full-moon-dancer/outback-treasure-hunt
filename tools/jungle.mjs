@@ -140,4 +140,4 @@ export function jungle({ part, mir, c3, patches }) {
   const whole = g.crocFace.parts; g.crocFaceFar = { ...g.crocFace, parts: () => whole().map((p) => ({ ...p, err: p.err * 4, care: 1.6 })) };
   return { models: g, casters: { walker: () => walker().map((p) => p.shape), crocFace: () => crocFace().map((p) => p.shape) } };
 }
-export const JUNGLE_SHADOWS = { fig: 14, fanpalm: 12, treefern: 8.5, bigleaf: 5, fern: 2.6, hibiscus: 4, scute: 2.8, walker: 9, crocFace: 24, thicket: 8, banana: 6.5 };
+export const JUNGLE_SHADOWS = { fig: 14, fanpalm: 12, treefern: 8.5, bigleaf: 5, fern: 2.6, hibiscus: 4, scute: 2.8, walker: 9, crocFace: 24, thicket: 8, banana: 6.5, signCroc: 17 };

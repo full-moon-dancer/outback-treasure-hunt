@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue } from './clay.js';
 import { JUNGLE_SHADOWS as SHADOWS } from './baked.js';
-import { LOOP, CHUNK, ROAD, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad } from './world.js';
+import { HELLO, LOOP, CHUNK, ROAD, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad } from './world.js';
 import { stretch, handles, dye } from './garden.js';
 
 const { sin, cos, abs, max, floor, PI, hypot } = Math;
@@ -12,9 +12,9 @@ export const TREES = [{ at: 120, dir: 1 }, { at: 370, dir: -1 }, { at: 590, dir:
 export const SNEEZES = [{ at: 205 }, { at: 685 }];
 export const TAILS = [{ at: 450, side: 1 }, { at: 812, side: -1 }, { at: 985, side: 1 }]; // where its tail swishes over the road, and which side it comes from
 export const NOSE = 13.8; // from the treasure chest to the middle of its head
-export const VINES = [35, 70, 104, 228, 318, 408, 432]; // where vines hang across
+export const VINES = [84, 104, 146, 228, 318, 408, 432]; // where vines hang across
 const near = (s, at) => { const d = abs(((s - at) % LOOP + LOOP) % LOOP); return Math.min(d, LOOP - d); };
-const FACE = CHEST + NOSE + 3, reserved = (s, o) => (near(s, SHOP) < 14 && o > 2 && o < 15) || (near(s, FACE) < 25 && abs(o) < 14) || TREES.some((t) => near(s, t.at) < 6 && abs(o) < 20) || TAILS.some((t) => near(s, t.at) < 7 && o * t.side > 0 && abs(o) < 26);
+const FACE = CHEST + NOSE + 3, reserved = (s, o) => (near(s, HELLO) < 6 && abs(o) < 14) || (near(s, SHOP) < 14 && o > 2 && o < 15) || (near(s, FACE) < 25 && abs(o) < 14) || TREES.some((t) => near(s, t.at) < 6 && abs(o) < 20) || TAILS.some((t) => near(s, t.at) < 7 && o * t.side > 0 && abs(o) < 26);
 const DYES = { hibiscus: ['hib', '#ff7fbe', '#a77bf2', '#62aef8', '#ff7fbe'] };
 
 // one scale of the crocodile's skin: a flat pad of clay with six soft corners

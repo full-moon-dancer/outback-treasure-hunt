@@ -1,4 +1,5 @@
 // Every clay model in the game. Forward is -Z, right is +X, one unit is a metre.
+import { signs, SIGN_SHADOW } from './signs.mjs';
 import { WEAR, wardrobe, BACKS } from './wardrobe.mjs';
 import { EXTRA, extras } from './extras.mjs';
 import { GARDEN_CLAY, garden } from './garden.mjs';
@@ -6,6 +7,7 @@ import { JUNGLE_CLAY, jungle } from './jungle.mjs';
 import { FARM_CLAY, farm } from './farm.mjs';
 import { robot } from './robot.mjs';
 import { baby } from './baby.mjs';
+import { GARAGE_CLAY, garage } from './garage.mjs';
 import { readFileSync } from 'fs';
 import { LETTERS } from './words.mjs';
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, mirrorX, squash, noise } from './sdf.mjs';
@@ -16,7 +18,7 @@ export const C = {
   seat: '#8a5a3c', shirt: '#dd2f26', navy: '#2c2f5c', skin: '#f3b48e', cheek: '#ee8a76', hair: '#5d3520', hat: '#a96a35', band: '#4a2c1c',
   yellow: '#f4bd1e', gold: '#f7bb1c', goldDeep: '#d98f0c', black: '#1d1820', bark: '#f0dcc0', barkPink: '#d9a583', leaf: '#7f9f4c', leafCool: '#8aa86a',
   dino: '#6fae45', dinoDark: '#4b8f3a', dinoBelly: '#a9cf6d', shark: '#74808f', wood: '#9a5a2c', woodDark: '#7c4522', pink: '#f27fb2', purple: '#9b6bd3', blue: '#4b9be0', tongue: '#ec7f8c', spin: '#cdb552', spinTip: '#e6d58a', rock: '#efb888', rockRed: '#cf6a43', mound: '#c9592f', hill: '#e0704a', hillFar: '#df7f58', hillPale: '#ec8d5e', sand: '#ff9d5c', sandDeep: '#f58c4e', cloud: '#fbe0cc', orange: '#f58a1f',
-  cape: '#ff9a1c', tray: '#c3c3d1', ...WEAR, ...EXTRA, ...GARDEN_CLAY, ...JUNGLE_CLAY, ...FARM_CLAY,
+  cape: '#ff9a1c', tray: '#c3c3d1', ...WEAR, ...EXTRA, ...GARDEN_CLAY, ...JUNGLE_CLAY, ...FARM_CLAY, ...GARAGE_CLAY,
 };
 const c3 = (c) => (typeof c === 'string' ? hex(C[c] || c) : c);
 const part = (color, shape, res = 0.04, err = 0.006, o = {}) => ({ color: c3(color), shape, res, err, ...o });
@@ -312,6 +314,10 @@ const bars = () => [part('dark', lumpy(drum(2, [0, 0, 0], 0.62, 0.16, 0.13), 0.0
 const squares = () => [part('dark', lumpy(drum(2, [0, 0, 0], 0.62, 0.16, 0.13), 0.03, 2.4, 3), 0.04, 0.003, { floats: true }), part('cream', lumpy(box([0.09, 0.1, 0.16], [0.22, 0.17, 0.05], 0.05), 0.014, 5), 0.024, 0.002, { floats: true }), part('dark', lumpy(box([-0.09, -0.08, 0.21], [0.26, 0.21, 0.05], 0.05), 0.012, 5), 0.024, 0.002, { floats: true }), part('cream', lumpy(box([-0.09, -0.08, 0.26], [0.21, 0.16, 0.05], 0.05), 0.014, 5, 2), 0.024, 0.002, { floats: true })]; // and the one with two squares
 const onward = () => [part('cream', lumpy(wedge([[-0.62, -0.92], [1.0, 0], [-0.62, 0.92]], 0.2, 0.26), 0.03, 1.8), 0.045, 0.003, { floats: true })]; // a big triangle: keep going
 const stand = () => [{ ...part('red', drum(1, [0, -0.06, 0], 1, 0.06, 0.03)), made: () => pottery({ rows: [[0.01, 0, 0, 1, c3('cream')], [0.4, 0, 0, 1, c3('cream')], [0.78, 0, 0, 1, c3('cream')], [0.8, 0.004, -0.4, 1, c3('cream')], [0.81, 0.012, -0.5, 1, c3('red')], [0.86, 0.022, 0, 1, c3('red')], [0.95, 0.018, 0.4, 1, c3('red')], [0.995, -0.01, 1, 0.5, c3('red')], [1.0, -0.06, 1, 0, c3('red')], [0.97, -0.12, 1, -0.3, c3('red')]], K: 72, wob: 0.006, amp: 0.004 }) }]; // the turntable
+// a big tin garage with its door rolled up, for the button that opens the garage
+const shed = () => { const W = 2.0, T = 1.42, gable = (x) => T - 0.42 * Math.abs(x) / W, solid = (w, d, z) => ({ b: [-w - 0.1, -1.6, z - d - 0.1, w + 0.1, T + 0.1, z + d + 0.1], f: (x, y, q) => { const u = Math.abs(x) - w, v = Math.max(y - gable(x) + (W - w) * 0.6, -1.36 - y), k = Math.abs(q - z) - d, r = 0.08; return (Math.hypot(Math.max(u + r, 0), Math.max(v + r, 0), Math.max(k + r, 0)) + Math.min(Math.max(u, v, k) + r, 0) - r) * 0.9; } }), door = box([0, -0.42, 0.6], [1.62, 0.98, 0.7], 0.12);
+  return [part((x, y) => { const k = 0.5 + 0.5 * Math.sin(x * 15); return c3('cream').map((v, i) => v * (0.80 + 0.20 * k)); }, lumpy(carve(solid(W, 0.34, 0.12), 0.05, door), 0.020, 2), 0.05, 0.004, { floats: true, care: 3 }), part('dark', lumpy(box([0, -0.40, -0.06], [1.72, 1.0, 0.12], 0.06), 0.012, 2), 0.07, 0.006, { floats: true }),
+    part('red', lumpy(blend(0.04, ...mir(1).map((s) => limb([s * 2.22, T - 0.42, 0.18], [0, T + 0.10, 0.18], 0.17)), ...mir(1).map((s) => limb([s * 2.22, T - 0.42, 0.42], [0, T + 0.10, 0.42], 0.15))), 0.018, 2.4), 0.05, 0.004, { floats: true }), part('alloy', lumpy(join(drum(0, [0, 0.50, 0.42], 0.19, 1.62, 0.06), ...[0.36, 0.24].map((y) => box([0, y, 0.34], [1.60, 0.05, 0.05], 0.04))), 0.014, 3), 0.045, 0.004, { floats: true })]; };
 const house = () => [part('cream', lumpy(join(box([0, -0.35, 0.2], [0.85, 0.65, 0.25], 0.14)), 0.03, 3), 0.05, 0.004, { floats: true }),
   part('red', lumpy(blend(0.1, limb([-1.15, 0.2, 0.25], [0, 1.1, 0.25], 0.2), limb([1.15, 0.2, 0.25], [0, 1.1, 0.25], 0.2), only(turn(box([0, 0.3, 0.2], [0.72, 0.72, 0.2], 0.05), 2, Math.PI / 4, [0, 0.3, 0.2]), box([0, 1, 0.2], [2, 0.8, 0.5], 0.02))), 0.03, 3), 0.05, 0.004, { floats: true }),
   part('teal', lumpy(box([0, -0.62, 0.42], [0.26, 0.4, 0.14], 0.1), 0.02, 4), 0.045, 0.004, { floats: true })];
@@ -357,8 +363,10 @@ export { BACKS };
 const dressing = wardrobe({ part, mir, pottery, c3 });
 const more = extras({ part, mir, c3, grown, dino: { plump, patches, skinned, BODY_SPOTS } });
 const green = garden({ part, mir, c3, patches });
-const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches, plump, board });
+const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches, plump, board }), hello = signs({ part, mir, c3, patches, board });
+green.models.signBee = { parts: hello.signBee, floor: true }; wild.models.signCroc = { parts: hello.signCroc, floor: true };
 const bot = robot({ part, mir, ute }), tot = baby({ part, mir, c3, patches, plump });
+export const RIDES = garage({ part, mir, c3, plump, patches, board, letter, grown, pottery, bothSides }); // everything in the garage, besides the ute and the dinosaur
 export const GARDEN = green.models, JUNGLE = wild.models, FARM = country.models;
 // name -> how to make it, and what else is around it to cast soft shading on it
 export const MODELS = {
@@ -370,9 +378,9 @@ export const MODELS = {
   face: { parts: head, near: () => dressing.neck, evenSun: true },
   arm: { parts: arm, near: () => [], evenSun: true },
   hatBush: { parts: hatBush, near: () => [egg([0, 0.3, 0], [0.34, 0.32, 0.32])], evenSun: true }, hatCap: { parts: hatCap, evenSun: true }, hatPink: { parts: hatPink, evenSun: true },
-  ...dressing.models, ...more.models, ...bot.models, ...tot.models,
+  ...dressing.models, ...more.models, ...bot.models, ...tot.models, ...RIDES.people,
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
-  shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true },
+  shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, stall: { parts: stall, floor: true }, signDino: { parts: hello.signDino, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
   coin: { parts: coin, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true },
   gum1: { parts: gum1, floor: true }, gum2: { parts: gum2, floor: true }, gum3: { parts: gum3, floor: true },
@@ -392,17 +400,18 @@ export const ICONS = {
   slabAgain: labelled('#1fa39b', 'Again', 0.86, () => again().map((p) => ({ ...p, shape: grown(p.shape, 0.92, [0, 0.42, 0]) }))),
   ...Object.fromEntries(LETTERS.map((ch) => ['g' + ch.charCodeAt(0), { parts: glyph(ch), light: [0.45, 0.62, 0.72], o: { reach: 0.6 } }])),
   pillRed: { parts: pill('#a83e24'), evenSun: true }, pillGreen: { parts: pill('#4ba53f'), evenSun: true }, pillGrey: { parts: pill('#a08a7c'), evenSun: true }, tileOn: { parts: () => [part('#fff3df', lumpy(box([0, 0, -0.6], [2.08, 1.84, 0.3], 0.3), 0.04, 1.4, 5), 0.06, 0.003, { floats: true })], evenSun: true },
-  ...more.icons, ...green.icons, slabPink: { parts: slab('#f07db0') }, slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') }, slabPurple: { parts: slab('#8d63c9 ') },
+  ...more.icons, ...green.icons, slabPink: { parts: slab('#f07db0') }, slabTeal: { parts: slab('#1fa39b') }, slabRed: { parts: slab('#e2543a') }, slabCream: { parts: slab('#f3dfc4') }, slabPurple: { parts: slab('#8d63c9 ') }, shed: { parts: shed },
   bigWheel: { parts: bigWheel }, bigHand: { parts: bigHand }, house: { parts: house, evenSun: true }, flowerPink: { parts: flower('pink', true) }, flowerPurple: { parts: flower('purple', true) }, flowerBlue: { parts: flower('blue', true) }, again: { parts: again }, bars: { parts: bars }, squares: { parts: squares }, onward: { parts: onward }, padTeal: { parts: padBody('#1fa39b') }, padRed: { parts: padBody('#e2543a') }, padStick: { parts: padStick }, padButton: { parts: padButton }, coin: { parts: coin, evenSun: true },
 };
 // soft shadows on the ground: name -> [half width, half length] of the patch
 export const SHADOWS = { ute: 5.2, gum1: 11, gum2: 11, gum3: 8, spinifex: 1.7, rock1: 1.9, rock2: 1.9, mound: 3.4, dune: 14 };
 export const DINO_TURN = [Math.atan2(1, -0.55), Math.atan2(-1, -0.55)]; // standing on the right, or the left, of the road
-export const BIG_SHADOWS = { dinoRight: 12, dinoLeft: 12, stall: 6, chest: 4, ride: 5.2, robot: 7.5, baby: 2.6 };
+export const BIG_SHADOWS = { dinoRight: 12, dinoLeft: 12, stall: 6, chest: 4, ride: 5.2, robot: 7.5, baby: 2.6, signDino: SIGN_SHADOW };
 export const bigShadowCasters = { dinoRight: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[0])), dinoLeft: () => dinoBody().map((p) => turn(p.shape, 1, DINO_TURN[1])), stall: () => stall().map((p) => p.shape), ride: more.rideShadow, robot: bot.shadow, baby: tot.shadow, chest: () => [...chestBase().map((p) => p.shape), box([0, 1.7, 0], [1.55, 0.4, 0.9], 0.3)] };
 const shadowPerson = () => [drum(1, [0, 1.52, 0], 0.56, 0.05, 0.04), ball([0, 1.3, 0], 0.33), limb([0, 0.5, 0], [0, 0.9, 0], 0.3, 0.22), ...mir(0.14).map((x) => limb([x, 0.1, 0], [x, 0.4, 0], 0.14)), limb([0.25, 0.9, 0], [0.6, 1.15, -0.3], 0.09), limb([-0.25, 0.9, 0], [-0.65, 0.65, 0], 0.09)].map((s) => move(s, TRAY_SPOT));
 export const uteShadowCasters = () => [...ute().map((p) => p.shape), ...shadowPerson(), ...wheelAt.flatMap((w) => at(wheel(), w))];
 
 // Lighter copies of the scenery, for the far end of the road, and smoother copies of the people, for the dressing-up screen.
 for (const [n, k] of Object.entries({ gum1: 3, gum2: 3, gum3: 3, spinifex: 2.4, rock1: 4, rock2: 4, mound: 4, crumb: 2.6, dune: 3, cloud1: 4, cloud2: 4 })) MODELS[n + 'Far'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * k, care: 2 })) };
+for (const n of ['gum1', 'gum2', 'gum3']) MODELS[n + 'Dot'] = { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, res: p.res * 1.5, err: p.err * 8, care: 1.4 })) }; // for the farm, where trees show from far away
 export const CLOSE = Object.fromEntries(['legs', 'body', 'face', 'arm', 'hatBush', 'hatCap', 'hatPink', ...Object.keys(dressing.models)].map((n) => [n, { ...MODELS[n], parts: () => MODELS[n].parts().map((p) => ({ ...p, err: p.err * 0.2, res: p.res * (['bodyOveralls', 'bodyCow'].includes(n) ? 0.42 : 0.6) })) }]));
