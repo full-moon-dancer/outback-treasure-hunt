@@ -1,7 +1,7 @@
 // All sounds are made on the spot, so there are no sound files to load.
 let ac, out, engine;
 export function wake() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return; }
   const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
   try { ac = new A({ latencyHint: 0.05 }); } catch { ac = new A(); } out = ac.createGain(); /* a cushion of a twentieth of a second, so the sound doesn't run dry while the TV is busy drawing */ out.gain.value = 0.5; out.connect(ac.destination);
   const o1 = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), putt = ac.createOscillator(), pg = ac.createGain();
@@ -36,7 +36,7 @@ export const swipe = () => note(260, 0, 0.12, 0.16, 'sine', 2.2);
 export const thud = () => note(150, 0, 0.12, 0.2, 'sine', 0.6);
 export const click = () => { note(420, 0, 0.09, 0.3, 'triangle', 1.5); note(840, 0.06, 0.16, 0.2, 'triangle'); };
 export const hooray = () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { note(f, 0.18 + i * 0.1, i === 6 ? 0.6 : 0.16, 0.24, 'triangle'); note(f / 2, 0.18 + i * 0.1, 0.16, 0.12, 'square'); });
-export const sleep = (on) => { if (ac) on ? ac.suspend() : ac.resume(); };
+export const sleep = (on) => { if (ac) (on ? ac.suspend() : ac.resume()).catch(() => {}); };
 let hiss, shower;
 const noise = () => { if (!hiss) { hiss = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = hiss.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } const n = ac.createBufferSource(); n.buffer = hiss; n.loop = true; return n; };
 export function rain(v) { // 0..1: pattering, for as long as it lasts
