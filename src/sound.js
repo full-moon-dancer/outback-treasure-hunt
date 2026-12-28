@@ -109,3 +109,8 @@ export function cow(pitch = 1, vol = 1) {
   if (!ac) return; const t = ac.currentTime, len = 1.25, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(128 * pitch, t); o.frequency.linearRampToValueAtTime(172 * pitch, t + 0.35); o.frequency.linearRampToValueAtTime(140 * pitch, t + len); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(760, t + 0.4); f.frequency.linearRampToValueAtTime(420, t + len);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.14); g.gain.setValueAtTime(0.22 * vol, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.05);
 }
+export const squeak = (i = 0) => { const f = [620, 760, 560, 880][i % 4]; note(f, 0, 0.11, 0.17, 'triangle', 1.7); note(f * 1.55, 0.09, 0.16, 0.15, 'triangle', i % 4 === 2 ? 1.35 : 0.72); note(f * 0.5, 0, 0.13, 0.08, 'sawtooth', 1.5); }; // a baby dinosaur's roar
+export const nibble = () => { note(300, 0, 0.09, 0.2, 'sine', 1.9); note(190, 0.08, 0.10, 0.2, 'sine', 0.6); };
+export const crack = () => { rush(0, 0.05, 0.6, 2600, 1500, 3); rush(0.07, 0.05, 0.5, 3000, 1700, 3); rush(0.13, 0.16, 0.6, 2200, 700, 1.4); };
+export const pat = () => { note(210, 0, 0.09, 0.2, 'sine', 0.6); };
+export const patter = (left) => { note(left ? 250 : 285, 0, 0.045, 0.05, 'sine', 0.6); };

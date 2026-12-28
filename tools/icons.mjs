@@ -52,7 +52,7 @@ const pics = {
   padstick: [[{ n: 'padStick' }], 0.76, 0.76, 360, 360],
   padbutton: [[{ n: 'padButton' }], 0.76, 0.76, 360, 360],
   pads: [[{ n: 'padTeal' }, { n: 'padStick', x: -0.86, y: 0.32, z: 0.72 }, { n: 'padButton', x: 0.86, y: 0.32, z: 0.66 }], 4.2, 3, 700, 500],
-  both: [[{ n: 'slabTogether' }, { n: 'bigWheel', x: -0.95, y: 0.45, k: 0.82, rx: -0.2, rz: -0.22 }, { n: 'coin', x: 1.0, y: 0.45, z: 0.35, k: 1.2, ry: -0.3, rz: -0.1 }], 5.7, 3.8, 1440, 960],
+  both: [[{ n: 'slabTogether' }, { n: 'bigWheel', x: -1.05, y: 0.45, k: 0.82, rx: -0.2, rz: -0.22 }, { wear: [['babyHead', [0, -0.5, 0]], ['babyJaw', [0, -0.30, -0.14], 0, undefined, -0.34]], x: 1.02, y: 0.34, z: 0.9, k: 1.62, ry: 0.34, rx: 0.06 }], 5.7, 3.8, 1440, 960],
   again: [[{ n: 'slabAgain' }], 5.7, 3.8, 1440, 960],
   hand: [[{ n: 'bigHand', rz: 0.5 }], 2.2, 2.2, 480, 480],
   togarden: [[{ n: 'slabGreen' }, { wear: [['bloom', [0, 0, 0], 0, { petal: [243, 127, 180] }]], k: 0.375, x: 0.15, y: -1.55, z: 0.9, ry: Math.PI + 0.15 }, { wear: [['toadstool', [0, 0, 0]]], k: 0.40, x: -1.45, y: -1.2, z: 0.7 }, { wear: [['daisy', [0, 0, 0]]], k: 0.275, x: 1.55, y: -1.5, z: 0.7, ry: Math.PI - 0.2 }], 5.7, 3.8, 960, 640],
@@ -70,6 +70,7 @@ const pics = {
   pillred: [[{ n: 'pillRed' }], 4.2, 1.44, 840, 288], pillgreen: [[{ n: 'pillGreen' }], 4.2, 1.44, 840, 288], pillgrey: [[{ n: 'pillGrey' }], 4.2, 1.44, 840, 288],
   tileon: [[{ n: 'tileOn' }], 4.5, 4.1, 720, 656],
   tilebare: [TILE, 4.1, 3.6, 656, 576],
+  swap: [[{ n: 'slabPurple', y: 0 }, { n: 'swapping', y: -0.95, z: 0.1, k: 0.72 }, { n: 'bigWheel', x: -1.15, y: 0.42, k: 0.72, rx: -0.2, rz: -0.22 }, { wear: [['babyHead', [0, -0.5, 0]], ['babyJaw', [0, -0.30, -0.14], 0, undefined, -0.34]], x: 1.12, y: 0.30, z: 0.9, k: 1.42, ry: 0.34, rx: 0.06 }], 5.7, 3.8, 1440, 960],
   home: [[{ n: 'house', ry: -0.25, y: -0.05 }], 2.9, 2.9, 920, 920],
 };
 const only = process.argv.slice(2), presents = !only.length || only.includes('toys'), digits = !only.length || only.includes('digits'), sheet = !only.length || only.includes('shelf'), turning = !only.length || only.includes('spin');

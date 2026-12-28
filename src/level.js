@@ -218,7 +218,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   let toss = null, held = 0, last = null; const palm = V(), was = V();
   const meal = () => { // what's hungry, if anything
     if (G.place > 1) return null;
-    if (!onward() || G.stage !== 'go' || (G.mode !== 'collect' && G.mode !== 'both') || G.tall || cut || toss) return null; const pace = max(G.speed, 4);
+    if (!onward() || G.stage !== 'go' || G.mode !== 'collect' || G.tall || cut || toss) return null; const pace = max(G.speed, 4);
     const d = bite && !bite.how && !met.has(bite.d) && BEASTS[G.place].root.visible ? bite.d : null, tb = d ? (d.at + 1.3 - G.run) / pace : 9; if (tb < SOON && tb > 0.10) return { food: 'snag', long: min(0.55, max(0.12, tb * 0.7)), who: d };
     if (G.place) { const b = critters.hungry(SOON); return b ? { food: 'flower', long: 0.5, who: b } : null; }
     const r = RIVERS.find((q) => G.run < q.at), left = r ? (r.at - G.run) / pace : 9; return r && !met.has(r) && left < SOON + 0.4 && left > 0.35 ? { food: 'fish', long: 0.75, who: r } : null;
@@ -258,9 +258,9 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       if (G.stage !== 'go') return 0; if (G.f < 0) return v; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
       if (G.place === 3) v = flock.speed(v); if (G.lost) for (const k of stalls(G)) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(CHEST_STOP + 0.2); return v;
     },
-    edge(side) { // how far across the ute may go: wide open, but narrower beside the stall, the dinosaur and the river
-      let e = 8.8; const near = (at, half, cap) => { const d = abs(at - G.run) - half; if (d < 28) e = min(e, mix(cap, 8.8, smooth(clamp(d / 28, 0, 1)))); };
-      for (const k of stalls(G)) if (side > 0) near(k.at, 5, 5); if (G.place === 3) { flock.edge(e, side, near); return min(e, flock.inner(side)); } if (G.place < 2) for (const d of DINOS) if (d.side === side) near(d.at, 9, 7.2); for (const r of rivers(G)) near(r.at, 9, 7.2); return e;
+    edge(side, run = G.run) { // how far across the ute may go: wide open, but narrower beside the stall, the dinosaur and the river
+      let e = 8.8; const near = (at, half, cap) => { const d = abs(at - run) - half; if (d < 28) e = min(e, mix(cap, 8.8, smooth(clamp(d / 28, 0, 1)))); };
+      for (const k of stalls(G)) if (side > 0) near(k.at, 5, 5); if (G.place === 3) { flock.edge(e, side, near); return min(e, flock.inner(side, run)); } if (G.place < 2) for (const d of DINOS) if (d.side === side) near(d.at, 9, 7.2); for (const r of rivers(G)) near(r.at, 9, 7.2); return e;
     },
     drift(o) {
       if (G.f < 0) return o; if (G.run > END - 45) return 0; if (G.lost) for (const k of stalls(G)) if (abs(k.at - 6 - G.run) < 16) return 3.3; if (G.place === 3) return flock.drift(G.mode === 'collect' ? flock.wander(o) : o); if (G.mode !== 'collect') return o;

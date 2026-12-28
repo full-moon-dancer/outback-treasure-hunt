@@ -19,7 +19,7 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
   const mesh = (g, mat, parent) => { const m = new THREE.Mesh(typeof g === 'string' ? geometry(M[g]) : g, mat); m.frustumCulled = false; parent.add(m); return m; };
   const flat = new THREE.PlaneGeometry(1, 1); flat.rotateX(-PI / 2); const many = (g, mat, n, parent = root) => { const m = new THREE.InstancedMesh(g, mat, n); m.frustumCulled = false; parent.add(m); return m; };
   const shade = (name) => { const h = JUNGLE_SHADOWS[name], N = 12, g = new THREE.PlaneGeometry(h * 2, h * 2, N, N), i = Object.keys(JUNGLE_SHADOWS).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2); for (let j = 0; j < u.count; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (3 - floor(i / 4) + u.getY(j)) / 4); const m = mesh(g, shadowMaterial(sheet, 0.6), root); m.position.y = 0.06; m.renderOrder = -4; return m; };
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), s4 = V(), tmp = V(), aim = V(), job = () => G.mode === 'collect' || G.mode === 'both', odd = (n, k) => { const v = sin(n * 91.7 + k * 47.3) * 9301.7; return v - floor(v); };
+  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e3 = new THREE.Euler(), s4 = V(), tmp = V(), aim = V(), job = () => G.mode === 'collect', odd = (n, k) => { const v = sin(n * 91.7 + k * 47.3) * 9301.7; return v - floor(v); };
   const place = (m, i, x, y, z, k, rx = 0, ry = 0, rz = 0) => m.setMatrixAt(i, m4.compose(tmp.set(x, y, z), q4.setFromEuler(e3.set(rx, ry, rz)), s4.set(k, k, k)));
 
   // ---------- loose leaves, for when things get shaken or blown about ----------

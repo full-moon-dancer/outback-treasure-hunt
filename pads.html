@@ -7,11 +7,11 @@
 <style>
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
-body { font-family: Arial, sans-serif; color: #fff6e6; background: #eeb067 url("img/clay.webp?v=25") center / cover; }
+body { font-family: Arial, sans-serif; color: #fff6e6; background: #eeb067 url("img/clay.webp?v=26") center / cover; }
 h1 { position: absolute; top: 3vh; left: 3vw; right: 21vh; height: 18vh; } h1 img { display: block; max-width: 100%; max-height: 100%; margin: 0 auto; } h1 img:not(.on) { display: none; }
 #home { position: absolute; top: 4vh; right: 2.6vw; width: 15vh; height: 15vh; display: block; transition: transform .12s ease-out; }
-#home::after { content: ""; position: absolute; right: -1.6vh; bottom: -4.4vh; width: 10vh; height: 10vh; background: url("img/bars.webp?v=25") center / contain no-repeat; display: none; } .some #home::after { display: block; }
-.ready #home { animation: swell .7s ease-in-out infinite alternate; } .ready #home::after { background-image: url("img/padbutton.webp?v=25"); } @keyframes swell { from { transform: scale(1.02); } to { transform: scale(1.2); } }
+#home::after { content: ""; position: absolute; right: -1.6vh; bottom: -4.4vh; width: 10vh; height: 10vh; background: url("img/bars.webp?v=26") center / contain no-repeat; display: none; } .some #home::after { display: block; }
+.ready #home { animation: swell .7s ease-in-out infinite alternate; } .ready #home::after { background-image: url("img/padbutton.webp?v=26"); } @keyframes swell { from { transform: scale(1.02); } to { transform: scale(1.2); } }
 #home:hover { transform: scale(1.09); }
 #home img { width: 100%; height: 100%; }
 main { position: absolute; top: 23vh; left: 0; right: 0; display: flex; justify-content: center; gap: 5vw; }
@@ -30,13 +30,13 @@ main { position: absolute; top: 23vh; left: 0; right: 0; display: flex; justify-
 </style>
 </head>
 <body>
-<h1 id="say"><img src="img/say0.webp?v=25" alt=""><img src="img/say1.webp?v=25" alt=""><img src="img/say2.webp?v=25" alt=""><img src="img/say3.webp?v=25" alt=""><img src="img/say4.webp?v=25" alt=""><img src="img/say5.webp?v=25" alt=""><img src="img/say6.webp?v=25" alt=""></h1>
-<a id="home" href="./" aria-label="Back to the game"><img src="img/home.webp?v=25" alt=""></a>
+<h1 id="say"><img src="img/say0.webp?v=26" alt=""><img src="img/say1.webp?v=26" alt=""><img src="img/say2.webp?v=26" alt=""><img src="img/say3.webp?v=26" alt=""><img src="img/say4.webp?v=26" alt=""><img src="img/say5.webp?v=26" alt=""><img src="img/say6.webp?v=26" alt=""></h1>
+<a id="home" href="./" aria-label="Back to the game"><img src="img/home.webp?v=26" alt=""></a>
 <main>
-<section class="player"><div class="pad"><img class="body" src="img/padteal.webp?v=25" alt="Controller 1"><img class="stick" src="img/padstick.webp?v=25" alt=""><img class="button" src="img/padbutton.webp?v=25" alt=""></div><div class="ticks"><span><img src="img/stick.webp?v=25" alt="Stick"><img class="tick" src="img/tick.webp?v=25" alt=""></span><span><img src="img/button.webp?v=25" alt="Button"><img class="tick" src="img/tick.webp?v=25" alt=""></span></div></section>
-<section class="player"><div class="pad"><img class="body" src="img/padred.webp?v=25" alt="Controller 2"><img class="stick" src="img/padstick.webp?v=25" alt=""><img class="button" src="img/padbutton.webp?v=25" alt=""></div><div class="ticks"><span><img src="img/stick.webp?v=25" alt="Stick"><img class="tick" src="img/tick.webp?v=25" alt=""></span><span><img src="img/button.webp?v=25" alt="Button"><img class="tick" src="img/tick.webp?v=25" alt=""></span></div></section>
+<section class="player"><div class="pad"><img class="body" src="img/padteal.webp?v=26" alt="Controller 1"><img class="stick" src="img/padstick.webp?v=26" alt=""><img class="button" src="img/padbutton.webp?v=26" alt=""></div><div class="ticks"><span><img src="img/stick.webp?v=26" alt="Stick"><img class="tick" src="img/tick.webp?v=26" alt=""></span><span><img src="img/button.webp?v=26" alt="Button"><img class="tick" src="img/tick.webp?v=26" alt=""></span></div></section>
+<section class="player"><div class="pad"><img class="body" src="img/padred.webp?v=26" alt="Controller 2"><img class="stick" src="img/padstick.webp?v=26" alt=""><img class="button" src="img/padbutton.webp?v=26" alt=""></div><div class="ticks"><span><img src="img/stick.webp?v=26" alt="Stick"><img class="tick" src="img/tick.webp?v=26" alt=""></span><span><img src="img/button.webp?v=26" alt="Button"><img class="tick" src="img/tick.webp?v=26" alt=""></span></div></section>
 </main>
 <div id="info"></div>
-<script src="pads.js?v=25"></script>
+<script src="pads.js?v=26"></script>
 </body>
 </html>

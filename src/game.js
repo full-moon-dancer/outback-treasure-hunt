@@ -7,11 +7,12 @@ import { fork, gap, mid, laneX, hillAt, CHOOSE } from './hills.js';
 import { buildGarden, GRUBS } from './garden.js';
 import { buildJungle, VINES } from './jungle.js';
 const DUSK = [0.36, 0.15, 0.27]; // the colour of shadows, apart from at the farm
-import { buildFarm, COUNTERS, GATE, SHED, RIDES, BIG } from './farm.js';
+import { buildFarm, COUNTERS, GATE, SHED, RIDES, BIG, BOUNCE } from './farm.js';
 import { buildLevel, rivers, stalls, DINOS, STALLS, END } from './level.js';
 import { makeRobot, KEY_AT, KEY_SIZE } from './robot.js';
 import { makeKit, makePerson, splitUte, utePaint, hatOf, hatLike, HATS, HAT_MODELS, PAINTS, TOYS, JAR, FILL } from './people.js';
 import { makeRide, SEATS } from './ride.js';
+import { makeBaby } from './baby.js';
 import { makeToys } from './toys.js';
 import { saved, keep, keepNow, nextRide } from './saved.js';
 import { makeBuilder } from './builder.js';
@@ -84,7 +85,7 @@ async function start() {
     const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 4, 0.75 + u.getY(i) / 4);
     const m = new THREE.Mesh(g, shadowMaterial(shadowMap, 0.66)); m.position.y = 0.055; m.renderOrder = -3; m.material.depthTest = false; m.frustumCulled = false; scene.add(m); return m;
   })();
-  const [rideShade, botShade] = ['ride', 'robot'].map((name) => {
+  const [rideShade, botShade, babyShade] = ['ride', 'robot', 'baby'].map((name) => {
     const h = BIG_SHADOWS[name], g = new THREE.PlaneGeometry(h * 2, h * 2, 5, 5), i = Object.keys(BIG_SHADOWS).indexOf(name), u = g.attributes.uv; g.rotateX(-PI / 2); for (let j = 0; j < u.count; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (1 - floor(i / 4) + u.getY(j)) / 2);
     const m = new THREE.Mesh(g, shadowMaterial(bigShadow, 0.66)); m.position.y = 0.055; m.renderOrder = -3; m.material.depthTest = false; m.frustumCulled = false; m.visible = false; scene.add(m); return m;
   });
@@ -119,18 +120,24 @@ async function start() {
   G.hat = geo.mine ? 'mine' : null;
   const ptr = { x: 0, y: 0, seen: false }, keys = { l: 0, r: 0 };
 
-  const fresh = (c) => Object.assign(c, { fly: -1, big: 1, drop: 1, pay: -1, dur: 0, wait: 0, gone: !!c.extra }), coinS = (c) => G.s + c.run - G.run, coinX = (c) => (c.lane ? laneX(c.run, c.lane) : roadX(coinS(c))) + c.o, ours = (c) => !c.lane || !fork.lane || c.lane === fork.lane, ahead = (c) => (c.run - G.run) * G.f, high = (c) => c.kind === 'high' || c.kind === 'loon';
+  const fresh = (c) => Object.assign(c, { fly: -1, big: 1, drop: 1, pay: -1, dur: 0, wait: 0, by: 0, gone: !!c.extra }), coinS = (c) => G.s + c.run - G.run, coinX = (c) => (c.lane ? laneX(c.run, c.lane) : roadX(coinS(c))) + c.o, ours = (c) => !c.lane || !fork.lane || c.lane === fork.lane, ahead = (c) => (c.run - G.run) * G.f, high = (c) => !c.low && (c.kind === 'high' || c.kind === 'loon'); // low: for the baby dinosaur
   function layCoins() { // every coin in the level is put out at the start, so the ones you miss are still there if you go back for them
     coins.length = 0; for (let i = 0; i < SPARE; i++) coins.push(fresh({ extra: true, i, run: 0, o: 0, y: 1.35 })); if (G.mode === 'title') return; // the spare ones are for spills and rewards
     let lane = 0; const HIGH = seat[1] + 3.5, add = (run, o, y, kind) => coins.push(fresh({ i: coins.length, run, o, y, kind, lane })), clear = (a, b = a) => !level.tight(a, lane) && !level.tight(b, lane) && !rivers(G).some((r) => a < r.at + 13 && b > r.at - 13) && !(G.place === 3 ? COUNTERS.filter((q) => !q.lane || q.lane === lane) : STALLS).some((r) => a < r.at + 8 && b > r.at - 8); // leave room around the river and the hat stall, and stop before the chest
     const road = (run, i) => level.coinAt(run) || 3.4 * sin(i * 0.95) + 0.9 * sin(i * 2.3); // near a creature the coins show the safe side
     for (const [on, from, to] of G.place === 3 ? [[0, 34, 208], [-1, 214, 1004], [1, 214, 1004], [0, 1012, END - 26]] : [[0, 34, END - 26]]) { lane = on; for (let run = from, i = 0, k = 0; run < to; i++) { // where the road splits in two, there are coins along both
-      if (!clear(run)) { run += 3; i--; continue; } if (G.mode === 'drive') { add(run, road(run, i), 1.35, 'road'); run += 17; continue; }
+      if (!clear(run)) { run += 3; i--; continue; } if (G.mode !== 'collect') { add(run, road(run, i), 1.35, 'road'); run += 17; continue; }
       const what = 'ccaccl'[k % 6], own = !level.busy(run, lane) && clear(run, run + 6); k++; // c: a coin by itself. a: three overhead in an arch. l: a balloon. Near a hungry creature the collector's button is for feeding it
-      if (what === 'a' && own) { const o = G.mode === 'both' ? clamp(road(run, i), -2.2, 2.2) : 0; [-0.2, 0.15, -0.2].forEach((h, j) => add(run + j * 2.7, o + 0.25 * (j - 1), HIGH + h, 'high')); run += 5.4 + 14; }
-      else if (what === 'l' && own) { add(run, G.mode === 'both' ? clamp(road(run, i), -2.2, 2.2) : 0.3 * sin(i), HIGH + 1.15, 'loon'); run += 15; }
-      else if (G.mode === 'both') { add(run, road(run, i), 1.35, 'road'); run += 14; } else { add(run, (i % 2 ? 1 : -1) * (3.3 + 2.9 * abs(sin(i * 1.7))), 1.9 + 1.7 * abs(sin(i * 2.9 + 1)), 'side'); run += 13; }
-    } }
+      if (what === 'a' && own) { [-0.2, 0.15, -0.2].forEach((h, j) => add(run + j * 2.7, 0.25 * (j - 1), HIGH + h, 'high')); run += 5.4 + 14; }
+      else if (what === 'l' && own) { add(run, 0.3 * sin(i), HIGH + 1.15, 'loon'); run += 15; }
+      else { add(run, (i % 2 ? 1 : -1) * (3.3 + 2.9 * abs(sin(i * 1.7))), 1.9 + 1.7 * abs(sin(i * 2.9 + 1)), 'side'); run += 13; }
+    } } if (pal.on) treats(0);
+  }
+  function treats(from) { // coins and low balloons out at the sides of the road, for the baby dinosaur
+    for (const [lane, a, b] of G.place === 3 ? [[0, 30, 200], [-1, 262, 940], [1, 262, 940], [0, 1036, END - 30]] : [[0, 30, END - 30]]) for (let run = a, i = 0; run < b; run += 15, i++) {
+      if (run < from || level.tight(run, lane) || level.coinAt(run) || rivers(G).some((r) => abs(run - r.at) < 13) || (G.place === 3 ? COUNTERS.filter((q) => !q.lane || q.lane === lane) : STALLS).some((r) => abs(run - r.at) < 10) || (G.place === 3 && (abs(run - BOUNCE) < 14 || abs(run - GATE) < 8))) continue; // plenty of room, or none at all
+      const side = i % 2 ? 1 : -1, far = 4.5 + 1.3 * abs(sin(i * 1.9)), put1 = (r, o, y, kind) => coins.push(fresh({ i: coins.length, run: r, o, y, kind, lane, baby: true, low: kind === 'loon' })); if (i % 3 === 1) put1(run, side * far, 3.0, 'loon'); else if (i % 3 === 2) { put1(run, side * (far - 0.4), 1.15, 'road'); put1(run + 2.4, side * far, 1.15, 'road'); } else put1(run, side * far, 1.15, 'road');
+    }
   }
 
   // At the farm the road splits. Whichever side of the middle they're on when they get there is the way they go
@@ -138,11 +145,11 @@ async function start() {
     const farm = G.place === 3; fork.on = farm && G.mode !== 'title'; fork.shift = G.run - G.s; shared.uHills.value.set(farm ? (fork.on ? 2 : 1) : 0, fork.shift); if (!fork.on) { fork.m = fork.lane = 0; return; }
     const g = gap(G.run), u = fork.m * g + G.o, driven = G.mode !== 'collect'; if (G.run < CHOOSE - 14) fork.lane = 0;
     else if (G.run >= CHOOSE && G.run < 1020 && (!fork.lane || (driven && G.run < CHOOSE + 10 && u * fork.lane < -0.5))) { const was = fork.lane; fork.lane = driven && abs(u) > 0.6 ? Math.sign(u) : was || G.plan.lane; if (!was) turnabout = -fork.lane; } // turnabout: when nobody steers, they take turns
-    const m = fork.m + clamp(fork.lane - fork.m, -dt / 0.6, dt / 0.6); G.o -= (m - fork.m) * g; fork.m = m;
+    const m = fork.m + clamp(fork.lane - fork.m, -dt / 0.6, dt / 0.6); G.o -= (m - fork.m) * g; pal.o -= (m - fork.m) * gap(pal.run); fork.m = m;
   }
 
   function settle(place) { // move to the desert (0), the giant garden (1), the jungle (2) or the farm (3)
-    G.place = place; bends(place); land = lands[place]; lands.forEach((l) => { l.root.visible = l === land; }); weather.go(place); shared.uDusk.value.set(...(PLACES[place].dusk || DUSK)); dustMesh.material.uniforms.uTint.value.set(...PLACES[place].dust); for (const m of [uteShade, rideShade, botShade, coinShade]) m.material.depthTest = place === 3; // a hill can hide them there
+    G.place = place; bends(place); land = lands[place]; lands.forEach((l) => { l.root.visible = l === land; }); weather.go(place); shared.uDusk.value.set(...(PLACES[place].dusk || DUSK)); dustMesh.material.uniforms.uTint.value.set(...PLACES[place].dust); for (const m of [uteShade, rideShade, botShade, babyShade, coinShade]) m.material.depthTest = place === 3; // a hill can hide them there
     const h = document.documentElement.classList; lands.forEach((l, i) => h.toggle('in' + i, i === place)); // in: where they are. go: where the place button leads
   }
   function go(mode, through = false) { // through: out of one treasure chest and into the next place, with the same hat, and the same dinosaur if they're on one
@@ -152,7 +159,7 @@ async function start() {
     const on = trip ? riding : G.next === 'ride' || saved.ride === 0; if (!trip) { G.rode = G.next === 'ride'; if (play && !on) saved.ride--; } if (on !== riding) mount(on); G.riding = on; flatten(); B.wind = 1; B.dash = B.quake = B.think = 0; if (G.gift) { G.gift = null; gift.visible = false; } $('prize').className = ''; $('counter').classList.remove('full'); tip(); if (!trip) G.toys = [...saved.toys]; toys.show(worn()); // a bare ute again: the presents are there to be won
     Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, skid: 0, drift: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, nose: 0, tilt: 0, f: 1, turn: 0, spin: 0, look: 0, tapped: -9, whirl: 0, quake: 0, bump: 0, asked: 0, roam: 0, brace: false, chestT: 0, target: null, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1, bee: floor(random() * 3), grub: floor(random() * 3), lane: turnabout }, fly: null });
     if (trip) Object.assign(G, { hat, lost }); if (through) { Object.assign(G, { y: 10.5, vy: -1, party: 1.6 }); sound.drop(); } // they drop in out of the sky
-    fork.m = fork.lane = 0; split(0); G.camYaw = roadSlope(G.s); if (play && G.next && !on) weather.force(G.next); else weather.plan(play, on); if (weather.S.snow) dustMesh.material.uniforms.uTint.value.set(0.86, 0.90, 0.98); /* the wheels throw up snow */ if (play) { G.next = null; about(); } for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0); spring.t = -1; spring.long = LONG; stick.pad = null;
+    fork.m = fork.lane = 0; split(0); G.camYaw = roadSlope(G.s); if (play && G.next && !on) weather.force(G.next); else weather.plan(play, on); if (weather.S.snow) dustMesh.material.uniforms.uTint.value.set(0.86, 0.90, 0.98); /* the wheels throw up snow */ if (play) { G.next = null; about(); } for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0); spring.t = -1; spring.long = LONG; if (!play) { pal.player = false; joined = false; } pal.fresh(mode === 'both' || (play ? joined : stick.on), through);
     setCount(trip ? G.count : 0, true); layCoins(); stats.fresh(); ptr.x = 0; ptr.seen = false; hover = null; ute.visible = true;
   }
   const jar = (el, n, most) => { el.style.transform = `translateY(${(100 - 96 * min(1, n / most) ** 0.9).toFixed(1)}%)`; }; // the heap of coins rises
@@ -175,20 +182,22 @@ async function start() {
       setCount(G.count - k); purse(-k); sound.oops(); sound.scatter(k);
     },
     pay(n, to) { let k = 0; act.mateHead(p3); for (const c of spares(n)) { Object.assign(fresh(c), { gone: false, pay: 0, wait: k * 0.11, from: p3.clone(), to: to.clone() }); k++; } setCount(max(0, G.count - n)); purse(-n); },
-    treat(from, n) { let k = 0; for (const c of spares(n)) { Object.assign(fresh(c), { gone: false, run: G.run, fly: 0, dur: 0.45 + k * 0.16, from: V(from.x + (k - (n - 1) / 2) * 0.5, from.y + 0.3 * (k % 2), from.z) }); k++; } }, // coins that fly straight to the collector's hand
+    treat(from, n, by = 0) { let k = 0; for (const c of spares(n)) { Object.assign(fresh(c), { by, gone: false, run: G.run, fly: 0, dur: 0.45 + k * 0.16, from: V(from.x + (k - (n - 1) / 2) * 0.5, from.y + 0.3 * (k % 2), from.z) }); k++; } }, // coins that fly straight to the collector's hand
     puffs(at, n) { for (const d of dust) { if (!n) break; if (d.t < d.life) continue; n--; const a = random() * 6.283; Object.assign(d, { t: 0, life: 0.7 + random() * 0.4, x: at.x + cos(a) * 0.4, y: 0.25, z: at.z + sin(a) * 0.4, vx: cos(a) * 3, vy: 0.8 + random(), vz: sin(a) * 3, size: 0.45 + random() * 0.4, r: random() * 6 }); } },
     drops(at, n, v, gentle) { for (const d of drops) { if (!n) break; if (d.t < d.life) continue; n--; const a = random() * 6.283, u = 0.4 + random() * 0.6; Object.assign(d, { t: 0, life: gentle ? 0.45 : 0.8, x: at.x, y: at.y, z: at.z, vx: cos(a) * v * u, vz: sin(a) * v * u, vy: (gentle ? 1.6 : 3) + random() * v, size: (gentle ? 0.1 : 0.16) + random() * 0.14 }); } },
     wool(on) { if (on) { wool.t = 0; wool.visible = !riding; } else wool.visible = false; }, woolly: () => wool.visible, sky: () => weather.S, mills: (v) => { if (land.windy) land.windy(v); },
     reveal() { B.show = 0; if (!saved.robot) { saved.robot = 1; keep(); } return riding ? 4.4 : SHOWN2; }, // the golden key is theirs straight away, even if they stop now
     fold() { B.show = -1; B.face = 0; shiver = 0; G.party = 0; flyKey.visible = false; if (B.up) foldUp(0.45); },
-    five(side) { B.five = side; B.fiveT = 1.1; sound.clap(); }, burst: (...a) => burst(...a), hand: (v) => v.copy(hand),
+    five(side) { B.five = side; B.fiveT = 1.1; sound.clap(); }, burst: (...a) => burst(...a), hand: (v) => v.copy(palm),
     ended() { const row = $('won'); row.innerHTML = ''; G.toys.forEach((id) => { const i = TOYS.findIndex((q) => q.id === id), e = document.createElement('i'); e.style.backgroundPosition = `${(i % 7) * 100 / 6}% ${floor(i / 7) * 100}%`; row.appendChild(e); }); $('end').classList.toggle('loot', G.toys.length > 0); }, // everything they won on this trip
   };
 
+  const FOLLOW = 0.5; // how much the camera slides across with the ute
+  const pal = makeBaby(kit, { G, ute, scene, shade: babyShade, camera, coins, coinX, coinS, ours, ahead, roadX, roadSlope, gap, fork, act, sound, level: () => level, rivers, FOLLOW, END }); pal.light(LIGHT); // the second player
   const spares = (n) => { const l = coins.filter((c) => c.extra && c.fly < 0 && c.pay < 0 && c.drop >= 1); return [...l.filter((c) => c.gone), ...l.filter((c) => !c.gone && ahead(c) < -14)].slice(0, n); };
-  function grabCoin(c, quiet) {
-    if (c.gone || c.fly >= 0 || c.drop < 1) return; const s = coinS(c); if (high(c)) act.count('high'); if (c.kind === 'loon') { c.gone = true; at.set(coinX(c), c.y, -s); burst(at, 16, 5); sound.pop(); act.treat(at.setY(c.y - 1.2), 2); act.count('pop'); return; }
-    c.fly = 0; c.dur = 0; c.from = V(coinX(c), c.y, -s); G.grab = 0.45; G.target = c; if (!quiet) sound.swipe();
+  function grabCoin(c, quiet, by = 0) { // by: 1 if it was the baby dinosaur
+    if (c.gone || c.fly >= 0 || c.drop < 1) return; const s = coinS(c); if (high(c)) act.count('high'); if (c.kind === 'loon') { c.gone = true; at.set(coinX(c), c.y, -s); burst(at, 16, 5); sound.pop(); act.treat(at.setY(c.y - (by ? 0.4 : 1.2)), 2, by); act.count('pop'); if (by) pal.happy = 0.8; return; }
+    c.fly = 0; c.dur = 0; c.from = V(coinX(c), c.y, -s); c.by = by; if (by) { act.count('baby'); return; } G.grab = 0.45; G.target = c; if (!quiet) sound.swipe();
   }
   // Every twenty coins the jar bursts into a present for the ute, and starts again from nothing.
   function full() {
@@ -223,19 +232,19 @@ async function start() {
   };
   let hover = null;
   let using = 'remote'; // what was touched last: 'remote' or 'pad'
-  const moved = (e) => { using = 'remote'; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.seen = ptr.steer = true; keys.l = keys.r = 0; };
+  const moved = (e) => { if (echo()) return; using = 'remote'; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; ptr.seen = ptr.steer = true; keys.l = keys.r = 0; };
   const P = window.PointerEvent ? 'pointer' : 'mouse';
   addEventListener(P + 'move', moved, { passive: true });
   addEventListener(P + 'down', (e) => {
-    moved(e); sound.wake(); if (builder.S.on || G.paused) return;
+    moved(e); sound.wake(); if (builder.S.on || G.paused || echo()) return;
     if ((e.target.closest && e.target.closest('button')) || level.press(true)) return; tap('pointer');
   });
   // ---------- the collector's one button: OK or a click with the remote, or the big buttons on a controller ----------
   // If a creature is hungry it throws a snack. Pointing at a coin grabs it. Anything else is a jump, and a jump catches whatever is overhead.
   const spring = { t: -1, kind: 3, land: 9, got: false }, LONG = 0.9, TALL = 1.55;
   function tap(by) {
-    if (G.mode === 'title' || G.stage !== 'go' || G.paused || builder.S.on || (G.tapBy !== by && G.time - G.tapped < 0.3)) return; G.tapped = G.time; G.tapBy = by; if (saved.robot && !riding && (G.mode === 'drive' || by === 'driver')) { if (robotPress() || by === 'driver') return; } // the TV may pass on one press twice, once as the controller and once as the remote
-    if (level.feed(hand)) { G.grab = 0.35; G.target = null; return; }
+    if (G.mode === 'title' || G.stage !== 'go' || G.paused || builder.S.on || (G.tapBy !== by && G.time - G.tapped < 0.3)) return; G.tapped = G.time; G.tapBy = by; if (saved.robot && !riding && (G.mode !== 'collect' || by === 'driver')) { if (robotPress() || by === 'driver') return; } if (G.mode === 'both' && !pal.player) pal.press++; /* nobody has the second controller: the baby dinosaur jumps too */ // the TV may pass on one press twice, once as the controller and once as the remote
+    if (level.feed(palm)) { G.grab = 0.35; G.target = null; return; }
     if (by === 'pointer' && G.mode === 'collect') { const c = nearest(); if (c && !high(c)) { grabCoin(c); return; } }
     if (spring.t < 0) { spring.t = 0; spring.got = false; spring.long = LONG; spring.kind = (spring.kind + 1) % 4; sound.hop(); act.count('jump'); }
   }
@@ -266,7 +275,7 @@ async function start() {
   const pause = (on) => { if (on === !!G.paused || (on && (busy || builder.S.on || G.mode === 'title' || G.stage === 'end'))) return; G.paused = on; document.body.classList.toggle('paused', on); if (on) { hush(); keys.l = keys.r = 0; } else { ptr.seen = false; if (document.activeElement) document.activeElement.blur(); } sound.click(); };
   $('onward').onclick = () => pause(false); $('home3').onclick = () => choose('title'); $('halt').onclick = () => pause(true); $('me3').onclick = $('me').onclick;
   addEventListener('keydown', (e) => { // arrow buttons work too, as a backup
-    const d = DIRS[e.key]; if (e.key === 'Enter' && !menus() && !(document.activeElement && document.activeElement.closest('button')) && !e.repeat) { e.preventDefault(); if (!level.press(false)) tap('key'); return; } if (!d) return;
+    if (echo()) { e.preventDefault(); return; } const d = DIRS[e.key]; if (e.key === 'Enter' && !menus() && !(document.activeElement && document.activeElement.closest('button')) && !e.repeat) { e.preventDefault(); if (!level.press(false)) tap('key'); return; } if (!d) return;
     if (d[1] > 0 && !menus() && !e.repeat && !(stick.on && abs(stick.y) > 0.3)) askTurn(); e.preventDefault(); if (menus()) { using = 'pad'; if (!e.repeat) nav(...d); return; } if (!d[0]) return; if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
   });
   function nav(dx, dy) { // the nearest button in that direction
@@ -277,24 +286,38 @@ async function start() {
 
   // ---------- a game controller, if there is one: one stick, one button ----------
   // In the menus a ring shows what's chosen. It appears when someone uses the controller, and goes when the remote moves.
-  const stick = { x: 0, y: 0, tilt: 0, on: false, down: false, side: 0, wait: 0, back: false, again: 0, pad: null, pull: 0 }; // pad: which controller steers, when there are two of them. pull: how long the stick has been held back
+  const stick = { x: 0, y: 0, tilt: 0, on: false, down: false, side: 0, wait: 0, back: false, again: 0, lead: null, gone: 0, two: false, at: -1e9, pull: 0 }; // lead: which controller steers, when there are two of them. pull: how long the stick has been held back
   const chosen = () => { const b = document.activeElement && document.activeElement.closest('button'); return b && b.offsetWidth && getComputedStyle(b).visibility !== 'hidden' ? b : null; };
   let lit = false; const ring = () => { const on = using === 'pad' && menus(); if (on !== lit) { lit = on; document.documentElement.classList.toggle('steer', on); } if (on && !busy && !chosen()) { const b = builder.S.on ? $('shelf').firstChild : G.paused ? $('onward') : G.stage === 'end' ? $('next') : $('drive'); if (b) b.focus({ focusVisible: true }); } };
   function readPad(dt) {
-    ring(); if ((stick.wait -= dt) > 0) return; let p = null, x = 0, y = 0, down = false, back = false, drv = false; // drv: the one who steers is pressing
+    ring(); if ((stick.wait -= dt) > 0) return; const l = [], play = G.mode !== 'title' && !builder.S.on; let x = 0, y = 0, down = false, back = false;
     try { for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && q.axes.length > 1 && q.buttons.length) {
       const b = (i) => !!(q.buttons[i] && q.buttons[i].pressed), u = (b(15) ? 1 : 0) - (b(14) ? 1 : 0) || q.axes[0], v = (b(13) ? 1 : 0) - (b(12) ? 1 : 0) || q.axes[1]; // the cross pad counts as the stick
-      p = q; const pair = G.mode === 'both' && !menus(); if (pair && stick.pad === null && (abs(u) > 0.5 || abs(v) > 0.5)) stick.pad = q.index; if (!pair || stick.pad === null || stick.pad === q.index) { if (abs(u) > abs(x)) x = u; if (abs(v) > abs(y)) y = v; } /* two players, two controllers: the first to move its stick drives */ { const push = b(0) || b(1) || b(2) || b(3); if (pair && saved.robot && stick.pad === q.index) drv = drv || push; else down = down || push; } back = back || b(8) || b(9) || b(16) || b(17) || (b(4) && b(5)); /* any of the small buttons in the middle, or both shoulder buttons */ } } catch (e) { p = null; }
-    if (!!p !== stick.on) { stick.on = !!p; document.documentElement.classList.toggle('pad', stick.on); tip(); } if (!p) { stick.wait = 0.5; stick.x = stick.y = 0; stick.pad = null; return; } stick.y = y;
-    const was = using === 'pad'; if (down || drv || back || abs(x) > 0.5 || abs(y) > 0.5) using = 'pad';
+      l.push({ q, i: q.index, x: u, y: v, push: b(0) || b(1) || b(2) || b(3), back: b(8) || b(9) || b(16) || b(17) || (b(4) && b(5)) }); /* back: any of the small buttons in the middle, or both shoulder buttons */
+    } } catch (e) { l.length = 0; }
+    if (!!l.length !== stick.on) { stick.on = !!l.length; document.documentElement.classList.toggle('pad', stick.on); tip(); if (G.mode === 'title') pal.fresh(stick.on); } if (l.length > 1 !== stick.two) { stick.two = l.length > 1; document.documentElement.classList.toggle('duo', stick.two); }
+    // Two controllers: whoever starts the game drives, and the other one is the baby dinosaur. (If the driver's controller goes flat, the other one takes over after a while)
+    if (stick.lead !== null && !l.some((q) => q.i === stick.lead)) { if ((stick.gone += dt) > 15) { stick.lead = pal.pad = null; pal.player = false; } } else stick.gone = 0;
+    for (const q of l) { const used = q.push || abs(q.x) > 0.5 || abs(q.y) > 0.5; if (used) stick.at = performance.now(); if (play ? stick.lead === null && used && q.i !== pal.pad : q.push) stick.lead = q.i; }
+    let small = null; for (const q of l) { if (play && stick.lead !== null && q.i !== stick.lead && (l.length > 1 || q.i === pal.pad)) { small = small || q; continue; } if (abs(q.x) > abs(x)) x = q.x; if (abs(q.y) > abs(y)) y = q.y; down = down || q.push; back = back || q.back; }
+    second(small); if (!l.length) { stick.wait = 0.5; stick.x = stick.y = 0; return; } stick.y = y;
+    const was = using === 'pad'; if (down || back || abs(x) > 0.5 || abs(y) > 0.5) using = 'pad';
     stick.x = abs(x) < 0.15 ? 0 : (x - 0.15 * Math.sign(x)) / 0.85; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0;
     let move = (side || v) && (side !== stick.side || v !== stick.tilt); if (move) stick.again = 0.45; else if ((side || v) && menus() && (stick.again -= dt) <= 0) { stick.again = 0.17; move = true; } // hold it over to keep going
     if (move) { if (menus()) { if (was && chosen()) nav(side, v); } else if (side && G.stage !== 'go') level.pick(side); } stick.side = side; stick.tilt = v;
     if (y > 0.5 && y > abs(x) * 0.85 && !menus()) { const was = stick.pull; stick.pull += dt; if (was < 0.13 && stick.pull >= 0.13) askTurn(); } else if (y < 0.35) stick.pull = 0; // pull it back for a moment. It needn't be straight, or all the way: small thumbs
-    if (down && !stick.down) { sound.wake(); if (menus()) { const b = chosen(); if (b && lit) b.click(); } else if (!level.press(false)) tap('pad'); } if (drv && !stick.drv) { sound.wake(); if (!level.press(false)) tap('driver'); } stick.drv = drv; stick.down = down; // the first press only shows the ring
+    if (down && !stick.down) { sound.wake(); if (menus()) { const b = chosen(); if (b && lit) b.click(); } else if (!level.press(false)) tap('pad'); } stick.down = down; // the first press only shows the ring
     if (back && !stick.back) { if (builder.S.on) $('done').click(); else if (G.stage === 'end') choose('title'); else pause(!G.paused); } stick.back = back; // pause, and carry on
     ring();
   }
+  // The second controller is for small hands: either stick runs the baby dinosaur about, every button makes it jump, and none of them can stop the game
+  let joined = false, held = 0; function second(p) {
+    if (!p) { pal.x = pal.y = 0; held = 0; return; } const [x, y] = [0, 1].map((i) => { const a = i ? p.y : p.x, b = p.q.axes[i + 2] || 0, v = abs(b) > abs(a) ? b : a; return abs(v) < 0.18 ? 0 : clamp(v * 1.15, -1, 1); });
+    let now = 0, fresh = 0; p.q.buttons.forEach((b, i) => { if (i > 11 && i < 16) return; if (b && (b.pressed || b.value > 0.4)) { now |= 1 << i; if (!(held & 1 << i)) fresh = 1; } }); held = now; if (G.paused || busy) { pal.x = pal.y = 0; return; }
+    pal.x = x; pal.y = y; if (!fresh && abs(x) < 0.5 && abs(y) < 0.5) return; sound.wake(); pal.pad = p.i; const old = pal.on; if (!old && G.stage !== 'go') return; pal.player = true; if (!old) { joined = true; treats(G.run + 45); pal.join(); } else pal.press = min(2, pal.press + fresh);
+  }
+  const echo = () => stick.two && G.mode !== 'title' && !builder.S.on && performance.now() - stick.at < 1500; // some TVs pass a controller on as arrow keys too, and then the second one would steer the ute
+  $('swap').onclick = () => { const l = [...navigator.getGamepads()].filter((q) => q && q.connected && q.index !== stick.lead); if (l.length) { pal.pad = stick.lead; stick.lead = l[0].index; if (pal.on) pal.player = true; } pause(false); }; // the driver and the baby dinosaur change places
   addEventListener('keyup', (e) => { if (e.key === 'ArrowLeft') keys.l = 0; if (e.key === 'ArrowRight') keys.r = 0; });
   addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -344,7 +367,7 @@ async function start() {
   const level = buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, farmShadow, blob, G, ptr, camera, act });
 
   // ---------- one tick of the game ----------
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e3 = new THREE.Euler(), p3 = V(), s3 = V(), hand = V(), dir = V(), DOWN = V(0, -1, 0), look = V(), camAt = V(), camLook = V(), at = V();
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), e3 = new THREE.Euler(), p3 = V(), s3 = V(), palm = V(), dir = V(), DOWN = V(0, -1, 0), look = V(), camAt = V(), camLook = V(), at = V();
   const put = (mesh, i, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) => { mesh.setMatrixAt(i, m4.compose(p3.set(x, y, z), q.setFromEuler(e3.set(rx, ry, rz)), s3.set(sx, sy, sz))); };
   // Into the treasure chest: up on its back wheels, over the edge nose first, stuck halfway with a wriggle, then in it plops. Always its real size
   const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -398,7 +421,6 @@ async function start() {
     if (now(STANDS)) { sound.beep(); B.quake = 0.5; } if (now(STANDS + 0.55)) { act.party(1e3); sound.hooray(); ute.getWorldPosition(at); act.burst(at.setY(at.y + 5).clone(), 40, 8); }
   }
   let shiver = 0; // how hard the ute shakes while it's being wound up
-  const FOLLOW = 0.5; // how much the camera slides across with the ute
 
   function step(dt) {
     G.time += dt; shared.uTime.value = G.time; readPad(dt); stepBot(dt);
@@ -411,8 +433,8 @@ async function start() {
     // where should the ute be across the road?
     let want = 1.2 * sin(G.time * 0.5), push = null; // push: how hard the stick is held over
     if (steering) {
-      if (G.mode === 'drive' && (keys.l || keys.r) && G.stage === 'go') { ptr.x = clamp(ptr.x + (keys.r - keys.l) * dt * 1.4, -0.75, 0.75); ptr.seen = ptr.steer = true; }
-      if (stick.x) { push = G.f * Math.sign(stick.x) * Math.pow(abs(stick.x), 1.4); want = G.o + push * 3; ptr.steer = false; } else if (G.mode === 'drive' && ptr.seen && ptr.steer !== false) want = G.f * ptr.x * camera.aspect * 0.4245 * 10.5 / (1 - FOLLOW); else { want = stick.on ? G.o : 0; if (stick.on) push = 0; } // ends up under the pointer
+      if ((keys.l || keys.r) && G.stage === 'go') { ptr.x = clamp(ptr.x + (keys.r - keys.l) * dt * 1.4, -0.75, 0.75); ptr.seen = ptr.steer = true; }
+      if (stick.x) { push = G.f * Math.sign(stick.x) * Math.pow(abs(stick.x), 1.4); want = G.o + push * 3; ptr.steer = false; } else if (ptr.seen && ptr.steer !== false) want = G.f * ptr.x * camera.aspect * 0.4245 * 10.5 / (1 - FOLLOW); else { want = stick.on ? G.o : 0; if (stick.on) push = 0; } // ends up under the pointer
       want = clamp(want, -level.edge(-1), level.edge(1));
     }
     const mine = want; if (playing) want = level.drift(want); const free = steering && G.stage === 'go' && want === mine;
@@ -453,7 +475,7 @@ async function start() {
 
     // ---------- the collector looks at, reaches for and grabs coins ----------
     let aim = G.grab > 0 && G.target ? G.target : null, bestA = 1e9;
-    if (!aim) if (playing) for (const c of coins) { const d = ahead(c); if (!c.gone && ours(c) && c.fly < 0 && c.pay < 0 && c.drop >= 1 && d > -2 && d < 26 && d < bestA) { bestA = d; aim = c; } }
+    if (!aim) if (playing) for (const c of coins) { const d = ahead(c); if (!c.gone && !c.low && ours(c) && c.fly < 0 && c.pay < 0 && c.drop >= 1 && d > -2 && d < 26 && d < bestA) { bestA = d; aim = c; } }
     G.grab = max(0, G.grab - dt); G.party = max(0, G.party - dt);
     ute.updateMatrixWorld();
     let ang = 0.35 * sin(t * 0.6), up = 0, reach = 0, sideArm = 0;
@@ -484,7 +506,7 @@ async function start() {
       else dir.set(s * 0.85, -0.75 + 0.08 * sin(t * 5), 0.15);
       q2.setFromUnitVectors(DOWN, dir.normalize()); a.quaternion.slerp(q2, ease(snap ? 26 : 9, dt));
     });
-    arms[1].updateWorldMatrix(true, false); hand.set(0, -0.55, 0).applyMatrix4(arms[1].matrixWorld);
+    arms[1].updateWorldMatrix(true, false); palm.set(0, -0.55, 0).applyMatrix4(arms[1].matrixWorld);
 
     // ---------- coins ----------
     hover = G.mode === 'collect' && ptr.seen && G.stage === 'go' ? nearest() : null;
@@ -498,17 +520,17 @@ async function start() {
         c.wait -= dt; if (c.wait < 0) c.drop = min(1, c.drop + dt / 0.75); const k = c.drop; cx = mix(c.from.x, cx, k); cz = mix(c.from.z, cz, k); cy = mix(c.from.y, c.y, k) + sin(k * PI) * 3; sz = c.wait < 0 ? min(1, k * 8) : 0; spin = k * 12;
       } else if (c.fly < 0) {
         const reach = spring.t >= 0 && G.stage === 'go';
-        const side = abs(cx - x); if (high(c) ? reach && abs(d) < 3.2 && side < 4.2 : steering && G.stage === 'go' && abs(d - 0.6) < 2.3 && side < 2.7 + 1.3 * B.k) grabCoin(c, true);
+        const side = abs(cx - x); if (pal.takes(c, cx, cs, cy)) grabCoin(c, true, 1); else if (c.low) { /* only the baby dinosaur can pop these */ } else if (high(c) ? reach && abs(d) < 3.2 && side < 4.2 : steering && G.stage === 'go' && abs(d - 0.6) < 2.3 && side < 2.7 + 1.3 * B.k) grabCoin(c, true);
         else if (reach && G.mode === 'collect' && !high(c) && ours(c) && !spring.got && d > -3 && d < 10) { spring.got = true; grabCoin(c); } // no need to point: a jump catches the next one
         c.big += ((c === hover ? 1.4 : G.mode === 'collect' ? 1.12 : 1) - c.big) * ease(14, dt);
         sz = G.mode === 'title' ? 0 : c.big * clamp((95 - abs(d)) / 15, 0, 1); // no coins on the start screen
       }
       if (c.fly >= 0) {
-        const far = c.from.distanceTo(hand); c.dur = c.dur && c.fly > 0 ? c.dur : clamp(far * 0.018, 0.2, 0.5);
+        const hand = c.by ? pal.mouth : palm, far = c.from.distanceTo(hand); c.dur = c.dur && c.fly > 0 ? c.dur : c.by && !c.dur ? 0.13 : clamp(far * 0.018, 0.2, 0.5);
         c.fly += dt / c.dur; const k = min(1, c.fly), kk = k * k * (3 - 2 * k);
-        cx = mix(c.from.x, hand.x, kk); cy = mix(c.from.y, hand.y + 0.35, kk) + sin(k * PI) * 0.8; cz = mix(c.from.z, hand.z, kk); sz = mix(c.big, 0.55, kk); spin = k * 9;
-        G.grab = max(G.grab, 0.1); G.target = c;
-        if (c.fly >= 1) { c.fly = -1; c.dur = 0; banked(c, hand); sz = 0; }
+        cx = mix(c.from.x, hand.x, kk); cy = mix(c.from.y, hand.y + (c.by ? 0 : 0.35), kk) + sin(k * PI) * (c.by ? 0.3 : 0.8); cz = mix(c.from.z, hand.z, kk); sz = mix(c.big, 0.55, kk); spin = k * 9;
+        if (!c.by) { G.grab = max(G.grab, 0.1); G.target = c; }
+        if (c.fly >= 1) { c.fly = -1; c.dur = 0; if (c.by) pal.ate(); banked(c, hand); sz = 0; }
       }
       if (d < 0 && sz > 0) sz *= clamp((hypot(camera.position.x - cx, camera.position.y - cy, camera.position.z - cz) - 1.6) / 3, 0, 1); // so one going right past the camera never fills the whole picture
       const lean = 0.22 * sin(c.i * 2.3), tall = 1 + 0.045 * sin(c.i * 3.7); // no two coins sit quite the same
@@ -516,6 +538,8 @@ async function start() {
       const k = cy / LIGHT[1]; put(coinShade, i, cx - LIGHT[0] * k, 0, cz - LIGHT[2] * k, 1.5 * sz, 1, 1.15 * sz);
     });
     loonMesh.forEach((m, i) => { m.count = loons[i]; m.instanceMatrix.needsUpdate = true; }); coinShade.count = shown; coinMesh.count = close; coinFar.count = distant; coinFar.instanceMatrix.needsUpdate = coinMesh.instanceMatrix.needsUpdate = coinShade.instanceMatrix.needsUpdate = true;
+
+    pal.step(dt, t);
 
     // ---------- dust, only on the dirt road ----------
     G.puffT -= dt;
@@ -562,7 +586,7 @@ async function start() {
     camera.lookAt(look); camera.updateMatrixWorld();
     const h = $('hint'), tell = playing && level.hint(at); if (tell) { at.y += lift(at.x, at.z, camera.position); at.project(camera); h.style.transform = `translate(${((at.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - at.y) / 2 * innerHeight).toFixed(1)}px)`; } if (tell !== h.on) { h.on = tell; h.style.display = tell ? 'block' : 'none'; }
     // the picture of a hand on a button: when a creature is hungry, and for the first few things to jump for
-    const job = G.mode === 'collect' || G.mode === 'both', press = (G.mode === 'drive' && saved.robot === 1 && canStand()) || playing && job && G.stage === 'go' && G.f > 0 && !turning && spring.t < 0 && (level.hungry || ((G.tally.high || 0) < 5 && coins.some((c) => !c.gone && high(c) && c.fly < 0 && ahead(c) > -1 && ahead(c) < 9 && ours(c) && abs(coinX(c) - x) < 4.2))), tapAt = $('tap');
+    const job = G.mode === 'collect', press = (steering && saved.robot === 1 && canStand()) || playing && job && G.stage === 'go' && G.f > 0 && !turning && spring.t < 0 && (level.hungry || ((G.tally.high || 0) < 5 && coins.some((c) => !c.gone && high(c) && c.fly < 0 && ahead(c) > -1 && ahead(c) < 9 && ours(c) && abs(coinX(c) - x) < 4.2))), tapAt = $('tap');
     if (press) { act.mateHead(at); at.y += lift(at.x, at.z, camera.position); at.project(camera); tapAt.style.transform = `translate(${((at.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - at.y) / 2 * innerHeight).toFixed(1)}px)`; } if (press !== tapAt.on) { tapAt.on = press; tapAt.className = press ? 'on' : ''; }
     const ready = steering && canStand(); if (ready !== B.shown) { B.shown = ready; document.body.classList.toggle('botready', ready); } const able = playing && G.stage === 'go' && G.run < END - 58 && !level.cutting && !level.tied && (G.f < 0 || turning || (G.run > 14 && missed())); if (able !== G.able) { G.able = able; document.body.classList.toggle('turnable', able); }
     land.update(G.s, camera.position, t, !playing, G.back); weather.step(dt);
@@ -573,7 +597,7 @@ async function start() {
   // Once the graphics chip has the scenery, the game's own copy of it can go: that's half the memory. (If the chip ever loses it, say because the TV slept, start again)
   const drop = function () { this.array = null; }; for (const l of lands) l.root.traverse((m) => { if (m.geometry && m.geometry.boundingSphere) for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) a.onUpload(drop); });
   canvas.addEventListener('webglcontextlost', () => location.reload());
-  for (const l of lands) l.showAll(true); mount(true); ride.colour([24, 154, 148]); gift.visible = true; toys.show(TOYS.map((q) => q.id)); step(0.016); halves.forEach((h) => { h.g.visible = true; }); rideShade.visible = botShade.visible = bot.root.visible = flyKey.visible = tailKey.visible = gift.visible = wool.visible = true; level.showAll(true); weather.showAll(true); for (const m of [coinMesh, coinFar, coinShade, ...loonMesh, dustMesh, goldMesh, dropMesh]) m.count = 1; renderer.compile(scene, camera); renderer.render(scene, camera); opened(0); builder.step(0.016); ute.visible = true; renderer.compile(builder.scene, builder.camera); builder.paint(); builder.close(); easel.dispose(); easel = null; weather.showAll(false); botShade.visible = bot.root.visible = flyKey.visible = tailKey.visible = false; G.riding = saved.ride === 0; mount(G.riding); gift.visible = wool.visible = false; dress(); purse(0); setCount(0, true); step(0.016); for (const l of lands) l.showAll(false); level.showAll(false); settle(saved.place); G.camYaw = roadSlope(G.s); level.fresh(); weather.force('sun'); step(0.016); // warm everything up so nothing hitches later
+  for (const l of lands) l.showAll(true); mount(true); ride.colour([24, 154, 148]); gift.visible = true; toys.show(TOYS.map((q) => q.id)); step(0.016); halves.forEach((h) => { h.g.visible = true; }); rideShade.visible = botShade.visible = bot.root.visible = flyKey.visible = tailKey.visible = gift.visible = wool.visible = true; pal.showAll(true); level.showAll(true); weather.showAll(true); for (const m of [coinMesh, coinFar, coinShade, ...loonMesh, dustMesh, goldMesh, dropMesh]) m.count = 1; renderer.compile(scene, camera); renderer.render(scene, camera); opened(0); builder.step(0.016); ute.visible = true; renderer.compile(builder.scene, builder.camera); builder.paint(); builder.close(); easel.dispose(); easel = null; weather.showAll(false); botShade.visible = bot.root.visible = flyKey.visible = tailKey.visible = false; pal.showAll(false); G.riding = saved.ride === 0; mount(G.riding); gift.visible = wool.visible = false; dress(); purse(0); setCount(0, true); step(0.016); for (const l of lands) l.showAll(false); level.showAll(false); settle(saved.place); G.camYaw = roadSlope(G.s); level.fresh(); weather.force('sun'); step(0.016); // warm everything up so nothing hitches later
   document.body.className = 'title'; $('loading').remove();
   let last = performance.now(), spent = 0;
   if (!window.ASSETS) fetch(asset('people.bin')).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => { closeUp = makeKit(unpack(b)); builder.redress(); }).catch(() => { /* the lighter models still work */ });
@@ -585,7 +609,7 @@ async function start() {
   requestAnimationFrame(frame);
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chrome = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
   machine = `${chrome ? 'Chromium ' + chrome[1] : 'browser ?'} · ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?'} · ${innerWidth}×${innerHeight}`; about();
-  window.__game = { bot, B, canStand, noRoom, standUp, foldUp, robotPress, tailKey, flyKey, fork, gap, mid, laneX, hillAt, split, wool, coinX, layCoins, heave, ute, roadX, settle, lands, mount, ride, toys, spring, tap, turnRound, grabCoin, coinS, ahead, full, gift, about, get riding() { return riding; }, G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
+  window.__game = { bot, B, canStand, noRoom, standUp, foldUp, robotPress, tailKey, flyKey, fork, gap, mid, laneX, hillAt, split, wool, coinX, layCoins, heave, ute, roadX, settle, lands, mount, ride, pal, treats, toys, spring, tap, turnRound, grabCoin, coinS, ahead, full, gift, about, get riding() { return riding; }, G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
 
   // TVs hang on to old copies, so check whether a newer one has been published
   if (!window.ASSETS) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ version }) => {

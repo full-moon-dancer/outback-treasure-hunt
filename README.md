@@ -8,6 +8,8 @@ Every twenty coins, the jar bursts into a present that decorates the ute, and st
 
 The four small pictures on the start screen go straight to any of the places.
 
+With a second controller, somebody else can play a red baby dinosaur that hatches out of a spotty egg and runs along beside the ute. The stick runs it about, and every button is a jump. It eats coins and pops low balloons, all for the same jar, and it can't get lost, left behind or beaten. Together starts with the baby dinosaur already there, and in the other games it drops in when somebody presses a button on the second controller. Whoever starts the game drives, the pause screen has a button for changing places, and if nobody holds the second controller the baby dinosaur plays by itself.
+
 A golden key jumps out of the farm's treasure chest and winds up the ute, which unfolds into a robot: the cab is its chest, with the driver still inside, the tray splits into its legs, and the wheels become roller skates. From then on, whoever steers can press the button to make the ute stand up, and press again to make it leap. It skates for a while, leaps rivers by itself, folds back into a ute, and is wound up again as they drive.
 
 At each treasure chest there are two buttons: Next dives through the chest to the next place, with the presents still on the ute, and Again starts the same place over. The last chest leads back round to the first place.
