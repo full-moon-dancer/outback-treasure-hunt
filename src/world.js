@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue, MURK } from './clay.js';
 import { SHADOWS, LIGHT } from './baked.js';
+import { BEND3, fork, gap } from './hills.js';
 
 export const LOOP = 480, CHUNK = 60, ROAD = 4.7;
 // Places along the loop that must stay clear of trees and rocks
@@ -9,22 +10,23 @@ export const RIVER = 450, RIVER_HALF = 8, DINO = 205, SHOP = 275, CHEST = 160;
 const reserved = (s, o) => { s = ((s % LOOP) + LOOP) % LOOP; return Math.abs(s - RIVER) < 17 || (Math.abs(s - DINO) < 17 && Math.abs(o) < 24) || (Math.abs(s - SHOP) < 14 && o > 2 && o < 15) || (Math.abs(s - CHEST) < 14 && Math.abs(o) < 9); };
 const W = Math.PI * 2 / LOOP;
 // each place has its own bends: two waves, [how wide, how many in a loop, where they start]
-const BENDS = [[[15, 1, 0], [6, 3, 1]], [[9, 2, 0.6], [4.5, 3, 2.4]], [[12, 2, 0.5236], [4, 5, 0.5236]]]; let [P, N] = BENDS[0];
+const BENDS = [[[15, 1, 0], [6, 3, 1]], [[9, 2, 0.6], [4.5, 3, 2.4]], [[12, 2, 0.5236], [4, 5, 0.5236]], BEND3]; let [P, N] = BENDS[0];
 export const bends = (place) => { [P, N] = BENDS[place]; };
-export const roadX = (s) => P[0] * Math.sin(P[1] * W * s + P[2]) + N[0] * Math.sin(N[1] * W * s + N[2]);
-export const roadSlope = (s) => P[0] * P[1] * W * Math.cos(P[1] * W * s + P[2]) + N[0] * N[1] * W * Math.cos(N[1] * W * s + N[2]);
+export const roadX = (s) => P[0] * Math.sin(P[1] * W * s + P[2]) + N[0] * Math.sin(N[1] * W * s + N[2]) + (fork.m ? fork.m * gap(s + fork.shift) : 0); // (on the farm the road splits in two: this is the one they're on)
+export const roadSlope = (s) => P[0] * P[1] * W * Math.cos(P[1] * W * s + P[2]) + N[0] * N[1] * W * Math.cos(N[1] * W * s + N[2]) + (fork.m ? fork.m * (gap(s + fork.shift + 0.5) - gap(s + fork.shift - 0.5)) : 0);
 
 export const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 export const wobble = (s, k) => 0.22 * Math.sin(W * 17 * s + k) + 0.14 * Math.sin(W * 41 * s + k * 2.3) + 0.075 * Math.sin(W * 97 * s + k * 5.1);
 export const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const SAND = hex('#ff9d5c'), DIRT = hex('#c45f40'), RUT = hex('#ad4f36'), LIP = hex('#db7a50'), DESERT = [SAND, DIRT, RUT, LIP];
 
-export function groundChunk(k, rows, [SAND, DIRT, RUT, LIP] = DESERT, wet = true, wide = [75, 52, 32, 14]) { // wet: with a river across it. wide: where the ground is joined up, out to the sides
-  // The road is a slab of red clay rolled out on the orange, with a fat rounded edge and two ruts pressed into it.
-  // columns across it: [offset, height, slope, colour, wobbles with the edge?, is it a rut?]
-  const cols = [...wide.map((w) => [-w, 0, 0, SAND]), [-ROAD - 0.16, 0, 0.15, SAND, 1], [-ROAD - 0.03, 0.02, 1.1, SAND, 1], [-ROAD, 0.05, 1.5, LIP, 1], [-ROAD + 0.14, 0.13, 0.55, LIP, 1], [-ROAD + 0.36, 0.15, -0.1, DIRT, 1], [-ROAD + 0.68, 0.07, -0.32, DIRT, 1], [-ROAD + 1.15, 0, -0.04, DIRT, 1],
-    [-1.62, 0.02, 0.1, DIRT], [-1.42, 0.02, -0.55, DIRT, 0, 0.3], [-1.28, 0, -0.2, RUT, 0, 1], [-0.68, 0, 0.2, RUT, 0, 1], [-0.54, 0.02, 0.55, DIRT, 0, 0.3], [-0.34, 0.02, -0.1, DIRT], [0.34, 0.02, 0.1, DIRT], [0.54, 0.02, -0.55, DIRT, 0, 0.3], [0.68, 0, -0.2, RUT, 0, 1], [1.28, 0, 0.2, RUT, 0, 1], [1.42, 0.02, 0.55, DIRT, 0, 0.3], [1.62, 0.02, -0.1, DIRT],
-    [ROAD - 1.15, 0, 0.04, DIRT, 2], [ROAD - 0.68, 0.07, 0.32, DIRT, 2], [ROAD - 0.36, 0.15, 0.1, DIRT, 2], [ROAD - 0.14, 0.13, -0.55, LIP, 2], [ROAD, 0.05, -1.5, LIP, 2], [ROAD + 0.03, 0.02, -1.1, SAND, 2], [ROAD + 0.16, 0, -0.15, SAND, 2], ...wide.slice().reverse().map((w) => [w, 0, 0, SAND])];
+// The road is a slab of red clay rolled out on the orange, with a fat rounded edge and two ruts pressed into it.
+// columns across it: [offset, height, slope, colour, wobbles with the edge?, is it a rut?]
+export const roadCols = ([SAND, DIRT, RUT, LIP]) => [[-ROAD - 0.16, 0, 0.15, SAND, 1], [-ROAD - 0.03, 0.02, 1.1, SAND, 1], [-ROAD, 0.05, 1.5, LIP, 1], [-ROAD + 0.14, 0.13, 0.55, LIP, 1], [-ROAD + 0.36, 0.15, -0.1, DIRT, 1], [-ROAD + 0.68, 0.07, -0.32, DIRT, 1], [-ROAD + 1.15, 0, -0.04, DIRT, 1],
+  [-1.62, 0.02, 0.1, DIRT], [-1.42, 0.02, -0.55, DIRT, 0, 0.3], [-1.28, 0, -0.2, RUT, 0, 1], [-0.68, 0, 0.2, RUT, 0, 1], [-0.54, 0.02, 0.55, DIRT, 0, 0.3], [-0.34, 0.02, -0.1, DIRT], [0.34, 0.02, 0.1, DIRT], [0.54, 0.02, -0.55, DIRT, 0, 0.3], [0.68, 0, -0.2, RUT, 0, 1], [1.28, 0, 0.2, RUT, 0, 1], [1.42, 0.02, 0.55, DIRT, 0, 0.3], [1.62, 0.02, -0.1, DIRT],
+  [ROAD - 1.15, 0, 0.04, DIRT, 2], [ROAD - 0.68, 0.07, 0.32, DIRT, 2], [ROAD - 0.36, 0.15, 0.1, DIRT, 2], [ROAD - 0.14, 0.13, -0.55, LIP, 2], [ROAD, 0.05, -1.5, LIP, 2], [ROAD + 0.03, 0.02, -1.1, SAND, 2], [ROAD + 0.16, 0, -0.15, SAND, 2]];
+export function groundChunk(k, rows, colours = DESERT, wet = true, wide = [75, 52, 32, 14]) { // wet: with a river across it. wide: where the ground is joined up, out to the sides
+  const SAND = colours[0], cols = [...wide.map((w) => [-w, 0, 0, SAND]), ...roadCols(colours), ...wide.slice().reverse().map((w) => [w, 0, 0, SAND])];
   const n = (rows + 1) * cols.length, pos = new Float32Array(n * 3), nrm = new Int8Array(n * 4), col = new Uint8Array(n * 4), idx = [];
   let v = 0;
   for (let r = 0; r <= rows; r++) for (let c = 0; c < cols.length; c++, v++) {

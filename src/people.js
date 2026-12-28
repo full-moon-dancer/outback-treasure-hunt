@@ -48,6 +48,7 @@ const code = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
 const shadeOf = (h, k) => rgb(h).map((v) => Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k));
 
 export function makeKit(M) { // hands out models, with some of their clay swapped for other colours
+  for (const k in M) if (k.startsWith('hat')) { const m = M[k]; if (!m.lit) { m.lit = true; for (let i = 3; i < m.col.length; i += 4) { m.col[i] = Math.max(m.col[i], 118); m.nrm[i] = Math.sign(m.nrm[i] || 1) * Math.max(Math.abs(m.nrm[i]), 34); } } } // some light gets inside a hat, so it's never black in there
   const base = {}, cache = new Map(), g0 = (n) => base[n] || (base[n] = geometry(M[n])), below = {}, N = 56, W = 0.76, cell = (v) => Math.floor((v / W + 1) * N / 2);
   const underside = (hat) => { // how low each bit of a hat comes down, looking up at it from underneath
     if (below[hat]) return below[hat]; const { pos, idx } = M[hat], f = below[hat] = new Float32Array(N * N).fill(9);

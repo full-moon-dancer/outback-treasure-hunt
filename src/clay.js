@@ -1,6 +1,7 @@
 // Loads the baked models and gives everything its clay look.
 import * as THREE from 'three';
 import { LIGHT } from './baked.js';
+import { HILLS, hillAt } from './hills.js';
 
 const lin = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255); return new THREE.Vector3(c[0] * c[0], c[1] * c[1], c[2] * c[2]); };
 export { lin };
@@ -14,6 +15,9 @@ export const PLACES = [
   { sky: [V3(0.985, 0.800, 0.765), V3(0.955, 0.795, 0.800), V3(0.825, 0.790, 0.860), V3(0.555, 0.745, 0.900), V3(0.360, 0.665, 0.880), V3(1.0, 0.945, 0.84)], light: { uSunC: V3(1.10, 0.97, 0.80), uSkyC: V3(0.44, 0.47, 0.60), uGndC: V3(0.30, 0.34, 0.17), uRimC: V3(0.95, 0.66, 0.46), uFogC: lin('#f3cbbd') }, dust: [0.50, 0.25, 0.12] },
   // the jungle: a moonlit evening, deep violet blended down into pink
   { sky: [V3(0.975, 0.620, 0.660), V3(0.830, 0.525, 0.730), V3(0.560, 0.415, 0.760), V3(0.340, 0.335, 0.690), V3(0.185, 0.215, 0.530), V3(0.900, 0.700, 0.860)], light: { uSunC: V3(1.00, 0.93, 0.98), uSkyC: V3(0.46, 0.46, 0.76), uGndC: V3(0.27, 0.27, 0.34), uRimC: V3(0.85, 0.66, 1.0), uFogC: lin('#c08fc4') }, mist: lin('#d3bfdb'), dust: [0.42, 0.21, 0.17] },
+  // the sheep farm: a fresh, clear morning in the hills. snow: the sky on a snowy day
+  { sky: [V3(0.975, 0.930, 0.815), V3(0.900, 0.915, 0.870), V3(0.745, 0.865, 0.920), V3(0.455, 0.725, 0.925), V3(0.255, 0.590, 0.880), V3(1.0, 0.965, 0.84)], light: { uSunC: V3(1.13, 1.02, 0.82), uSkyC: V3(0.43, 0.50, 0.62), uGndC: V3(0.31, 0.36, 0.18), uRimC: V3(0.95, 0.80, 0.54), uFogC: lin('#dfe5d6') }, dust: [0.56, 0.33, 0.16], dusk: [0.36, 0.26, 0.34],
+    snow: [V3(0.930, 0.925, 0.945), V3(0.890, 0.905, 0.940), V3(0.825, 0.865, 0.930), V3(0.690, 0.775, 0.890), V3(0.560, 0.675, 0.840), V3(0.985, 0.960, 0.945)] },
 ];
 
 export const shared = {
@@ -24,11 +28,14 @@ export const shared = {
   uDent: { value: null }, // thumb dents, see makeDentTexture
   uBend: { value: 0 }, // how much the land curves away, see BEND
   uHeave: { value: new THREE.Vector4() }, // land that rises and falls: how high, how far along the wave, how fast it drops off to the sides, and a wind that bends whatever stands on it
+  uHills: { value: new THREE.Vector2() }, // the farm's hills, see hills.js
+  uSnow: { value: 0 }, // 1 on a snowy day at the farm: everything that faces the sky turns white
   uSoft: { value: null }, // the same, small and blurred: brush marks for the sky
   uTime: { value: 0 },
   uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
   uFlash: { value: 0 }, // lightning lighting up the sky
   uShade: { value: 1 }, // how strong shadows are
+  uDusk: { value: V3(0.36, 0.15, 0.27) }, // and their colour
   uMoon: { value: 0 }, // a soft glow round the moon, painted on the sky behind it
   uWet: { value: 0 }, // wet clay shines
   uMist: { value: 0 }, // 1 on a foggy day: see MIST
@@ -96,9 +103,30 @@ export const MURK = 44, MIST = `uniform float uMist; float murk(float d) { retur
 // Everything that stands on it is lifted by the same sum here, so nothing else in the game needs to know, apart from the camera, which asks heave()
 export const WAVE = 6 * 2 * Math.PI / 480; // six hills to a lap, so they join up
 export const heave = (z) => { const h = shared.uHeave.value; return h.x * (0.5 - 0.5 * Math.cos(z * WAVE + h.y)); };
-export const rise = (x, z, cam) => heave(z) - shared.uHeave.value.z * Math.min(50, Math.max(0, Math.abs(x - cam.x) - 14)) ** 2, lift = (x, z, cam) => rise(x, z, cam) - dip(x, z, cam); // how far up or down something is moved, for anything not drawn by the shaders here
+export const rise = (x, z, cam) => heave(z) + (shared.uHills.value.x ? hillAt(x, z) : 0) - shared.uHeave.value.z * Math.min(50, Math.max(0, Math.abs(x - cam.x) - 14)) ** 2, lift = (x, z, cam) => rise(x, z, cam) - dip(x, z, cam); // how far up or down something is moved, for anything not drawn by the shaders here
 // Wind only ever leans things along the road, all by the same rule, so nothing is squashed or stretched. hang: vines, which are tied up at the top and swing from there, their ends the most
-export const BEND = `uniform float uBend; uniform vec4 uHeave; vec3 bend(vec3 w, float hang) { float up = hang > 0.5 ? 8.4 : clamp(w.y - 1.2, 0.0, 9.0); vec2 q = w.xz - cameraPosition.xz; w.z += uHeave.w * 0.11 * (up + hang * 1.5 * max(9.4 - w.y, 0.0)); w.y -= abs(uHeave.w) * up * 0.03; float r = length(q), d = max(r - ${FLAT}.0, 0.0), e = clamp(abs(q.x) - 14.0, 0.0, 50.0); w.y += uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - uHeave.z * e * e; return w; } vec3 bend(vec3 w) { return bend(w, 0.0); }`;
+// The farm's land has its hills sculpted in already (BAKED), so only the things that move about on it are lifted here. STIFF: too heavy for the wind to bend
+export const BEND = `uniform float uBend; uniform vec4 uHeave; ${HILLS}
+vec3 bend(vec3 w, float hang) {
+  vec2 q = w.xz - cameraPosition.xz; float r = length(q), d = max(r - ${FLAT}.0, 0.0), e = clamp(abs(q.x) - 14.0, 0.0, 50.0);
+  #ifndef STIFF
+    float up = hang > 0.5 ? 8.4 : clamp(w.y - 1.2, 0.0, 9.0);
+    if (uHills.x > 0.5) { if (uHeave.w != 0.0) {
+      #ifdef BAKED
+        float y = w.y - hill(w.xz);
+      #else
+        float y = w.y;
+      #endif
+      up = clamp(y - 0.25, 0.0, 9.0); up += min(up, 1.1) * 1.3; } } /* flowers nod as well */
+    w.z += uHeave.w * 0.11 * (up + hang * 1.5 * max(9.4 - w.y, 0.0)); w.y -= abs(uHeave.w) * up * 0.03;
+  #endif
+  #ifndef BAKED
+    if (uHills.x > 0.5) w.y += hill(w.xz);
+  #endif
+  w.y += uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - uHeave.z * e * e; return w;
+}
+vec3 bend(vec3 w) { return bend(w, 0.0); }
+`;
 
 const VERT = /* glsl */`
 attribute vec4 nrm; attribute vec4 col;
@@ -156,7 +184,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = /* glsl */`
-uniform sampler2D uTex, uDent; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime, uFreq, uWet; uniform mat4 modelMatrix;
+uniform sampler2D uTex, uDent; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uRimC, uFogC; uniform float uLump, uGlow, uTime, uFreq, uWet, uSnow; uniform mat4 modelMatrix;
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef ROUND
 varying vec3 vO; varying vec3 vM;
@@ -230,6 +258,23 @@ void main() {
     #endif
   #endif
   vec3 N = normalize(vN + b * uLump);
+  #ifdef SNOWY // a thick white blanket on whatever faces the sky
+    #ifdef GROUND
+      float bare = smoothstep(-0.01, 0.05, base.r - base.g), lie = uSnow * smoothstep(0.02, 0.30, t2.z + 0.55 * t1.a - 0.42 * bare - 0.25); /* thinner on the road, where it's been driven on */
+      #ifdef TRACKS
+        lie *= 1.0 - 0.80 * rut;
+      #endif
+    #else
+      float lie = uSnow * smoothstep(0.30, 0.56, normalize(vN).y + (t.z - 0.55) * 0.55);
+    #endif
+    base = mix(base, vec3(0.80, 0.86, 0.95) * (0.86 + 0.24 * (
+    #ifdef GROUND
+      t2.z
+    #else
+      t.z
+    #endif
+    )), lie);
+  #endif
   vec3 V = normalize(vV);
   vec3 sun = clamp(dot(N, uL) * vec3(0.74, 0.80, 0.83) + vec3(0.26, 0.20, 0.17), 0.0, 1.0) * lit.y; // light sinks a little way into clay, so its shady edge glows warm
   vec3 c = base * (uSunC * sun + mix(uGndC, uSkyC, N.y * 0.5 + 0.5) * lit.x + uGlow);
@@ -249,7 +294,7 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -263,23 +308,25 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (up) m.defines.UP = 1; // hangs in the sky, so it doesn't sink with the land
   if (tracks) m.defines.TRACKS = 1;
   if (foam) m.defines.FOAM = 1;
+  if (baked) m.defines.BAKED = 1; if (stiff) m.defines.STIFF = 1; if (snowy) m.defines.SNOWY = 1; // for the farm, see BEND
   if (melt) { m.defines.MELT = 1; m.uniforms.uMelt = { value: 1 }; }
   return m;
 }
 
 // soft dark patches laid on the ground, fading out before the land dips out of sight. They count as solid, so they can be painted straight after the ground and before
 // whatever stands on them (see the note about painting order in world.js)
-export function shadowMaterial(map, strength = 0.62) {
-  return new THREE.ShaderMaterial({
+export function shadowMaterial(map, strength = 0.62, baked = false) {
+  return new THREE.ShaderMaterial({ defines: baked ? { BAKED: 1, STIFF: 1 } : {},
     blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, // darkens the clay underneath, so its dents still show. The picture itself must stay solid, or the page shows through
     polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
-    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uBend: shared.uBend, uHeave: shared.uHeave, uMist: shared.uMist },
-    vertexShader: /* glsl */`varying vec3 vT; ${BEND} ${MIST} void main(){ mat4 m = modelMatrix;
+    uniforms: { map: { value: map }, k: { value: strength }, uShade: shared.uShade, uDusk: shared.uDusk, uBend: shared.uBend, uHeave: shared.uHeave, uHills: shared.uHills, uMist: shared.uMist },
+    vertexShader: /* glsl */`varying vec3 vT; ${BEND} ${MIST}
+    void main(){ mat4 m = modelMatrix;
       #ifdef USE_INSTANCING
         m = m * instanceMatrix;
       #endif
-      vec4 w = m * vec4(position,1.0); float edge = sqrt(max(cameraPosition.y, 1.0) / max(uBend, 1e-5) + 625.0); vT = vec3(uv, 1.0 - smoothstep(0.7, 0.97, length(cameraPosition.xz - w.xz) / edge)); vT.z *= 1.0 - murk(distance(cameraPosition, w.xyz)); w.xyz = bend(w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; varying vec3 vT; void main(){ gl_FragColor = vec4(mix(vec3(1.0), vec3(0.36, 0.15, 0.27), texture2D(map, vT.xy).r * k * uShade * vT.z), 1.0); }`,
+      vec4 w = m * vec4(position,1.0); float edge = sqrt(max(cameraPosition.y, 1.0) / max(uBend, 1e-5) + 625.0); vT = vec3(uv, 1.0 - smoothstep(0.7, 0.97, length(cameraPosition.xz - w.xz) / edge)); vT.z *= 1.0 - murk(distance(cameraPosition, w.xyz)); w.xyz = bend(w.xyz); if (uHills.x > 0.5) { vec3 c = cameraPosition - w.xyz; float l = length(c); w.xyz += c * min(0.5, (0.25 + 0.035 * l) / l); } /* among hills a shadow can be hidden behind one, so its depth counts, but it's held a little towards you, clear of the grass */ gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`uniform sampler2D map; uniform float k, uShade; uniform vec3 uDusk; varying vec3 vT; void main(){ gl_FragColor = vec4(mix(vec3(1.0), uDusk, texture2D(map, vT.xy).r * k * uShade * vT.z), 1.0); }`,
   });
 }
 

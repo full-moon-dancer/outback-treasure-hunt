@@ -83,3 +83,22 @@ export const swoosh = (v) => rush(0, 0.45, 0.34 * v, 300, 1500, 1.1);
 export const clap = () => { rush(0, 0.07, 0.7, 1500, 900, 0.9); note(520, 0.05, 0.12, 0.2, 'triangle', 1.6); };
 export const stretch = () => { note(150, 0, 0.7, 0.13, 'sawtooth', 1.9); note(230, 0.55, 0.3, 0.16, 'triangle', 1.5); }; // a tree getting up
 export const wink = () => { note(880, 0, 0.12, 0.20, 'triangle', 1.3); note(1320, 0.11, 0.4, 0.22, 'triangle'); };
+// the farm: sheep, a whistle, a horn, and a lot of wind
+export function baa(pitch = 1, vol = 1, at = 0) {
+  if (!ac) return; const t = ac.currentTime + at, len = 0.5 + 0.35 / pitch * 0.5, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), w = ac.createOscillator(), wg = ac.createGain(), v = ac.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(330 * pitch, t); o.frequency.linearRampToValueAtTime(385 * pitch, t + 0.09); o.frequency.linearRampToValueAtTime(290 * pitch, t + len); f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.value = 950 * Math.sqrt(pitch); w.frequency.value = 8.5 * Math.sqrt(pitch); wg.gain.value = 0.42; v.gain.value = 0.58; w.connect(wg); wg.connect(v.gain); // the wobble is what makes it a sheep
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.42 * vol, t + 0.05); g.gain.setValueAtTime(0.42 * vol, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(f); f.connect(v); v.connect(g); g.connect(out); o.start(t); w.start(t); o.stop(t + len + 0.03); w.stop(t + len + 0.03);
+}
+export const whistle = () => { note(1500, 0, 0.16, 0.20, 'sine', 1.5); note(2250, 0.17, 0.12, 0.16, 'sine', 0.72); note(1500, 0.32, 0.34, 0.22, 'sine', 1.75); };
+export const horn = () => { for (const at of [0, 0.24]) { note(392, at, 0.17, 0.14, 'square'); note(494, at, 0.17, 0.12, 'square'); } };
+export const shears = () => { for (let i = 0; i < 9; i++) { rush(i * 0.10, 0.05, 0.20, 3200, 5200, 4); rush(i * 0.10 + 0.05, 0.04, 0.16, 5200, 3000, 4); } };
+export const gust = (vol, len) => { rush(0, len, 0.34 * vol, 260, 900, 1.4); rush(len * 0.3, len, 0.26 * vol, 700, 240, 1.2); };
+let breeze;
+export function wind(v) { // 0..1: a soft whoosh that comes and goes
+  if (!ac || (!breeze && v < 0.01)) return; if (!breeze) { const n = noise(), f = ac.createBiquadFilter(), g = ac.createGain(), w = ac.createOscillator(), wg = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.9; w.frequency.value = 0.23; wg.gain.value = 170; w.connect(wg); wg.connect(f.frequency); g.gain.value = 0; n.connect(f); f.connect(g); g.connect(out); n.start(); w.start(); breeze = { g, v: 0 }; }
+  if (Math.abs(v - breeze.v) < 0.03 && (v > 0 || breeze.v === 0)) return; breeze.v = v; breeze.g.gain.setTargetAtTime(v * 0.10, ac.currentTime, 0.4);
+}
+export function cow(pitch = 1, vol = 1) {
+  if (!ac) return; const t = ac.currentTime, len = 1.25, o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(128 * pitch, t); o.frequency.linearRampToValueAtTime(172 * pitch, t + 0.35); o.frequency.linearRampToValueAtTime(140 * pitch, t + len); f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(760, t + 0.4); f.frequency.linearRampToValueAtTime(420, t + len);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.14); g.gain.setValueAtTime(0.22 * vol, t + len * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + len + 0.05);
+}

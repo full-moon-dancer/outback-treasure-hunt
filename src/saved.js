@@ -1,8 +1,9 @@
 // What the game remembers for next time. It stays inside this browser: no names, and nothing is ever sent anywhere.
 import { JAR, FIRST, HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, PAINTS, COSTUMES, TOYS } from './people.js';
 const KEY = 'outback-treasure-hunt';
+export const nextSnow = () => 4 + Math.floor(Math.random() * 3); // drives at the farm to go before it snows again: about one in six
 export const nextMist = () => 11 + Math.floor(Math.random() * 2), nextRide = () => 21 + Math.floor(Math.random() * 14); // drives to go: fog comes every 12 or 13, and the dinosaur after 22 to 35, picked afresh each time
-export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal', dry: 4, mist: nextMist(), ride: nextRide(), won: [], toys: [], bare: 1, found: 0, place: 0 }; // coins: what they have to spend. won: presents they've ever had from the coin jar. toys: the ones put on the ute for good, in the dressing-up screen; any others last for one drive. bare: made since that was so. found: how many new places they've reached. place: the one they're in
+export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal', dry: 4, mist: nextMist(), snow: 3, ride: nextRide(), won: [], toys: [], bare: 1, found: 0, place: 0 }; // coins: what they have to spend. won: presents they've ever had from the coin jar. toys: the ones put on the ute for good, in the dressing-up screen; any others last for one drive. bare: made since that was so. found: how many new places they've reached. place: the one they're in
 const num = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : 0);
 export const tidy = (l, first) => { // never trust old notes: anything unknown goes back to the start
   l = l && typeof l === 'object' ? l : {}; const pick = (k, table) => (Object.prototype.hasOwnProperty.call(table, l[k]) ? l[k] : first[k]);
@@ -11,9 +12,9 @@ export const tidy = (l, first) => { // never trust old notes: anything unknown g
 try {
   const s = JSON.parse(localStorage.getItem(KEY)); if (s && typeof s === 'object') {
     saved.coins = Number.isInteger(s.coins) && s.coins >= 0 ? Math.min(s.coins, JAR) : 0; const things = [...COSTUMES, ...PAINTS].filter((t) => t.price).map((t) => t.id); saved.owned = Array.isArray(s.owned) ? things.filter((t) => s.owned.includes(t)) : [];
-    saved.found = num(s.found, 3); saved.place = num(s.place, saved.found + 1);
+    saved.found = num(s.found, 4); saved.place = num(s.place, saved.found + 1);
     if (s.dry !== undefined) saved.dry = num(s.dry, 6); // sunny drives left before the next wet one
-    if (Number.isInteger(s.mist)) saved.mist = num(s.mist, 13); if (Number.isInteger(s.ride)) saved.ride = num(s.ride, 36);
+    if (Number.isInteger(s.mist)) saved.mist = num(s.mist, 13); if (Number.isInteger(s.snow)) saved.snow = num(s.snow, 7); if (Number.isInteger(s.ride)) saved.ride = num(s.ride, 36);
     const toys = (l) => (Array.isArray(l) ? TOYS.map((t) => t.id).filter((t) => l.includes(t)) : []); saved.won = toys(s.won); saved.toys = s.bare === 1 ? toys(s.toys).filter((t) => saved.won.includes(t)) : [];
     saved.looks = FIRST.map((f, i) => tidy(Array.isArray(s.looks) ? s.looks[i] : null, f)); if (PAINTS.some((p) => p.id === s.ute && (!p.price || saved.owned.includes(p.id)))) saved.ute = s.ute;
   }

@@ -88,16 +88,16 @@ export function buildGarden(scene, models, shadowMap) {
 
 // what game.js needs from a green place
 // sky: stars, if it's evening there. lod: where the lighter copies take over, near and far, where nothing more can be seen, and the same three looking back from the start screen
-export function handles({ root, under, mats, chunks, pools, back, clouds, plain, sky = null, lod: [NEAR, FAR, END, BACK, GONE] = [54, 150, 330, -240, -370] }) {
+export function handles({ root, under, mats, chunks, pools, back, clouds, plain, at = null, aside = null, sky = null, lod: [NEAR, FAR, END, BACK, GONE] = [54, 150, 330, -240, -370] }) {
   let every = false, murky = false; const MELT = 0.35, busy = [null, null];
   return {
     root, ground: mats.ground, clouds: clouds.material, pools, under,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; if (sky && on) sky.visible = false; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; if (sky) sky.visible = every || !on; },
     update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
       const behind = looksBack ? 380 : 130, back0 = looksBack ? BACK : -CHUNK - 40, gone = looksBack ? GONE : -CHUNK - 18;
-      for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < END && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
+      for (let k = 0; k < chunks.length; k++) { const c = chunks[k]; let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= floor((d + behind) / LOOP) * LOOP; if (at) d = at(c, s, turned, d); /* the farm has a road that splits: some of its land only comes round once */ const far = d > 140 || d < back0 - 60 ? 2 : d > 50 || d < back0 ? 1 : 0; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = every || (murky ? d < MURK + 8 && d > gone : d < END && d > gone); c.detail.forEach((q, i) => { q.visible = every || i === far; });
         c.halves.forEach((q, j) => { // one shape melts into the next, so nothing jumps. It takes a moment, wherever the ute is, so nothing stays half melted when they stop
-          const e = d + (turned ? 1 - j : j) * CHUNK / 2, use = e > FAR || e < back0 - 60 ? 2 : e > NEAR || e < back0 ? 1 : 0, show = e > gone + CHUNK / 2;
+          const e = d + (turned ? 1 - (j & 1) : j & 1) * CHUNK / 2, w0 = aside ? aside(c, j) : 0, use = e > FAR - w0 || e < back0 - 60 ? 2 : e > NEAR - w0 || e < back0 ? 1 : 0, /* aside: how much further off it is because it's beside the other road */ show = e > gone + CHUNK / 2;
           if (use !== q.use) { const p = min(use, q.use); q.melt = null; if (e > 0 && abs(use - q.use) === 1) { if (busy[p]) busy[p].melt = null; busy[p] = q; q.melt = { p, t: time }; } q.use = use; }
           const w = q.melt ? (time - q.melt.t) / MELT : 1; if (every || !(w >= 0 && w < 1)) q.melt = null; q.forEach((m, i) => { m.visible = every || (i === use && show); if (!every) m.material = mats.stuff; });
           if (q.melt) { const p = q.melt.p, k = clamp(use === p ? w : 1 - w, 0.01, 0.99); [0, 1].forEach((i) => { const m = q[p + i]; m.visible = show; m.material = mats.melt[p * 2 + i]; m.material.uniforms.uMelt.value = i ? -k : k; }); }

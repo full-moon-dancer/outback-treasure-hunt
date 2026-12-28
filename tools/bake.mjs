@@ -45,7 +45,7 @@ function makeShadow({ name, from, to }) {
   const half = SHADOWS[name] || BIG_SHADOWS[name] || GARDEN_SHADOWS[name] || JUNGLE_SHADOWS[name] || FARM_SHADOWS[name], f = scene(name === 'ute' ? uteShadowCasters() : bigShadowCasters[name] ? bigShadowCasters[name]() : (GARDEN[name] || JUNGLE[name] || FARM[name] || MODELS[name]).parts().map((p) => p.shape), false), img = new Uint8Array(T * (to - from));
   for (let j = from; j < to; j++) for (let i = 0; i < T; i++) {
     const u = (i + 0.5) / T * 2 - 1, v = (j + 0.5) / T * 2 - 1, x = u * half, z = v * half;
-    let s = GARDEN_SHADOWS[name] || JUNGLE_SHADOWS[name] || FARM_SHADOWS[name] ? 1 - WIDE.reduce((q, l) => q + sunAt(f, x, 0.02, z, l, 11, half * 2.2, 260), 0) / WIDE.length : 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 8 : 5, half * 2.2, 260);
+    let s = GARDEN_SHADOWS[name] || JUNGLE_SHADOWS[name] || (FARM_SHADOWS[name] && !SHADOWS[name]) ? 1 - WIDE.reduce((q, l) => q + sunAt(f, x, 0.02, z, l, 11, half * 2.2, 260), 0) / WIDE.length : 1 - sunAt(f, x, 0.02, z, L, name === 'ute' ? 8 : 5, half * 2.2, 260);
     s = Math.max(s, 0.9 * Math.exp(-Math.max(0, f(x, 0.05, z)) * (name === 'ute' ? 4 : name === 'dune' ? 1.6 : 3.4)));   // dark where it touches the ground
     img[(j - from) * T + i] = Math.round(255 * s * Math.min(1, (1 - Math.max(Math.abs(u), Math.abs(v))) * 8));
   }
@@ -116,7 +116,7 @@ if (!isMainThread) {
   const W = T * 4;
   // the ribs on the tray and the tyres give the ute's shadow a saw-toothed edge, so soften it
   const soften = (t, r = 2) => { for (let pass = 0; pass < 4; pass++) { const o = Uint8Array.from(t), step = pass % 2 ? T : 1; for (let y = r; y < T - r; y++) for (let x = r; x < T - r; x++) { let q = 0; for (let j = -r; j <= r; j++) q += o[y * T + x + j * step]; t[y * T + x] = Math.round(q / (2 * r + 1)); } } return t; };
-  const small = (list, file) => { const sheet = new Uint8Array(W * T * 4); Object.keys(list).forEach((name, k) => { let t = readFileSync(`${cacheDir}shadow-${name}.bin`); if (name === 'ute') t = soften(new Uint8Array(t)); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); }); writeFileSync(file, png(W, T * 4, sheet)); };
+  const small = (list, file) => { const rows = Math.max(4, Math.ceil(Object.keys(list).length / 4)), sheet = new Uint8Array(W * T * rows); Object.keys(list).forEach((name, k) => { let t = readFileSync(`${cacheDir}shadow-${name}.bin`); if (name === 'ute') t = soften(new Uint8Array(t)); for (let j = 0; j < T; j++) sheet.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); }); writeFileSync(file, png(W, T * rows, sheet)); };
   small(SHADOWS, 'shadows.png'); small(GARDEN_SHADOWS, 'shadows3.png'); small(JUNGLE_SHADOWS, 'shadows4.png'); small(FARM_SHADOWS, 'shadows5.png');
   const big = Object.keys(BIG_SHADOWS), sheet2 = new Uint8Array(W * T * 2); // four across, two down
   big.forEach((name, k) => { const t = readFileSync(`${cacheDir}shadow-${name}.bin`); for (let j = 0; j < T; j++) sheet2.set(t.subarray(j * T, j * T + T), ((k >> 2) * T + j) * W + (k % 4) * T); });

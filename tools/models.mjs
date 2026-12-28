@@ -340,6 +340,7 @@ const letter = (ch, thick, grow = 0, z = 0, round = 0.05) => { const g = G().cha
   return { b: [g.x0 - grow, g.top - ny / N - grow, z - thick, g.x0 + nx / N + grow, g.top + grow, z + thick + 0.05], f: (x, y, w) => { const e = flat(x, y), dome = 0.035 * (1 - (1 - Math.min(1, Math.max(0, -e / 0.1))) ** 2), a = e + round, h = Math.abs(w - z) - thick + round - (w > z ? dome : 0); return Math.hypot(Math.max(a, 0), Math.max(h, 0)) + Math.min(Math.max(a, h), 0) - round; } }; };
 const jig = (i, k) => noise(i * 7.31 + k, 3.7, k * 2.9); // every letter sits a little crooked, as if put down by hand
 const word = (t, k, y, z) => { const l = lineOf(t); return [...t].flatMap((ch, i) => (ch === ' ' ? [] : [part('#fff3df', grown(lumpy(turn(move(letter(ch, 0.1), [0, 0.03 * jig(i, 2), 0]), 2, 0.07 * jig(i, 1), [0.35, 0.3, 0]), 0.007, 5, i), k, [(l.x[i] - l.w / 2) * k, y, z]), 0.02 * k, 0.0011, { floats: true, start: 0.015 })])); };
+const board = (t, k, x, y, z, color) => { const l = lineOf(t); return [...t].flatMap((ch, i) => (ch === ' ' ? [] : [part(color, grown(lumpy(turn(move(letter(ch, 0.12), [0, 0.03 * jig(i, 2), 0]), 2, 0.06 * jig(i, 1), [0.35, 0.3, 0]), 0.007, 5, i), k, [x + (l.x[i] - l.w / 2) * k, y, z]), 0.036 * k, 0.0055 * k, { floats: true, care: 3 })])); }; // the same letters, for a sign out in the open
 const grown = (a, k, t) => ({ f: (x, y, z) => a.f((x - t[0]) / k, (y - t[1]) / k, (z - t[2]) / k) * k, b: a.b.map((v, i) => v * k + t[i % 3]) });
 const glyph = (ch) => () => [part('#fff3df', lumpy(letter(ch, 0.1, 0, 0.1), 0.007, 5, ch.charCodeAt(0)), 0.018, 0.001, { floats: true, start: 0.015 }), part('#9c3a20', lumpy(letter(ch, 0.1, 0.05, -0.08, 0.05), 0.006, 4, 3), 0.022, 0.0014, { floats: true, start: 0.015 })];
 const pill = (color) => () => [part(color, lumpy({ f: (x, y, z) => (Math.hypot(Math.max(Math.abs(x) - 1.33, 0), y, (z + 0.3) * 2) - 0.62) * 0.7, b: [-1.95, -0.62, -0.62, 1.95, 0.62, 0.02] }, 0.022, 1.8, color.length), 0.035, 0.0015, { floats: true })];
@@ -354,7 +355,7 @@ export { BACKS };
 const dressing = wardrobe({ part, mir, pottery, c3 });
 const more = extras({ part, mir, c3, grown, dino: { plump, patches, skinned, BODY_SPOTS } });
 const green = garden({ part, mir, c3, patches });
-const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches });
+const wild = jungle({ part, mir, c3, patches }), country = farm({ part, mir, c3, patches, plump, board });
 export const GARDEN = green.models, JUNGLE = wild.models, FARM = country.models;
 // name -> how to make it, and what else is around it to cast soft shading on it
 export const MODELS = {
@@ -382,7 +383,7 @@ export const MODELS = {
 export const ICONS = {
   tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, turnKnob: { parts: turnKnob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
   slabDrive: labelled('#1fa39b', 'Drive'), slabBuild: labelled('#f2a42b', 'Build'), slabCollect: labelled('#e2543a', 'Collect'), slabTogether: labelled('#8d63c9 ', 'Together', 0.73),
-  slabNextGreen: labelled('#55ab45', 'Next'), slabNextPurple: labelled('#8d63c9', 'Next'), slabNextNight: labelled('#4a63c4', 'Next'), slabNight: { parts: slab('#4a63c4') },
+  slabNextGreen: labelled('#55ab45', 'Next'), slabNextPurple: labelled('#8d63c9', 'Next'), slabNextNight: labelled('#4a63c4', 'Next'), slabNight: { parts: slab('#4a63c4') }, slabNextSky: labelled('#3f9bd6', 'Next'), slabSky: { parts: slab('#3f9bd6') },
   slabAgain: labelled('#1fa39b', 'Again', 0.86, () => again().map((p) => ({ ...p, shape: grown(p.shape, 0.92, [0, 0.42, 0]) }))),
   ...Object.fromEntries(LETTERS.map((ch) => ['g' + ch.charCodeAt(0), { parts: glyph(ch), light: [0.45, 0.62, 0.72], o: { reach: 0.6 } }])),
   pillRed: { parts: pill('#a83e24'), evenSun: true }, pillGreen: { parts: pill('#4ba53f'), evenSun: true }, pillGrey: { parts: pill('#a08a7c'), evenSun: true }, tileOn: { parts: () => [part('#fff3df', lumpy(box([0, 0, -0.6], [2.08, 1.84, 0.3], 0.3), 0.04, 1.4, 5), 0.06, 0.003, { floats: true })], evenSun: true },
