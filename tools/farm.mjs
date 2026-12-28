@@ -2,8 +2,8 @@
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, noise } from './sdf.mjs';
 
 export const FARM_CLAY = { // extra clay colours
-  fleece: '#fbf3e2', fleeceShade: '#e9dcc4', face: '#4b3b47', faceLight: '#6a5563', hoof: '#33283a', white2: '#f7f5f0', steel2: '#cfd8e2', tin: '#c9523a', tinPale: '#dc6f50', timber: '#b98250', timberDark: '#8c5a35', rail: '#cfa878', railDark: '#a67c50', straw: '#eac25a', strawDark: '#cf9e3c',
-  pine: '#2f7d4d', pinePale: '#4fa35f', down: '#7dbb45', downPale: '#a5d160', downGold: '#dccb5a', downDark: '#5da041', creamWall: '#f4e6c8', hero2: '#4b79b8', tray2: '#f2efe6',
+  fleece: '#fbf3e2', fleeceShade: '#e9dcc4', face: '#e8bd9c', faceLight: '#f4d6bd', nose: '#e58f8a', hoof: '#6b4a3c', horn: '#cfa56c', horn2: '#a87a48', skyBoard: '#6fb7e6', grassBoard: '#69ab3c', white2: '#f7f5f0', steel2: '#cfd8e2', tin: '#c9523a', tinPale: '#dc6f50', timber: '#b98250', timberDark: '#8c5a35', rail: '#cfa878', railDark: '#a67c50', straw: '#eac25a', strawDark: '#cf9e3c',
+  pine: '#2f7d4d', pinePale: '#4fa35f', down: '#7dbb45', downPale: '#a5d160', downGold: '#dccb5a', downDark: '#5da041', creamWall: '#f4e6c8', tray2: '#f2efe6',
 };
 const { cos, sin, hypot, min, max, abs, PI, sqrt } = Math;
 
@@ -16,15 +16,17 @@ export function farm({ part, mir, c3, patches }) {
   const legs = (h, r, w, l) => mir(w).flatMap((x) => [-l, l].map((z) => limb([x, h, z], [x, 0.08, z], r, r * 1.12)));
   const face = (y, z, k, tip) => blend(0.05, egg([0, y, z], [0.20 * k, 0.235 * k, 0.22 * k]), egg([0, y - 0.13 * k, z - (0.17 + tip) * k], [0.15 * k, 0.145 * k, 0.17 * k]));
   const ears = (y, z, k) => mir(1).map((s) => turn(egg([s * 0.33 * k, y + 0.05 * k, z + 0.04 * k], [0.19 * k, 0.085 * k, 0.11 * k]), 2, s * -0.25, [s * 0.2 * k, y, z]));
+  const nose = (y, z, k) => part('nose', egg([0, y - 0.10 * k, z - 0.335 * k], [0.085 * k, 0.055 * k, 0.04 * k]), 0.03, 0.010, { floats: true });
+  const feet = (w, l) => part('hoof', join(...mir(w).flatMap((x) => [-l, l].map((z) => egg([x, 0.08, z], [0.125, 0.10, 0.135])))), 0.05, 0.018, { floats: true });
   const lookers = (y, z, k) => [part('petalWhite', join(...mir(0.115 * k).map((x) => egg([x, y + 0.055 * k, z - 0.185 * k], [0.075 * k, 0.085 * k, 0.05 * k]))), 0.035, 0.010, { floats: true }), part('ink', join(...mir(0.11 * k).map((x) => ball([x, y + 0.055 * k, z - 0.228 * k], 0.042 * k))), 0.025, 0.007, { floats: true })];
   const body = (y) => blend(0.06, egg([0, y, 0.05], [0.46, 0.42, 0.72]), ...curls([0, y + 0.01, 0.05], [0.42, 0.37, 0.70], 30, 0.185), ball([0, y + 0.06, 0.86], 0.15));
   const sheep = () => [part(wool, lumpy(join(body(0.95), blend(0.05, ball([0, 1.52, -0.76], 0.17), ball([0.13, 1.47, -0.70], 0.14), ball([-0.13, 1.47, -0.70], 0.14))), 0.012, 3), 0.075, 0.022, { care: 2.6 }),
-    part('face', lumpy(join(face(1.28, -0.86, 1.05, 0), ...ears(1.30, -0.84, 1.05), limb([0, 1.15, -0.72], [0, 1.02, -0.5], 0.2, 0.24), ...legs(0.7, 0.095, 0.25, 0.40)), 0.008, 3), 0.055, 0.018, { care: 2.2 }), ...lookers(1.28, -0.86, 1.05)];
+    part('face', lumpy(join(face(1.28, -0.86, 1.05, 0), ...ears(1.30, -0.84, 1.05), limb([0, 1.15, -0.72], [0, 1.02, -0.5], 0.2, 0.24), ...legs(0.7, 0.095, 0.25, 0.40)), 0.008, 3), 0.055, 0.018, { care: 2.2 }), ...lookers(1.28, -0.86, 1.05), nose(1.28, -0.86, 1.05), feet(0.25, 0.40)];
   const graze = () => [part(wool, lumpy(join(body(0.95), blend(0.05, ball([0, 0.78, -0.98], 0.17), ball([0.12, 0.72, -0.94], 0.13), ball([-0.12, 0.72, -0.94], 0.13))), 0.012, 3), 0.075, 0.022, { care: 2.6 }),
-    part('face', lumpy(join(move(turn(join(face(0, 0, 1.05, 0), ...ears(0.02, 0.02, 1.05)), 0, -0.75), [0, 0.46, -1.10]), limb([0, 0.62, -0.98], [0, 0.92, -0.62], 0.19, 0.25), ...legs(0.7, 0.095, 0.25, 0.40)), 0.008, 3), 0.055, 0.018, { care: 2.2 })];
+    part('face', lumpy(join(move(turn(join(face(0, 0, 1.05, 0), ...ears(0.02, 0.02, 1.05)), 0, -0.75), [0, 0.46, -1.10]), limb([0, 0.62, -0.98], [0, 0.92, -0.62], 0.19, 0.25), ...legs(0.7, 0.095, 0.25, 0.40)), 0.008, 3), 0.055, 0.018, { care: 2.2 }), feet(0.25, 0.40)];
   const doze = () => [part(wool, lumpy(only(join(body(0.44), blend(0.05, ball([0, 1.02, -0.76], 0.17), ball([0.13, 0.97, -0.70], 0.14), ball([-0.13, 0.97, -0.70], 0.14))), box([0, 1, 0], [2, 1.0, 2], 0.01)), 0.012, 3), 0.075, 0.022, { care: 2.6 }),
-    part('face', lumpy(join(face(0.78, -0.86, 1.05, 0), ...ears(0.80, -0.84, 1.05), ...mir(0.2).map((x) => limb([x, 0.10, -0.62], [x * 1.1, 0.09, -0.95], 0.10, 0.10))), 0.008, 3), 0.055, 0.018, { care: 2.2 }),
-    part('ink', join(...mir(0.11).map((x) => path([-1, 0, 1].map((k) => [x + k * 0.065, 0.83 - 0.035 * (1 - k * k), -1.085 + 0.012 * k * k]), 0.02, 0.01))), 0.02, 0.006, { floats: true })];
+    part('face', lumpy(join(face(0.78, -0.86, 1.05, 0), ...ears(0.80, -0.84, 1.05), ...mir(0.2).map((x) => limb([x, 0.16, -0.40], [x * 1.1, 0.10, -0.98], 0.12, 0.11))), 0.008, 3), 0.055, 0.018, { care: 2.2 }),
+    part('ink', join(...mir(0.11).map((x) => path([-1, 0, 1].map((k) => [x + k * 0.065, 0.83 - 0.035 * (1 - k * k), -1.085 + 0.012 * k * k]), 0.02, 0.01))), 0.02, 0.006, { floats: true }), nose(0.78, -0.86, 1.05)];
 
   // ---------- a sheep as big as a hill ---------- it stands right across the road, with its head out over the left-hand side. You drive under its tummy
   const BIG = [0, 12.4, 0], bigBody = () => [
@@ -36,7 +38,8 @@ export function farm({ part, mir, c3, patches }) {
     part(mixed('face', 'faceLight', (x, y, z) => 0.15 + 0.9 * noise(x * 0.5, y * 0.5, z * 0.5) + (z > 2.2 ? 0.3 : 0)), lumpy(blend(0.6, egg([0, 0, 0], [2.15, 2.5, 2.2]), egg([0, -1.15, 1.75], [1.65, 1.45, 1.75])), 0.06, 0.6), 0.20, 0.030, { care: 3, reach: 3, floats: true }),
     part('face', lumpy(join(...mir(1).map((s) => turn(egg([s * 3.35, 0.45, -0.2], [1.75, 0.55, 0.95]), 2, s * -0.38, [s * 1.9, 0.4, 0]))), 0.05, 0.7), 0.20, 0.034, { care: 3, floats: true }), part('petal', join(...mir(1).map((s) => turn(egg([s * 3.45, 0.45, 0.42], [1.25, 0.30, 0.50]), 2, s * -0.38, [s * 1.9, 0.4, 0]))), 0.16, 0.030, { floats: true }),
     part(wool, lumpy(blend(0.35, ...[[0, 2.75, -0.2, 1.35], [1.25, 2.35, -0.3, 1.05], [-1.25, 2.35, -0.3, 1.05], [0, 2.15, 0.9, 0.95], [0.9, 2.9, -1.0, 1.05], [-0.9, 2.9, -1.0, 1.05]].map(([x, y, z, r]) => ball([x, y, z], r))), 0.06, 0.9), 0.20, 0.036, { care: 2.8, floats: true }),
-    part('hoof', join(...mir(0.48).map((x) => egg([x, -0.72, 3.30], [0.26, 0.18, 0.16])), path([-1, -0.6, 0, 0.6, 1].map((k) => [k * 0.95, -1.72 + 0.30 * k * k, 3.22 - 0.28 * k * k]), 0.13, 0.05)), 0.10, 0.018, { floats: true })];
+    part('nose', egg([0, -0.62, 3.26], [0.92, 0.50, 0.30]), 0.12, 0.020, { floats: true }), horns(), part('hoof', join(...mir(0.40).map((x) => egg([x, -0.64, 3.50], [0.20, 0.15, 0.14])), path([-1, -0.6, 0, 0.6, 1].map((k) => [k * 0.95, -1.72 + 0.30 * k * k, 3.22 - 0.28 * k * k]), 0.13, 0.05)), 0.10, 0.018, { floats: true })];
+  const horns = () => part(mixed('horn', 'horn2', (x, y, z) => 0.5 + 0.5 * sin(Math.atan2(y - 0.9, z + 0.5) * 9)), lumpy(join(...mir(1).map((s) => { const at = (t) => { const a = 1.9 - t * 7.4, r = 2.05 - 1.35 * t; return [s * (1.75 + 1.35 * t), 0.75 + r * sin(a), -0.55 + r * cos(a)]; }; return blend(0.12, ...Array.from({ length: 13 }, (_, i) => { const t0 = i / 13, t1 = (i + 1) / 13; return limb(at(t0), at(t1), 0.78 - 0.56 * t0, 0.78 - 0.56 * t1); })); })), 0.05, 0.9), 0.19, 0.036, { care: 2.8, floats: true });
   const bigEyes = () => [part('petalWhite', join(...mir(0.95).map((x) => egg([x, 0.62, 1.78], [0.62, 0.72, 0.42]))), 0.11, 0.018, { floats: true }), part('ink', join(...mir(0.88).map((x) => egg([x, 0.55, 2.10], [0.32, 0.40, 0.22]))), 0.08, 0.014, { floats: true }), part('petalWhite', join(...mir(0.88).map((x) => ball([x + 0.12, 0.75, 2.27], 0.10))), 0.05, 0.010, { floats: true })];
   const bigLids = () => [part('face', join(...mir(0.95).map((x) => egg([x, 0.62, 1.76], [0.67, 0.76, 0.46]))), 0.12, 0.020, { floats: true }), part('ink', join(...mir(0.95).map((x) => path([-1, -0.5, 0, 0.5, 1].map((k) => [x + k * 0.5, 0.52 - 0.22 * (1 - k * k), 2.20 - 0.12 * k * k]), 0.075, 0.03))), 0.06, 0.010, { floats: true })];
   const bigTail = () => [part(wool, lumpy(blend(0.3, limb([0, 0, 0], [0.3, -2.6, 0], 0.95, 1.0), ...curls([0.2, -1.6, 0], [0.8, 1.7, 0.8], 12, 0.62)), 0.05, 1.0), 0.22, 0.040, { care: 2.6, floats: true })];
@@ -55,9 +58,9 @@ export function farm({ part, mir, c3, patches }) {
   const roofAt = (x) => TOP - (TOP - EAVE) * abs(x) / W, slab = (from, thick, over) => ({ b: [-W - over, EAVE - 1.6, -LONG - over, W + over, TOP + 0.7, LONG + over], f: (x, y, z) => { const n = hypot(1, (TOP - EAVE) / W), d = (y - roofAt(x) - from + 0.055 * sin(z * 5.2)) / n, q = 0.12, u = abs(d) - thick + q, v = abs(z) - LONG - over + q, w = abs(x) - W - over + q; return (min(max(u, v, w), 0) + hypot(max(u, 0), max(v, 0), max(w, 0)) - q) * 0.85; } });
   const planks = (z) => (x, y) => (sin(y * 6.6 + 0.5 * sin(z * 0.7 + x)) > 0.86 ? 1 : 0.35 * (0.5 + 0.5 * sin(Math.floor(y * 1.05) * 2.4)));
   const shed = () => [
-    part(mixed('timber', 'timberDark', (x, y, z) => planks(z)(x, y)), lumpy(join(...mir(W - 0.15).map((x) => box([x, EAVE / 2 - 0.1, 0], [0.22, EAVE / 2 + 0.1, LONG - 0.1], 0.1)), ...mir(LONG - 0.25).map((z) => only(box([0, 7.4, z], [W - 0.1, 1.95, 0.2], 0.1), { b: [-W, 0, z - 1, W, TOP, z + 1], f: (x, y) => (y - roofAt(x) + 0.1) * 0.85 }))), 0.03, 0.8), 0.17, 0.038, { care: 3, reach: 3, far: 18 }),
+    part(mixed('timber', 'timberDark', (x, y, z) => planks(z)(x, y)), lumpy(join(...mir(W - 0.15).map((x) => box([x, EAVE / 2 - 0.1, 0], [0.22, EAVE / 2 + 0.1, LONG - 0.1], 0.1)), ...mir(LONG - 0.25).map((z) => only(box([0, 7.4, z], [W - 0.1, 1.95, 0.2], 0.1), { b: [-W, 0, z - 1, W, TOP, z + 1], f: (x, y) => (y - roofAt(x) + 0.1) * 0.85 }))), 0.03, 0.8), 0.17, 0.052, { care: 2.6, reach: 3, far: 18 }),
     part('timberDark', lumpy(join(...mir(W - 0.35).flatMap((x) => [-LONG + 0.1, 0, LONG - 0.1].map((z) => limb([x, 0, z], [x, EAVE, z], 0.36, 0.30))), ...mir(LONG - 0.1).map((z) => limb([-W + 0.2, EAVE + 0.05, z], [W - 0.2, EAVE + 0.05, z], 0.30))), 0.03, 0.9), 0.17, 0.038, { care: 3, reach: 3, far: 18 }),
-    part(mixed('tin', 'tinPale', (x, y, z) => 0.5 + 0.5 * sin(z * 5.2 + PI)), lumpy(slab(0.18, 0.20, 0.55), 0.03, 0.7), 0.19, 0.045, { care: 3, reach: 3, far: 18, floats: true }),
+    part(mixed('tin', 'tinPale', (x, y, z) => 0.5 + 0.5 * sin(z * 5.2 + PI)), lumpy(slab(0.18, 0.20, 0.55), 0.03, 0.7), 0.19, 0.058, { care: 3, reach: 3, far: 18, floats: true }),
     part('straw', lumpy(join(...mir(1).flatMap((s) => [[4.95, 0.62, -4.4], [4.95, 0.62, -2.6], [5.0, 1.75, -3.5], [4.95, 0.62, 3.2]].map(([x, y, z]) => box([s * x, y, z], [0.62, 0.55, 0.82], 0.2)))), 0.05, 1.3), 0.17, 0.040, { care: 2.6, reach: 2 }),
     part(wool, lumpy(join(...mir(1).map((d) => blend(0.1, ...curls([0, 7.15, d * (LONG + 0.12)], [1.28, 1.05, 0.30], 20, 0.46), egg([0, 7.15, d * (LONG + 0.12)], [1.25, 1.0, 0.45]))), ...mir(1).map((s) => blend(0.1, ...curls([s * 4.9, 0.5, 4.9], [0.55, 0.45, 0.6], 9, 0.34)))), 0.02, 1.4), 0.15, 0.036, { care: 2.4, floats: true }), // a woolly sign over each door
     part('face', lumpy(join(...mir(1).map((d) => blend(0.1, egg([0, 7.0, d * (LONG + 0.62)], [0.55, 0.68, 0.32]), ...mir(1).map((s) => egg([s * 0.92, 7.35, d * (LONG + 0.5)], [0.46, 0.20, 0.18]))))), 0.02, 1.4), 0.11, 0.026, { care: 2.4, floats: true }),
@@ -67,12 +70,12 @@ export function farm({ part, mir, c3, patches }) {
   const arrow = (s, y) => { const at = (x) => s * x; return { b: [s > 0 ? 0.1 : -4.7, y - 1.15, -0.05, s > 0 ? 4.7 : -0.1, y + 1.15, 0.45], f: (X, Y, z) => { const x = s * X, u = max(0.2 - x, x - 4.6), v = abs(Y - y) - (x > 3.3 ? 1.05 * (4.6 - x) / 1.3 + 0.0 : 0.86), w = abs(z - 0.2) - 0.17, q = 0.13; return (min(max(u, v * 0.8, w) + q, 0) + hypot(max(u + q, 0), max(v * 0.8 + q, 0), max(w + q, 0)) - q); } }; };
   const signpost = () => [
     part(mixed('timber', 'timberDark', (x, y) => 0.3 + 0.5 * sin(y * 3)), lumpy(blend(0.1, limb([0, 0, 0], [0.05, 6.5, 0], 0.36, 0.28), egg([0, 0.05, 0], [0.75, 0.3, 0.75])), 0.03, 1.2), 0.13, 0.026, { care: 3 }),
-    part('creamWall', lumpy(join(arrow(-1, 5.35), arrow(1, 3.3)), 0.02, 0.9), 0.12, 0.028, { care: 3, floats: true }),
-    part('ink', lumpy(join(...[[-1, 5.35], [1, 3.3]].map(([s, y]) => path([[s * 0.35, y + 0.70, 0.36], [s * 3.4, y + 0.70, 0.36], [s * 4.35, y, 0.36], [s * 3.4, y - 0.70, 0.36], [s * 0.35, y - 0.70, 0.36], [s * 0.35, y + 0.70, 0.36]], 0.075, 0.02))), 0.01, 2), 0.09, 0.020, { floats: true }),
-    part('hero2', join(...[0, 1, 2].map((i) => { const a = i * 2 * PI / 3 + 0.35; return limb([-1.95, 5.42, 0.44], [-1.95 + 0.66 * sin(a), 5.42 + 0.60 * cos(a), 0.44], 0.17, 0.10); }), limb([-1.95, 5.42, 0.40], [-1.95, 4.68, 0.40], 0.085, 0.11), limb([-3.0, 5.35, 0.40], [-3.7, 5.35, 0.40], 0.02)), 0.07, 0.014, { floats: true }),
+    part('skyBoard', lumpy(arrow(-1, 5.35), 0.02, 0.9), 0.12, 0.028, { care: 3, floats: true }), part('grassBoard', lumpy(arrow(1, 3.3), 0.02, 0.9), 0.12, 0.028, { care: 3, floats: true }),
+    part('timberDark', lumpy(join(...[[-1, 5.35], [1, 3.3]].map(([s, y]) => path([[s * 0.35, y + 0.70, 0.36], [s * 3.4, y + 0.70, 0.36], [s * 4.35, y, 0.36], [s * 3.4, y - 0.70, 0.36], [s * 0.35, y - 0.70, 0.36], [s * 0.35, y + 0.70, 0.36]], 0.075, 0.02))), 0.01, 2), 0.09, 0.020, { floats: true }),
+    part('white2', join(...[0, 1, 2].map((i) => { const a = i * 2 * PI / 3 + 0.35; return limb([-1.95, 5.42, 0.44], [-1.95 + 0.66 * sin(a), 5.42 + 0.60 * cos(a), 0.44], 0.17, 0.10); }), limb([-1.95, 5.42, 0.40], [-1.95, 4.68, 0.40], 0.085, 0.11)), 0.07, 0.014, { floats: true }),
     part('tin', ball([-1.95, 5.42, 0.52], 0.17), 0.06, 0.012, { floats: true }),
     part('fleece', lumpy(blend(0.06, egg([1.85, 3.38, 0.44], [0.72, 0.42, 0.18]), ...Array.from({ length: 10 }, (_, i) => { const a = i / 10 * 2 * PI; return ball([1.85 + 0.62 * cos(a), 3.38 + 0.33 * sin(a), 0.42], 0.19); })), 0.01, 2), 0.075, 0.016, { floats: true }),
-    part('face', join(egg([2.72, 3.48, 0.52], [0.27, 0.23, 0.17]), egg([2.50, 3.66, 0.5], [0.08, 0.17, 0.08]), ...[1.45, 1.70, 2.05, 2.30].map((x) => limb([x, 3.0, 0.42], [x, 2.74, 0.42], 0.075, 0.08))), 0.07, 0.014, { floats: true })];
+    part('face', join(egg([2.72, 3.48, 0.52], [0.27, 0.23, 0.17]), egg([2.50, 3.66, 0.5], [0.08, 0.17, 0.08]), ...[1.45, 1.70, 2.05, 2.30].map((x) => limb([x, 3.0, 0.42], [x, 2.74, 0.42], 0.075, 0.08))), 0.07, 0.014, { floats: true }), part('ink', ball([2.78, 3.53, 0.68], 0.05), 0.03, 0.008, { floats: true })];
 
   // ---------- bits and pieces ----------
   const fence = () => [part(mixed('rail', 'railDark', (x, y, z) => 0.35 + 1.2 * noise(x * 0.9, y * 2, z * 2)), lumpy(join(limb([-3, 0, 0], [-3, 1.5, 0], 0.20, 0.17), limb([0, 0, 0], [0.03, 1.42, 0], 0.17, 0.15), ...[0.55, 1.12].map((y, i) => path([[-3.05, y, 0], [-1, y - 0.05 + 0.04 * i, 0.04], [1.2, y + 0.03, -0.03], [3.05, y, 0]], 0.095, 0.05))), 0.02, 1.4), 0.10, 0.036, { care: 2.2 })];
@@ -108,6 +111,7 @@ export function farm({ part, mir, c3, patches }) {
   };
   // lighter copies for further off, and for the far distance
   for (const [n, k] of Object.entries({ sheep: 2.6, graze: 2.6, doze: 2.6, turbine: 2.6, shed: 2.4, fence: 2.2, bale: 2.6, pine: 2.8, homestead: 2.4, rotor: 2.6 })) { const plain = g[n].parts; g[n + 'Far'] = { ...g[n], parts: () => plain().map((p) => ({ ...p, res: p.res * 1.2, err: p.err * k, care: 1.8 })) }; if (n !== 'rotor') g[n + 'Dot'] = { ...g[n], parts: () => plain().filter((p, i) => i < 5).map((p) => ({ ...p, res: p.res * 1.5, err: p.err * k * 2.6, care: 1.2 })) }; }
+  g.sheepFine = { ...g.sheep, parts: () => sheep().map((p) => ({ ...p, res: p.res * 0.8, err: p.err * 0.36, care: 3 })) }; // for the ones that jump right over your head
   g.bigBodyFar = { ...g.bigBody, parts: () => bigBody().map((p) => ({ ...p, err: p.err * 4, care: 1.6 })) };
   return { models: g };
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue, MURK } from './clay.js';
 import { GARDEN_SHADOWS as SHADOWS, CLAY } from './baked.js';
-import { LOOP, CHUNK, ROAD, DINO, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, groundChunk, farGround, pad, patches } from './world.js';
+import { LOOP, CHUNK, ROAD, DINO, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad, patches } from './world.js';
 
 const { sin, cos, abs, min, max, floor, PI, hypot } = Math, clamp = (v, a, b) => max(a, min(b, v));
 const LAWN = hex('#8cc04c'), PATH = [LAWN, hex('#a86d47'), hex('#93593a'), hex('#c18a5c')], TONES = [[120, 178, 66], [160, 207, 92], [110, 168, 62], [172, 214, 104]];
@@ -19,10 +19,10 @@ const DYES = { bloom: ['petal', PINK, PURPLE, BLUE, '#ff9d4d'], tulip: ['tulip',
 const all = (m, c) => ({ ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) }); // one colour all over
 
 // One 60 metre stretch of a green place. Its ground, and what grows there, are made three times: for nearby, for further away, and for the far distance
-export function stretch(root, { mats, models, kinds, shadows, blue, items, dark, pads, humps = [], wet, ground, cut }) {
+export function stretch(root, { k, under, mats, models, kinds, shadows, blue, items, dark, pads, humps = [], wet, ground, cut }) {
   const g = new THREE.Group(), detail = ['', 'Far', 'Dot'].map((far) => {
     const less = far && 'Far';
-    const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: ground(far ? 24 : 60) }, ...(typeof pads === 'function' ? pads(far) : pads)])), mats.floor); floor.renderOrder = -7;
+    const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: ground(far ? 24 : 60) }, ...(typeof pads === 'function' ? pads(far) : pads)])), mats.floor); floor.renderOrder = -7; if (!far) under.press(floor.geometry, k);
     h.add(floor);
     if (humps.length) { const m = new THREE.Mesh(geometry(glue(humps.map((i) => ({ ...i, m: all(models['dune' + less], TONES[1]) })))), mats.dunes); m.renderOrder = -1; h.add(m); } g.add(h); return h;
   });
@@ -34,7 +34,7 @@ export function stretch(root, { mats, models, kinds, shadows, blue, items, dark,
 }
 
 export function buildGarden(scene, models, shadowMap) {
-  bends(1);
+  bends(1); const under = bumps();
   const root = new THREE.Group(); scene.add(root);
   const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, lump: 0.6, freq: 0.02, haze: 0.10 }), shade: shadowMaterial(shadowMap, 0.6), melt: [0, 1, 2, 3].map(() => clay({ lump: 0.5, freq: 0.24, melt: true })) };
   mats.shade.depthTest = false; mats.dunes.uniforms.uTint = mats.floor.uniforms.uTint = mats.ground.uniforms.uTint;
@@ -69,7 +69,7 @@ export function buildGarden(scene, models, shadowMap) {
     for (let i = 0; i < 16; i++) { // pebbles beside the path
       const d = R() * CHUNK, s = k * CHUNK + d, o = side() * (ROAD + 0.5 + R() * R() * 5.5), q = 0.14 + R() * 0.26; items.push({ n: 'crumb', c: [[214, 200, 184], [186, 170, 160], [236, 222, 200]][floor(R() * 3)], x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
-    chunks.push(stretch(root, { mats, models, kinds, shadows: SHADOWS, blue, items, dark, pads, humps, wet, ground: (rows) => groundChunk(k, rows, PATH, false) }));
+    chunks.push(stretch(root, { k, under, mats, models, kinds, shadows: SHADOWS, blue, items, dark, pads, humps, wet, ground: (rows) => groundChunk(k, rows, PATH, false) }));
   }
   bends(0);
 
@@ -83,15 +83,15 @@ export function buildGarden(scene, models, shadowMap) {
   }
   const puffs = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3, h = (i % 3 ? 36 : 54) + R() * 20; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 275, y: h, z: -cos(a) * 275, s: 1.5 + R() * 1.0, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.12 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
-  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); return handles({ root, mats, chunks, pools, back, clouds, plain });
+  const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain });
 }
 
 // what game.js needs from a green place
 // sky: stars, if it's evening there. lod: where the lighter copies take over, near and far, where nothing more can be seen, and the same three looking back from the start screen
-export function handles({ root, mats, chunks, pools, back, clouds, plain, sky = null, lod: [NEAR, FAR, END, BACK, GONE] = [54, 150, 330, -240, -370] }) {
+export function handles({ root, under, mats, chunks, pools, back, clouds, plain, sky = null, lod: [NEAR, FAR, END, BACK, GONE] = [54, 150, 330, -240, -370] }) {
   let every = false, murky = false; const MELT = 0.35, busy = [null, null];
   return {
-    root, ground: mats.ground, clouds: clouds.material, pools,
+    root, ground: mats.ground, clouds: clouds.material, pools, under,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; if (sky && on) sky.visible = false; }, rainy(on) { for (const c of chunks) c.pool.visible = every || on; if (sky) sky.visible = every || !on; },
     update(s, cam, time, looksBack = false, turned = false) { // the same as in the desert, but flowers are taller than gum trees, so they show from a little further off
       const behind = looksBack ? 380 : 130, back0 = looksBack ? BACK : -CHUNK - 40, gone = looksBack ? GONE : -CHUNK - 18;

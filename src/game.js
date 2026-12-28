@@ -51,7 +51,14 @@ async function start() {
   const ute = new THREE.Group(); ute.name = 'ute'; scene.add(ute); // built in two halves, because of the shark
   const parts = splitUte(kit, M), paint = utePaint(); paint.set(saved.ute);
   const halves = [['panels', 'front'], ['tray', 'back']].map((n, i) => { const g = new THREE.Group(), shell = new THREE.Group(); shell.add(new THREE.Mesh(parts[n[0]], paint.mats[i]), new THREE.Mesh(parts[n[1]], skin)); g.add(shell); ute.add(g); return { g, shell }; }), shell = halves[1].shell;
-  const wheels = WHEELS.map(([x, y, z], i) => { const hub = new THREE.Group(), w = new THREE.Mesh(kit.get('wheel'), small); hub.position.set(x, y, z); hub.add(w); halves[i < 2 ? 0 : 1].g.add(hub); return { hub, w }; });
+  const wheels = WHEELS.map(([x, y, z], i) => { const hub = new THREE.Group(), w = new THREE.Mesh(kit.get('wheel'), small); hub.position.set(x, y, z); hub.add(w); halves[i < 2 ? 0 : 1].g.add(hub); return { hub, w, x, y, z, up: 0 }; });
+  // The tyres ride over whatever they roll across: the fat edge of the road, and the pads and scales beside it. The ute tips a little with them, and each wheel moves up and down by itself for the rest
+  const spring4 = { y: 0, pitch: 0, roll: 0 }, ground = (x, z, on) => { let h = 0; for (const k of [-0.24, 0, 0.24, on]) for (const w of [-0.11, 0.11]) h = max(h, land.under.at(k - z, x + w - roadX(k - z)) - (abs(k) === 0.24 ? 0.05 : 0)); return h; };
+  const tread = (x, z, turned, k, dt) => {
+    const c = cos(turned), n = sin(turned), on = G.speed * 0.045 * (cos(G.spin) < 0 ? -1 : 1); for (const w of wheels) { const h = k * ground(x + w.x * c + w.z * n, z - w.x * n + w.z * c, on); w.up += (h - w.up) * ease(h > w.up ? 30 : 12, dt); }
+    const [a, b, d, e] = wheels.map((w) => w.up), side = (b - a + e - d) / 4 / 0.93, back = (d + e - a - b) / 2 / 3.06, mid = (a + b + d + e) / 4 + 0.25 * back; spring4.y = mid; spring4.roll = 0.6 * side; spring4.pitch = -0.6 * back;
+    for (const w of wheels) w.hub.position.y = w.y + clamp(w.up - mid - 0.6 * (side * w.x + back * w.z), -0.14, 0.14);
+  };
   let closeUp = null, fine = false; const mateKit = { get: (n, swap) => (fine && closeUp ? closeUp : kit).get(n, swap) }; // people: smoother models, once they have arrived, for when they're seen up close
   const buddy = makePerson(mateKit, small), { root: mate, chest, head, arms } = buddy; mate.position.set(...TRAY_SPOT); shell.add(mate); // the collector, in the tray
   const DIM = [0.74, 0.7, 0.72], dim = clay({ lump: 0.4, freq: 0.7, round: true, tint: DIM }), driver = makePerson(kit, dim, { seated: true }); // the driver always faces the road
@@ -62,7 +69,7 @@ async function start() {
     driver.root.position.set(...(on ? SEATS.driver : [0.44, 0.85, -0.5])); driver.root.scale.setScalar(on ? 1 : 0.82); dim.uniforms.uTint.value.set(...(on ? [1, 1, 1] : DIM)); driver.open = on; if (driver.look) driver.wear(driver.look);
   };
   const G = { stage: 'go', run: 20, hat: null, lost: false, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, slowV: 0, peek: 0, dodge: 1, wet: false, plan: { hat: 0, cut: 1 }, tally: {}, toys: [], mode: 'title', s: 20, o: 0, vo: 0, skid: 0, drift: 0, place: 0, nose: 0, tilt: 0, speed: 8, wheel: 0, steer: 0, yaw: 0, lean: 0, count: 0, grab: 0, party: 0, view: 0, time: 0, camYaw: roadSlope(20), puffT: 0, face: 0.5,
-    f: 1, turn: 0, spin: 0, look: 0, from0: 0, swing: 1, tapped: -9, whirl: 0, quake: 0, high: 0, brace: false, five: 0, bump: 0 }; // f: which way they're driving; -1 is back for the coins they missed. turn: how much of the turn is left. spin and look: how far round the ute and the camera have come
+    f: 1, turn: 0, spin: 0, look: 0, from0: 0, swing: 1, tapped: -9, whirl: 0, quake: 0, high: 0, brace: false, five: 0, bump: 0, asked: 0, roam: 0 }; // f: which way they're driving; -1 is back for the coins they missed. turn: how much of the turn is left. spin and look: how far round the ute and the camera have come
   mount(false);
   const polish = (on) => { on = on && !!closeUp; if (on === fine) return; fine = on; for (const k of HAT_MODELS) geo[k] = mateKit.get(k); geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); shownHat = undefined; }; // at the hat stall
   const dress = () => { geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); driver.wear(saved.looks[1]); driver.arms.forEach((a, i) => { const s = i ? 1 : -1; a.quaternion.setFromUnitVectors(V(0, -1, 0), V(-s * 0.06, -0.16, -1).normalize()); }); paint.set(saved.ute); toys.show(worn()); const c = PAINTS.find((p) => p.id === saved.ute); ride.colour([1, 3, 5].map((i) => parseInt((c.id === 'rainbow' ? '#f07db0' : c.c).slice(i, i + 2), 16))); shownHat = undefined; };
@@ -121,7 +128,7 @@ async function start() {
     G.paused = false; G.mode = mode; G.stage = 'go'; document.body.className = mode; const play = mode !== 'title';
     // Once every 22 to 35 drives they ride a dinosaur instead of the ute. The start screen already shows it, and it's used up once they've gone a fair way
     const on = trip ? riding : G.next === 'ride' || saved.ride === 0; if (!trip) { G.rode = G.next === 'ride'; if (play && !on) saved.ride--; } if (on !== riding) mount(on); G.riding = on; if (G.gift) { G.gift = null; gift.visible = false; } $('prize').className = ''; $('counter').classList.remove('full'); tip(); if (!trip) G.toys = [...saved.toys]; toys.show(worn()); // a bare ute again: the presents are there to be won
-    Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, skid: 0, drift: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, nose: 0, tilt: 0, f: 1, turn: 0, spin: 0, look: 0, tapped: -9, whirl: 0, quake: 0, bump: 0, brace: false, chestT: 0, target: null, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1, bee: floor(random() * 3), grub: floor(random() * 3) } });
+    Object.assign(G, { s: play ? 0 : 20, run: play ? 0 : 20, o: 0, vo: 0, skid: 0, drift: 0, yaw: 0, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, peek: 0, party: 0, grab: 0, nose: 0, tilt: 0, f: 1, turn: 0, spin: 0, look: 0, tapped: -9, whirl: 0, quake: 0, bump: 0, asked: 0, roam: 0, brace: false, chestT: 0, target: null, hat: geo.mine ? 'mine' : null, lost: false, view: play ? 1 : 0, speed: play ? 2 : 8, tally: {}, plan: { hat: random() < 0.6 ? 0 : 1, cut: random() < 0.4 ? 0 : 1, bee: floor(random() * 3), grub: floor(random() * 3) } });
     if (trip) Object.assign(G, { hat, lost }); if (through) { Object.assign(G, { y: 10.5, vy: -1, party: 1.6 }); sound.drop(); } // they drop in out of the sky
     G.camYaw = roadSlope(G.s); if (play && G.next && !on) weather.force(G.next); else weather.plan(play, on); if (play) { G.next = null; about(); } for (const l of [dust, gold, drops]) for (const d of l) d.t = 9; if (level) level.fresh(); act.price(0); spring.t = -1; spring.long = LONG; stick.pad = null;
     setCount(trip ? G.count : 0, true); layCoins(); stats.fresh(); ptr.x = 0; ptr.seen = false; hover = null; ute.visible = true;
@@ -210,10 +217,11 @@ async function start() {
   // Turning round, to go back for the coins you missed: pull the stick back, press down on the remote, or click the button. The same again to carry on
   const TURN = 1.5, missed = () => coins.some((c) => !c.gone && c.fly < 0 && ahead(c) < -5 && ahead(c) > -170);
   const canTurn = () => G.mode !== 'title' && G.stage === 'go' && !G.paused && !(G.turn > 0) && G.y < 0.2 && G.run < END - 58 && !level.cutting && (G.f < 0 || G.run > 14);
+  const askTurn = () => { if (!(G.turn > 0)) { G.asked = 1.6; tryTurn(); } }, tryTurn = () => { if (canTurn()) { const back = G.f > 0; G.asked = 0; turnRound(); G.roam = back && !missed() ? 7 : 0; } }; // asked for in the middle of a bounce, say? It turns as soon as it can. roam: turned round with nothing to go back for, so let them drive that way for a while
   function turnRound() {
     if (!canTurn()) return; G.turn = TURN; G.from0 = G.spin; G.swing = G.o * G.f > 0 ? 1 : -1; ptr.steer = false; ptr.x = 0; sound.skid(); act.count('turn'); // it swings towards the middle of the road
   }
-  $('turn').onclick = () => { turnRound(); $('turn').blur(); };
+  $('turn').onclick = () => { askTurn(); $('turn').blur(); };
   // For the grown-ups: clicking the small numbers on the start screen picks what the next drive will be like, instead of waiting weeks for it
   let machine = ''; const about = () => { $('about').textContent = G.next ? `next drive: ${{ fog: 'fog', rain: 'rain', storm: 'thunderstorm', ride: 'dinosaur ride' }[G.next]}` : machine; };
   $('corner').onclick = () => { if (G.mode !== 'title' || busy) return; const all = [null, 'fog', 'rain', 'storm', 'ride']; G.next = all[(all.indexOf(G.next || null) + 1) % all.length]; sound.wake(); sound.click(); about(); const on = G.next === 'ride' || saved.ride === 0; if (on !== riding) { mount(on); G.riding = on; } };
@@ -233,7 +241,7 @@ async function start() {
   $('onward').onclick = () => pause(false); $('home3').onclick = () => choose('title'); $('halt').onclick = () => pause(true); $('me3').onclick = $('me').onclick;
   addEventListener('keydown', (e) => { // arrow buttons work too, as a backup
     const d = DIRS[e.key]; if (e.key === 'Enter' && !menus() && !(document.activeElement && document.activeElement.closest('button')) && !e.repeat) { e.preventDefault(); if (!level.press(false)) tap('key'); return; } if (!d) return;
-    if (d[1] > 0 && !menus() && !e.repeat && !(stick.on && abs(stick.y) > 0.3)) turnRound(); e.preventDefault(); if (menus()) { using = 'pad'; if (!e.repeat) nav(...d); return; } if (!d[0]) return; if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
+    if (d[1] > 0 && !menus() && !e.repeat && !(stick.on && abs(stick.y) > 0.3)) askTurn(); e.preventDefault(); if (menus()) { using = 'pad'; if (!e.repeat) nav(...d); return; } if (!d[0]) return; if (d[0] < 0) keys.l = 1; else keys.r = 1; if (!e.repeat) level.pick(d[0]);
   });
   function nav(dx, dy) { // the nearest button in that direction
     const at = document.activeElement, all = [...document.querySelectorAll('button')].filter((b) => b.offsetWidth && getComputedStyle(b).visibility !== 'hidden'), mid = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
@@ -256,7 +264,7 @@ async function start() {
     stick.x = abs(x) < 0.15 ? 0 : (x - 0.15 * Math.sign(x)) / 0.85; const v = abs(y) > abs(x) && abs(y) > 0.6 ? Math.sign(y) : 0, side = v ? 0 : x > 0.6 ? 1 : x < -0.6 ? -1 : 0;
     let move = (side || v) && (side !== stick.side || v !== stick.tilt); if (move) stick.again = 0.45; else if ((side || v) && menus() && (stick.again -= dt) <= 0) { stick.again = 0.17; move = true; } // hold it over to keep going
     if (move) { if (menus()) { if (was && chosen()) nav(side, v); } else if (side && G.stage !== 'go') level.pick(side); } stick.side = side; stick.tilt = v;
-    if (y > 0.7 && abs(x) < 0.5 && !menus()) { const was = stick.pull; stick.pull += dt; if (was < 0.22 && stick.pull >= 0.22) turnRound(); } else if (y < 0.4) stick.pull = 0; // pull it back and hold for a moment
+    if (y > 0.5 && y > abs(x) * 0.85 && !menus()) { const was = stick.pull; stick.pull += dt; if (was < 0.13 && stick.pull >= 0.13) askTurn(); } else if (y < 0.35) stick.pull = 0; // pull it back for a moment. It needn't be straight, or all the way: small thumbs
     if (down && !stick.down) { sound.wake(); if (menus()) { const b = chosen(); if (b && lit) b.click(); } else if (!level.press(false)) tap('pad'); } stick.down = down; // the first press only shows the ring
     if (back && !stick.back) { if (builder.S.on) $('done').click(); else if (G.stage === 'end') choose('title'); else pause(!G.paused); } stick.back = back; // pause, and carry on
     ring();
@@ -342,8 +350,8 @@ async function start() {
     else { const w0 = free ? 4.4 : steering && G.stage === 'go' ? 6.5 : 2.4, slide = (want - G.o) * w0 / 2; acc = ((free ? clamp(slide, -7.5, 7.5) : slide) - G.vo) * 2 * w0 * grip; G.skid = clamp(slide, -7.5, 7.5) - G.vo; }
     // Turning round: the ute swings about on the spot, and halfway through, forwards becomes backwards
     let along = G.f; if (turning) { G.turn = max(0, G.turn - dt); G.spin = G.from0 + G.swing * PI * smooth(1 - G.turn / TURN); along = cos(G.spin); G.f = along < 0 ? -1 : 1; acc = 0; G.skid = 0; G.vo = -sin(G.spin) * G.speed; want = G.o; if (!G.turn && abs(G.spin) > 4) { G.look -= G.spin; G.spin = 0; } }
-    G.look += (G.spin - G.look) * ease(turning ? 3.2 : 4.5, dt); G.back = playing && cos(G.look) < 0; // the camera comes round a little later
-    if (G.f < 0 && !turning && (G.run < 14 || !coins.some((c) => !c.gone && ahead(c) > -3 && ahead(c) < 170))) { if ((G.done1 = (G.done1 || 0) + dt) > 0.35) { G.done1 = 0; turnRound(); } } else G.done1 = 0; // nothing left to go back for
+    if (G.asked > 0) { G.asked -= dt; tryTurn(); } G.look += (G.spin - G.look) * ease(turning ? 3.2 : 4.5, dt); G.back = playing && cos(G.look) < 0; // the camera comes round a little later
+    if (G.f < 0 && !turning && (G.run < 14 || (!coins.some((c) => !c.gone && ahead(c) > -3 && ahead(c) < 170) && !((G.roam -= dt) > 0)))) { if ((G.done1 = (G.done1 || 0) + dt) > 0.35) { G.done1 = 0; turnRound(); } } else G.done1 = 0; // nothing left to go back for
     G.drift += (clamp(G.skid * G.f * 0.055, -0.26, 0.26) * slip - G.drift) * ease(6, dt);
     G.vo = clamp(G.vo + acc * dt, -11, 11); if (G.stage === 'go' || leap >= 0) G.o += G.vo * dt; else G.vo = 0; { const go = (G.speed * along - G.bump * G.f) * dt; G.s += go; G.run += go; }
     const lap = G.s > LOOP ? 1 : G.s < 0 ? -1 : 0; if (lap) { const m = lap * LOOP; G.s -= m; if (!playing) G.run -= m; for (const c of coins) { if (c.from) c.from.z += m; if (c.to) c.to.z += m; } for (const l of [dust, gold, drops]) for (const d of l) d.z += m; level.shift(m); }
@@ -355,7 +363,7 @@ async function start() {
     G.lean += ((turning ? 0.08 * G.swing * sin(PI * G.turn / TURN) : clamp(-acc * G.f * 0.0016, -0.09, 0.09)) - G.lean) * ease(9, dt);
     const onDirt = abs(G.o) < ROAD - 0.6, rough = onDirt ? 0.012 : 0.03, t = G.time;
     const up0 = jump ? jump.y + G.high * jump.along : G.y, uz = jump ? z - jump.along * (END - 1.5 - G.from.run) : z, ux = jump ? mix(x, roadX(G.s + END - G.run), jump.along) : x; ute.visible = leap < 1;
-    G.whirl = max(0, G.whirl - dt); const turned = (G.spin - G.yaw - G.drift + 4 * PI * (G.whirl > 0 ? smooth(1 - G.whirl / 1.5) : 0)) * (jump ? 1 - jump.along : 1); /* whirl: spun round like a top */ ute.position.set(ux, up0, uz); if (jump) ute.rotation.set(jump.pitch, turned, jump.roll, 'YXZ'); else { G.tilt += ((G.y > 0.02 ? G.nose : 0) - G.tilt) * ease(11, dt); ute.rotation.set(clamp(G.vy * 0.02, -0.12, 0.12) + G.tilt, turned, 0, 'YXZ'); } uteShade.position.set(ux - LIGHT[0] * up0 * 0.6, 0.055, uz - LIGHT[2] * up0 * 0.6); uteShade.rotation.y = rideShade.rotation.y = turned - (cos(G.spin) < 0 ? PI : 0); rideShade.position.copy(uteShade.position); uteShade.visible = leap < 0.36 && !riding; rideShade.visible = leap < 0.36 && riding;
+    G.whirl = max(0, G.whirl - dt); const turned = (G.spin - G.yaw - G.drift + 4 * PI * (G.whirl > 0 ? smooth(1 - G.whirl / 1.5) : 0)) * (jump ? 1 - jump.along : 1); /* whirl: spun round like a top */ tread(ux, uz, turned, jump ? 1 - jump.along : 1, dt); ute.position.set(ux, up0 + spring4.y, uz); if (jump) ute.rotation.set(jump.pitch, turned, jump.roll, 'YXZ'); else { G.tilt += ((G.y > 0.02 ? G.nose : 0) - G.tilt) * ease(11, dt); ute.rotation.set(clamp(G.vy * 0.02, -0.12, 0.12) + G.tilt + (riding ? 0 : spring4.pitch), turned, riding ? 0 : spring4.roll, 'YXZ'); } uteShade.position.set(ux - LIGHT[0] * up0 * 0.6, 0.055, uz - LIGHT[2] * up0 * 0.6); uteShade.rotation.y = rideShade.rotation.y = turned - (cos(G.spin) < 0 ? PI : 0); rideShade.position.copy(uteShade.position); uteShade.visible = leap < 0.36 && !riding; rideShade.visible = leap < 0.36 && riding;
     const shake = min(1, G.speed / 6), rumble = rough * (sin(t * 21) + sin(t * 33.7)) * shake + 0.006 * sin(t * 40) + 0.012;
     for (const h of halves) { h.shell.rotation.set(rough * 0.35 * sin(t * 17) * shake, 0, -G.lean + rough * 0.4 * sin(t * 13.3) * shake); h.shell.position.y = rumble + 0.9 * abs(h.shell.rotation.z) + 1.7 * abs(h.shell.rotation.x); } // leaning over lifts it a touch, so the tyres never poke through the tray
     halves[0].g.position.z = -G.gap; halves[1].g.position.z = G.gap * 0.85; halves[0].g.rotation.x = clamp(G.gap, -0.2, 1.3) * 0.14; halves[1].g.rotation.x = -clamp(G.gap, -0.2, 1.3) * 0.12; ute.scale.z = G.gap < 0 ? 1 + G.gap : 1;
@@ -495,7 +503,7 @@ async function start() {
   requestAnimationFrame(frame);
   const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info'), chrome = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent);
   machine = `${chrome ? 'Chromium ' + chrome[1] : 'browser ?'} · ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?'} · ${innerWidth}×${innerHeight}`; about();
-  window.__game = { settle, lands, mount, ride, toys, spring, tap, turnRound, layCoins, grabCoin, coinS, ahead, full, gift, about, get riding() { return riding; }, G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
+  window.__game = { heave, ute, roadX, settle, lands, mount, ride, toys, spring, tap, turnRound, layCoins, grabCoin, coinS, ahead, full, gift, about, get riding() { return riding; }, G, coins, renderer, stats, ptr, camera, step, scene, level, go, act, choose, stick, builder, saved, dress, buddy, driver, weather }; // for testing
 
   // TVs hang on to old copies, so check whether a newer one has been published
   if (!window.ASSETS) fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then(({ version }) => {

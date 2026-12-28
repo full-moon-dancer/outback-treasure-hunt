@@ -37,6 +37,22 @@ export function groundChunk(k, rows, [SAND, DIRT, RUT, LIP] = DESERT, wet = true
   return { n, pos, nrm, col, idx: new Uint16Array(idx) };
 }
 
+// How high the clay is under the tyres: the road's fat edge, and the pads and scales beside it. Each stretch of ground is pressed into a grid of heights, so the wheels can ride over it all instead of sinking in
+export function bumps() {
+  const GRID = 0.25, HALF = 46, WIDE = HALF * 2 + 1, ROWS = LOOP / GRID, h = new Uint8Array(WIDE * ROWS), cell = (j, i) => (i < -HALF || i > HALF ? 0 : h[(((j % ROWS) + ROWS) % ROWS) * WIDE + i + HALF]);
+  return {
+    press(geo, k) {
+      const P = geo.attributes.position.array, I = geo.index.array;
+      for (let t = 0; t < I.length; t += 3) { const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, ya = P[a + 1], yb = P[b + 1], yc = P[c + 1]; if (Math.max(ya, yb, yc) < 0.012) continue; // flat
+        const ax = P[a], bx = P[b], cx = P[c], az = -P[a + 2], bz = -P[b + 2], cz = -P[c + 2], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(d) < 1e-9) continue;
+        for (let j = Math.ceil(Math.min(az, bz, cz) / GRID); j <= Math.max(az, bz, cz) / GRID; j++) { const z = j * GRID, mid = roadX(k * CHUNK + z);
+          for (let i = Math.max(-HALF, Math.ceil((Math.min(ax, bx, cx) - mid) / GRID)); i <= Math.min(HALF, (Math.max(ax, bx, cx) - mid) / GRID); i++) { const x = mid + i * GRID, u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d; if (u < -0.001 || v < -0.001 || u + v > 1.001) continue;
+            const y = Math.round((u * ya + v * yb + (1 - u - v) * yc) * 500), n = (((j + k * CHUNK / GRID) % ROWS) + ROWS) % ROWS * WIDE + i + HALF; if (y > h[n]) h[n] = Math.min(255, y); } } }
+    },
+    at(s, o) { const y = s / GRID, x = o / GRID, j = Math.floor(y), i = Math.floor(x), v = y - j, u = x - i; return ((cell(j, i) * (1 - u) + cell(j, i + 1) * u) * (1 - v) + (cell(j + 1, i) * (1 - u) + cell(j + 1, i + 1) * u) * v) / 500; },
+  };
+}
+
 // The river runs right across the road: two clay banks with water between them
 const riverMid = (o) => RIVER + 6 * Math.sin(o * 0.03) * Math.min(1, Math.abs(o) / 14), riverWide = (o) => RIVER_HALF + 1.4 * Math.sin(o * 0.06 + 1) * Math.min(1, Math.abs(o) / 10);
 function river(water) {
@@ -111,7 +127,7 @@ export function farGround(color, mat) { // flat ground all the way to the horizo
 }
 
 export function buildWorld(scene, models, shadowMap) {
-  const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.014, haze: 0.06 }), foam: clay({ foam: true, round: true, lump: 0.6, freq: 0.3 }), shade: shadowMaterial(shadowMap, 0.6) };
+  const under = bumps(), mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.014, haze: 0.06 }), foam: clay({ foam: true, round: true, lump: 0.6, freq: 0.3 }), shade: shadowMaterial(shadowMap, 0.6) };
   mats.shade.depthTest = false; // shadows lie on top of the clay pads too
   mats.dunes.uniforms.uTint = mats.floor.uniforms.uTint = mats.ground.uniforms.uTint; // they get wet together
   const root = new THREE.Group(); scene.add(root);
@@ -151,7 +167,7 @@ export function buildWorld(scene, models, shadowMap) {
     }
     const g = new THREE.Group();
     const detail = ['', 'Far'].map((far) => { // everything twice: in full for nearby, and with fewer triangles for further away
-      const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: groundChunk(k, far ? 24 : 60) }, ...pads, ...(k === Math.floor(RIVER / CHUNK) ? roadEnds() : [])])), mats.floor); floor.renderOrder = -7;
+      const h = new THREE.Group(), floor = new THREE.Mesh(geometry(glue([{ m: groundChunk(k, far ? 24 : 60) }, ...pads, ...(k === Math.floor(RIVER / CHUNK) ? roadEnds() : [])])), mats.floor); floor.renderOrder = -7; if (!far) under.press(floor.geometry, k);
       h.add(floor, new THREE.Mesh(geometry(glue(items.filter((i) => i.n).map(({ n, c, ...i }) => { const m = models[n + far]; return { ...i, m: c ? { ...m, col: m.col.map((v, j) => ((j & 3) === 3 ? v : c[j & 3])) } : m }; }))), mats.stuff)); if (humps.length) { const m = new THREE.Mesh(geometry(glue(humps.map((i) => ({ ...i, m: models['dune' + far] })))), mats.dunes); m.renderOrder = -1; h.add(m); } g.add(h); return h;
     });
     const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = -4; g.add(sh);
@@ -179,7 +195,7 @@ export function buildWorld(scene, models, shadowMap) {
   root.add(back, clouds, plain);
 
   return {
-    root, ground: mats.ground, clouds: clouds.material, pools,
+    root, ground: mats.ground, clouds: clouds.material, pools, under,
     foggy(on) { murky = on; back.visible = clouds.visible = !on; }, // nothing that far away can be seen
     rainy(on) { for (const c of chunks) c.pool.visible = all || on; },
     update(s, cam, time, looksBack = false, turned = false) { // looksBack: the start screen looks back down the road, so that's where the land has to reach. turned: driving back the other way

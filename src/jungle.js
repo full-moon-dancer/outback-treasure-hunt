@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, glue } from './clay.js';
 import { JUNGLE_SHADOWS as SHADOWS } from './baked.js';
-import { LOOP, CHUNK, ROAD, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, groundChunk, farGround, pad } from './world.js';
+import { LOOP, CHUNK, ROAD, SHOP, CHEST, bends, roadX, roadSlope, rng, hex, bumps, groundChunk, farGround, pad } from './world.js';
 import { stretch, handles, dye } from './garden.js';
 
 const { sin, cos, abs, max, floor, PI, hypot } = Math;
@@ -26,7 +26,7 @@ function scale(seed, color, K, tall) {
 }
 
 export function buildJungle(scene, models, shadowMap) {
-  bends(2); const root = new THREE.Group(); scene.add(root);
+  bends(2); const under = bumps(), root = new THREE.Group(); scene.add(root);
   const mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.02, haze: 0.26 }), shade: shadowMaterial(shadowMap, 0.6), melt: [0, 1, 2, 3].map(() => clay({ lump: 0.5, freq: 0.24, melt: true })) };
   mats.shade.depthTest = false; mats.floor.uniforms.uTint = mats.ground.uniforms.uTint;
   const blue = clay({ ground: true, lump: 0.4 }), chunks = [], pools = [], POOL = hex('#3f7fcc'), FOAM = hex('#86a8ea'), kinds = {};
@@ -63,7 +63,7 @@ export function buildJungle(scene, models, shadowMap) {
     for (let i = 0; i < 14; i++) { // pebbles beside the road
       const d = R() * CHUNK, s = k * CHUNK + d, o = side() * (ROAD + 0.4 + R() * R() * 4.5), q = 0.14 + R() * 0.22; items.push({ n: 'crumb', c: [[214, 176, 200], [170, 140, 180], [232, 205, 214]][floor(R() * 3)], x: roadX(s) + o, y: q * 0.25, z: -d, s: q, r: R() * 6, room: 0 });
     }
-    chunks.push(stretch(root, { mats, models, kinds, shadows: SHADOWS, blue, items, dark, pads, wet, cut: 4, ground: (rows) => groundChunk(k, rows, PATH, false, WIDE) }));
+    chunks.push(stretch(root, { k, under, mats, models, kinds, shadows: SHADOWS, blue, items, dark, pads, wet, cut: 4, ground: (rows) => groundChunk(k, rows, PATH, false, WIDE) }));
   }
   bends(0);
 
@@ -75,5 +75,5 @@ export function buildJungle(scene, models, shadowMap) {
   for (let i = 0; i < 64; i++) { const a = i * 2.39996, e = 0.055 + 0.62 * Math.pow(R(), 1.5), r = 330; stars.push({ m: models.star, x: sin(a) * cos(e) * r, y: sin(e) * r, z: -cos(a) * cos(e) * r, s: 1.5 + R() * 1.7, r: -a }); }
   const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.10 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
   const sky = new THREE.Mesh(geometry(glue(stars)), clay({ backdrop: true, up: true, round: true, lump: 0.4, freq: 0.3, haze: 0, glow: 0.42 })); sky.frustumCulled = false; sky.renderOrder = -9.6;
-  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, mats, chunks, pools, back, clouds, plain, sky, lod: [32, 98, 262, -70, -262] }); // the leaves hide whatever is far off
+  const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, sky, lod: [32, 98, 262, -70, -262] }); // the leaves hide whatever is far off
 }
