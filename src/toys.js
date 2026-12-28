@@ -59,6 +59,16 @@ function lay(surface, [x, z, o]) {
   if (side) rot(tip, -Math.atan(level) * side, side * (-PI / 2 + clampTo(Math.atan(tilt), 0.6))); else rot(Math.atan(level), turn, 0); const r = _e.clone(), N = new THREE.Vector3(0, 1, 0).applyQuaternion(_q), C = new THREE.Vector3(x, side ? o.y : 0, z); let most = -1e9; for (const { q, u = 0 } of [...feel, ...belly]) most = max(most, P.set(...q).sub(C).dot(N) - u); C.addScaledVector(N, most - 0.025 + (o.out || 0));
   return { at: [C.x, C.y, C.z], tip: r.x, turn: r.y, roll: r.z, size: k };
 }
+// The cat lies down on whatever is there: try a few ways of leaning, let it down until something touches, and keep the one that leaves the least air under its paws and belly.
+// under: the lowest bits of the cat, [x, y, z] from the spot it sits on. at: [x, null, z, { turn, size, sink, lean, level }]. sink: how far it's pressed in, for something soft. lean: the most its nose may dip or lift. level: no leaning sideways
+let sole = null; const underside = (m, [X, Y, Z]) => { const low = new Map(); for (let i = 0; i < m.pos.length; i += 3) { const y = m.pos[i + 1] - Y; if (y > 0.13) continue; const x = m.pos[i] - X, z = m.pos[i + 2] - Z, k = `${Math.round(x / 0.09)},${Math.round(z / 0.09)}`, o = low.get(k); if (!o || y < o[1]) low.set(k, [x, y, z]); } return [...low.values()]; };
+function sit(surface, under, [x, , z, o = {}]) {
+  const k = o.size || 1, far = 0.75 * k, { pos, idx } = surface, near = [], e = new THREE.Euler(0, 0, 0, 'YXZ'), v = new THREE.Vector3(), felt = new Map(); // only what's close by
+  for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3]; if (min(pos[a], pos[b], pos[c]) < x + far && max(pos[a], pos[b], pos[c]) > x - far && min(pos[a + 2], pos[b + 2], pos[c + 2]) < z + far && max(pos[a + 2], pos[b + 2], pos[c + 2]) > z - far) near.push(idx[t], idx[t + 1], idx[t + 2]); }
+  const top = (px, pz) => { const i = Math.round(px / 0.04), j = Math.round(pz / 0.04), key = i * 4096 + j; if (!felt.has(key)) { const h = hit({ pos, idx: near }, [i * 0.04 + 0.003, 9, j * 0.04 + 0.003], [0, -1, 0]); felt.set(key, h ? h.p[1] : -9); } return felt.get(key); };
+  const most = o.lean ?? 0.5; let best = null; for (let tip = -most; tip < most + 0.01; tip += most / 5 || 1) for (const roll of o.level ? [0] : [-0.2, -0.1, 0, 0.1, 0.2]) { e.set(tip, o.turn || 0, roll); const gaps = under.map((q) => { v.set(...q).multiplyScalar(k).applyEuler(e); return v.y - top(x + v.x, z + v.z); }), touch = min(...gaps); let air = 0; for (const g of gaps) air += min(g - touch, 0.3 * k); air = air / gaps.length + 0.02 * k * (abs(tip) + abs(roll)); if (!best || air < best.air) best = { air, y: -touch, tip, roll }; }
+  return { ...o, at: [x, best.y - (o.sink ?? 0.03) * k, z], tip: best.tip, turn: o.turn || 0, roll: best.roll, size: k };
+}
 const clampTo = (v, most) => max(-most, min(most, v));
 
 export function makeToys(kit, M, ute) { // ute: its two halves, because of the shark
@@ -76,6 +86,7 @@ export function makeToys(kit, M, ute) { // ute: its two halves, because of the s
       const q = car.id === 'ute' ? TOUCH[id] : id === 'rocketL' && plan.rockets ? [plan.rockets[0] && -plan.rockets[0], ...plan.rockets.slice(1)] : id === 'rocketR' ? plan.rockets : plan[id]; if (!q) { out[id] = null; continue; } let [x, y, z, o = {}] = q; if (car.id === 'ute') { out[id] = { to: ute[o], at: [x, y, z], turn: id === 'dog' ? -0.25 : 0 }; continue; }
       if (id === 'surf' && typeof z === 'object') { out[id] = { to: car.seatFor(z.on, y), ...lay(car.surface(z.on), q) }; continue; }
       if (x === null) { const s = id === 'rocketL' ? -1 : 1, h = hit(car.surface(o.on), [s * 6, y, z], [-s, 0, 0]); x = h ? h.p[0] - s * 0.02 : s; } // against its side
+      if (y === null && id === 'cat') { out[id] = { to: car.seatFor(o.on, z), ...sit(car.surface(o.on), sole ||= underside(M.toyPuss, TOUCH.cat), q) }; continue; }
       if (y === null) { const h = hit(car.surface(o.on), [x, 9, z], [0, -1, 0]); y = h ? h.p[1] : 1; } out[id] = { to: car.seatFor(o.on, z), at: [x, y, z], ...o };
     } if (plan && out.surf && ((plan.rockets || [])[3] || {}).board) { const { at, tip, turn, roll, size } = out.surf, n = new THREE.Vector3(0, 1, 0).applyEuler(_e.set(tip, turn, roll, 'YXZ')).multiplyScalar(0.13 * size + 0.20 * plan.rockets[3].size); out.rocketB = [at[0] + n.x, at[1] + n.y, plan.rockets[2] + 0.1]; } // on that side it's strapped onto the surfboard instead
     fits.set(car, out); return out;
