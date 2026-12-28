@@ -9,7 +9,7 @@ copyFileSync(FONT, 'img/font.woff2');
 const page = readFileSync('src/page.html', 'utf8');
 const inline = (k) => `data:image/webp;base64,${readFileSync(k).toString('base64')}`; // the loading picture travels inside the page, so it shows at once
 const fill = (f, from = page) => from.replace(/\{\{([^}]+)\}\}/g, (_, k) => (k.startsWith('inline:') ? inline(k.slice(7)) : f(k === 'font' ? 'img/font.woff2' : k)));
-writeFileSync('index.html', fill((k) => (k === 'script' ? `<script src="game.js?v=${VERSION}"></script>` : `${k}?v=${VERSION}`)));
+writeFileSync('index.html', fill((k) => (k === 'script' ? `<script src="game.js?v=${VERSION}" onerror="stuck()"></script>` : `${k}?v=${VERSION}`)));
 writeFileSync('pads.html', fill((k) => `${k}?v=${VERSION}`, readFileSync('src/pads.html', 'utf8')));
 writeFileSync('version.json', JSON.stringify({ version: VERSION }) + '\n');
 writeFileSync('.nojekyll', '');

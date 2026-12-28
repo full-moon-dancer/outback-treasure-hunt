@@ -12,6 +12,8 @@ html, body { height: 100%; overflow: hidden; background: #eeb067; user-select: n
 body { font-family: Chunky, "Arial Rounded MT Bold", Arial, sans-serif; color: #fff6e6; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #loading { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; font-size: 6vh; color: #7a2f1d; background: #eeb067 var(--clay) center / cover; } #loading div { text-align: center; } #loading div > img { display: block; height: 24vh; margin: 0 auto 3vh; } #loading b { display: inline-block; position: relative; width: 14vh; height: 14vh; margin: 0 1.2vh; } #loading b::after { content: ''; position: absolute; left: 14%; right: 14%; bottom: -1.6vh; height: 2.4vh; border-radius: 50%; background: radial-gradient(closest-side, rgba(110, 40, 12, .5), rgba(110, 40, 12, 0)); animation: under 1s infinite; } #loading i { display: block; width: 14vh; height: 14vh; overflow: hidden; animation: hop 1s infinite; } #loading u { display: block; height: 14vh; width: 140vh; background: url("{{inline:img/spin.webp}}") 0 0 / 100% 100%; animation: spin 1s steps(10) infinite; } #loading b:nth-of-type(2) *, #loading b:nth-of-type(2)::after { animation-delay: -.82s; } #loading b:nth-of-type(3) *, #loading b:nth-of-type(3)::after { animation-delay: -.64s; } #loading p, #loading.no img, #loading.no b { display: none; } #loading.no p { display: block; }
+/* something didn't arrive: a button to try again, and what went wrong, in the corner */
+#retry { display: none; position: relative; width: min(60vh, 60vw); aspect-ratio: 3 / 2; animation: swell .7s ease-in-out infinite alternate; } #loading.bad #retry { display: block; } #loading.bad div > img, #loading.bad b { display: none; } #loading.no ~ #corner, #loading.bad ~ #corner { z-index: 9; }
 @keyframes hop { 0%, 100% { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .6, .4, 1); } 38% { transform: translateY(-5vh); animation-timing-function: cubic-bezier(.6, 0, .8, .4); } 76% { transform: translateY(0); } } @keyframes under { 0%, 76%, 100% { transform: scale(1); opacity: 1; } 38% { transform: scale(.66); opacity: .5; } } @keyframes spin { to { transform: translateX(-140vh); } } /* they hop and turn, and always keep their shape */
 h1 { position: fixed; top: 2vh; left: 0; right: 0; line-height: 0; } h1 img { display: block; width: min(170vh, 96vw); margin: 0 auto; }
 .digit { display: block; width: 1.2em; height: 1.2em; background: url("{{img/digits.webp}}") 0 0 / 1000% 100%; } #count, #cost, #jar, #cost2, .tile span { display: flex; align-items: center; }
@@ -86,7 +88,7 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="loading"><div><img src="{{inline:img/loading.webp}}" alt="Loading"><b><i><u></u></i></b><b><i><u></u></i></b><b><i><u></u></i></b><p>This browser can’t draw 3D pictures.</p></div></div>
+<div id="loading"><div><img src="{{inline:img/loading.webp}}" alt="Loading"><b><i><u></u></i></b><b><i><u></u></i></b><b><i><u></u></i></b><p>This browser can’t draw 3D pictures.</p><button id="retry" aria-label="Try again"><img src="{{inline:img/again.webp}}" alt=""></button></div></div>
 <h1><img src="{{img/title.webp}}" alt="Outback Treasure Hunt"></h1>
 <button id="drive" class="pick"><img src="{{img/drive.webp}}" alt="Drive"></button>
 <button id="collect" class="pick"><img src="{{img/collect.webp}}" alt="Collect"></button>
@@ -116,8 +118,19 @@ body:not(.title) h1, body:not(.title) .pick, body:not(.title) #pads, body:not(.t
 <button id="tabpaint" aria-label="Paint"><img src="{{img/tabpaint.webp}}" alt=""></button><button id="tabtoys" aria-label="Presents"><img src="{{img/tabtoys.webp}}" alt=""></button>
 <button id="buy" aria-label="Buy it"><img src="{{img/coin.webp}}" alt=""><span id="cost2"></span></button><button id="done" aria-label="Finished"><img src="{{img/done.webp}}" alt=""></button></div>
 <div id="pause"><img src="{{img/paused.webp}}" alt="Paused"><div><button id="onward" aria-label="Keep going"><img src="{{img/onward.webp}}" alt=""></button><button id="me3" aria-label="Change your clothes"><img src="{{img/me.webp}}" alt=""></button><button id="swap" aria-label="Swap the driver and the baby dinosaur"><img src="{{img/swap.webp}}" alt=""></button><button id="home3" aria-label="Back to the start"><img src="{{img/home.webp}}" alt=""></button></div></div>
-<div id="corner"><div id="stats"></div><div id="about"></div></div>
+<div id="corner"><div id="problem"></div><div id="stats"></div><div id="about"></div></div>
 <div id="wipe"></div>
+<script>
+// The game couldn't start: offer to try again. It's here, not in the game, so it works even if the game itself is what didn't arrive
+function stuck() {
+  var box = document.getElementById('loading'), again = document.getElementById('retry'), held = true; if (box.classList.contains('bad')) return;
+  box.classList.add('bad'); var why = document.getElementById('problem'); if (!why.textContent) why.textContent = "problem: the game didn't arrive"; again.onclick = function () { location.reload(); }; again.focus();
+  setInterval(function () { // any button on a controller will do, once it has been let go of
+    var down = false; try { down = Array.from(navigator.getGamepads()).some(function (p) { return p && p.buttons.some(function (b) { return b.pressed; }); }); } catch (e) { /* no controllers here */ }
+    if (down && !held) location.reload(); held = down;
+  }, 100);
+}
+</script>
 {{script}}
 </body>
 </html>

@@ -30,9 +30,10 @@ const mix = (a, b, t) => a + (b - a) * t;
 const ease = (rate, dt) => 1 - exp(-rate * dt);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-// If anything breaks on the TV, say so in the corner so it can be photographed.
-window.addEventListener('error', (e) => { $('stats').textContent = `problem: ${e.message} · v${VERSION}`; });
-window.addEventListener('unhandledrejection', (e) => { $('stats').textContent = `problem: ${e.reason && e.reason.message || e.reason} · v${VERSION}`; });
+// If anything breaks on the TV, say so in the corner so it can be photographed. The first thing to break stays there, because the rest usually follow from it.
+const broken = (what) => { if (!$('problem').textContent) $('problem').textContent = `problem: ${what} · v${VERSION}`; };
+window.addEventListener('error', (e) => broken(e.message));
+window.addEventListener('unhandledrejection', (e) => broken(e.reason && e.reason.message || e.reason));
 
 async function start() {
   // ---------- set up the picture ----------
@@ -45,10 +46,19 @@ async function start() {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.5, 700);
   shared.uTex.value = makeLumpTexture(); shared.uDent.value = makeDentTexture(); shared.uBend.value = CURVE;
 
-  const sheet = (name) => new Promise((ok, bad) => new THREE.TextureLoader().load(asset(name), ok, undefined, () => bad(new Error(name))));
-  const box = async (name) => { if (window.ASSETS) return unpack(Uint8Array.from(atob(window.ASSETS[name].split(',')[1]), (c) => c.charCodeAt(0)).buffer); const r = await fetch(asset(name)); if (!r.ok) throw new Error(`${name} ${r.status}`); return unpack(await r.arrayBuffer()); };
+  const fetchFile = async (name) => {
+    if (window.ASSETS) { if (!window.ASSETS[name]) throw new Error(name); return Uint8Array.from(atob(window.ASSETS[name].split(',')[1]), (c) => c.charCodeAt(0)).buffer; }
+    for (let go = 1; ; go++) { // a TV's wifi can drop out for a moment, or go quiet halfway through a file, so have three goes at each one
+      const stop = new AbortController(); let timer = 0; const alive = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(), 30000); };
+      try {
+        alive(); const r = await fetch(asset(name), { signal: stop.signal }); if (!r.ok) throw new Error(r.status);
+        const from = r.body.getReader(), parts = []; for (;;) { const { done, value } = await from.read(); if (done) break; alive(); parts.push(value); } return await new Blob(parts).arrayBuffer();
+      } catch (e) { if (go === 3) throw new Error(`${name} didn't arrive (${e.message})`); } finally { clearTimeout(timer); }
+      await new Promise((ok) => { setTimeout(ok, go * 1000); });
+    }
+  };
+  const box = async (name) => unpack(await fetchFile(name)), sheet = async (name) => { const url = URL.createObjectURL(new Blob([await fetchFile(name)], { type: 'image/png' })); try { return await new THREE.TextureLoader().loadAsync(url); } catch (e) { throw new Error(`${name} can't be read`); } finally { URL.revokeObjectURL(url); } };
   const [common, green, jungle, country, shadowMap, bigShadow, greenShadow, wildShadow, farmShadow] = await Promise.all([box('models.bin'), box('garden.bin'), box('jungle.bin'), box('farm.bin'), sheet('shadows.png'), sheet('shadows2.png'), sheet('shadows3.png'), sheet('shadows4.png'), sheet('shadows5.png')]);
-  const fetchFile = async (name) => { if (window.ASSETS) { if (!window.ASSETS[name]) throw new Error(name); return Uint8Array.from(atob(window.ASSETS[name].split(',')[1]), (c) => c.charCodeAt(0)).buffer; } const q = await fetch(asset(name)); if (!q.ok) throw new Error(`${name} ${q.status}`); return q.arrayBuffer(); };
   const M = { ...common, ...green, ...jungle, ...country }, geo = {}; for (const k of ['coin', 'coinFar', 'puff', 'loon']) geo[k] = geometry(M[k]);
   const kit = makeKit(M); for (const k of HAT_MODELS) geo[k] = kit.get(k);
   const lands = [buildWorld(scene, M, shadowMap), buildGarden(scene, M, greenShadow), buildJungle(scene, M, wildShadow), buildFarm(scene, M, farmShadow)]; let land = lands[0]; scene.onBeforeRender = (_, __, cam) => land.focus?.(cam); // the places they can drive in
@@ -705,4 +715,4 @@ async function start() {
     if (version !== VERSION && new URLSearchParams(location.search).get('v') !== String(version)) location.replace(`?v=${version}`);
   }).catch(() => {});
 }
-start();
+start().catch((e) => { broken(e && e.message || e); if ($('loading')) window.stuck(); });
