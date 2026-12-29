@@ -169,7 +169,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   function stepShop(dt, t) {
     const q = next(stalls(G), 30); if (q !== stocked) { stocked = q; if (q) restock(); } stall.visible = sShade.visible = G.mode !== 'title' && !!q && shows(q); if (!stall.visible) return;
     stall.position.set(SX(q) + STALL_O, 0, Z(q.at)); sShade.position.x = stall.position.x; sShade.position.z = stall.position.z; const far = abs(q.at - G.run) > 60; counters.forEach((m, i) => { m.visible = far === !!i; });
-    if (G.stage === 'go' && G.lost && !shop && onward() && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1 }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(min(PRICE, saved.coins)); }
+    if (G.stage === 'go' && G.lost && !shop && onward() && q.at + 1 - G.run < 0.4 && q.at + 1 - G.run > -3) { shop = { q, t: 0, pick: 1, done: -1, cost: min(PRICE, saved.coins) }; G.stage = 'shop'; document.body.classList.add('shop'); act.price(shop.cost); }
     const on = shop && shop.done < 0; if (shop) shop.t += dt; if (on && ptr.seen) { const h = hatAt(); if (h >= 0) shop.pick = h; }
     hats.forEach((h, i) => {
       const hot = on && shop.pick === i; h.up += ((hot ? 1 : 0) - h.up) * ease(12, dt); const size = sizeUp(h.m.geometry = onShow(h.n), BRIMS.includes(h.n)); h.low = TABLE - size.low; h.mid = size.mid; const dark = size.wide * 2.5 * (1 - 0.35 * h.up); h.dark.position.set(h.x + 0.05, TABLE + 0.01, 0.10); h.dark.scale.set(dark, 1, dark * 0.9); h.dark.visible = h.m.visible = !(shop && shop.done >= 0 && shop.pick === i); if (far) h.m.geometry = geo[h.n + 'Far'];
@@ -247,7 +247,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   // one press of the button, from the remote or a controller
   function press(pointed) {
     if (G.stage === 'shop' && shop && shop.done < 0 && shop.t > 0.5) {
-      if (pointed) { const h = hatAt(); if (h < 0) return true; shop.pick = h; } const n = min(PRICE, saved.coins);
+      if (pointed) { const h = hatAt(); if (h < 0) return true; shop.pick = h; } const n = shop.cost;
       shop.done = 0; flying.geometry = geo[hats[shop.pick].n]; act.pay(n, tmp.set(stall.position.x, 2.4, stall.position.z)); sound.pay(n); act.price(0); return true;
     }
     if (G.stage === 'chest' && chest.t > 0.4) { G.stage = 'open'; chest.t = 0; chest.vl = 6; sound.creak(); sound.sparkle(); if (G.place === 3) chest.show = act.reveal(); else sound.hooray(); bloom(G.place === 2 ? FLOCK : PER * 3, 6); act.burst(tmp.set(X(END), 2.6 + G.high, Z(END)), 26, 6); if (G.place !== 3) act.party(2); return true; }
