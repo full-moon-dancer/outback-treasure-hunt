@@ -64,7 +64,7 @@ export function buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next
     const D = g.dir, u = (G.run - g.at) * G.f, tb = -u / max(G.speed, 4); if (walk.f !== G.f && !(G.turn > 0)) { walk.f = G.f; if (abs(u) > 5) { walk.over = null; walk.t = 0; } } // coming back the other way: another bounce
     const i = GRUBS.indexOf(g); let v = 0; // o: how far across its nose has come, measured in the way it walks
     if (G.f < 0) v = u > 8 || walk.o > REACH + 0.4 ? 1.6 : 0; else if (u < -9) v = clamp((REACH - walk.o) / max(tb - 0.7, 0.15), 0, 2.4); else if (u > 8) v = 1.6; walk.o += v * dt;
-    if (walk.over === null && u > -4.6) { walk.over = !G.tall && D * G.o < walk.o + 2.0 && D * G.o > walk.o - 11; if (!walk.over) act.count('dodge'); }
+    if (walk.over === null && u > -4.6) { walk.over = !G.tall && !G.sky && D * G.o < walk.o + 2.0 && D * G.o > walk.o - 11; if (!walk.over) act.count('dodge'); }
     if (walk.over && walk.t === 0) { // up over its back: the nose lifts, then boing
       if (u < -2.2) { G.y = max(G.y, 0.75 * smooth((u + 4.6) / 2.4)); G.vy = 0; G.nose = 0.42; }
       else { walk.t = 0.001; G.y = max(G.y, 0.75); G.vy = 6.6; G.nose = 0; act.party(1.1); sound.boing(); sound.giggle(); act.count('bounce'); }

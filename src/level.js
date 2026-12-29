@@ -21,14 +21,14 @@ export const RIVERS = [{ at: RIVER, sharks: 1 }, { at: RIVER + LOOP, sharks: 2 }
 export const STALLS = [{ at: SHOP }, { at: SHOP + LOOP }];
 export const stalls = (G) => (G.place === 3 ? COUNTERS.filter((q) => !q.lane || q.lane === fork.lane) : STALLS); // at the farm there's one on each road
 export const rivers = (G) => (G.place ? [] : RIVERS);
-const CHEST_STOP = END - 8.5, CHEST_K = 1.7, STALL_K = 1, STALL_O = 8.5, DIVE = 2.5, PRICE = 5;
+const CHEST_K = 1.7, STALL_K = 1, STALL_O = 8.5, PRICE = 5;
 
 const { min, max, abs, sin, cos, exp, atan2, asin, floor, PI, random, sign } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), mix = (a, b, t) => a + (b - a) * t, ease = (r, dt) => 1 - exp(-r * dt), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 const LAST = [[DINOS[0], { ...DINOS[0], at: DINO - LOOP }], [RIVERS[0], { ...RIVERS[0], at: RIVER - LOOP }]], inView = (d, ahead, behind) => d < ahead && d > -behind; // the start screen looks back at what it has passed
-const seen = () => (shared.uMist.value ? MURK + 12 : 290); // the furthest anything shows, where it's still hidden behind the curve of the land, or by fog
+const seen = () => (shared.uMist.value ? MURK + 12 : shared.uAloft.value ? 345 : 290); // the furthest anything shows, where it's still hidden behind the curve of the land, or by fog
 export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, farmShadow, blob, G, ptr, camera, act }) {
   const mesh = (name, mat, parent) => { const m = new THREE.Mesh(geo[name] || (geo[name] = geometry(M[name])), mat); m.name = name; m.frustumCulled = false; parent.add(m); return m; };
   const shade = (name, k = 1, list = BIG_SHADOWS, sheet = bigShadow, down = 2) => { // a soft shadow from the second sheet, which is four across and two down
@@ -36,7 +36,8 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     for (let j = 0; j < u.count; j++) u.setXY(j, (i % 4 + u.getX(j)) / 4, (down - 1 - floor(i / 4) + u.getY(j)) / down);
     const m = new THREE.Mesh(g, shadowMaterial(sheet, 0.66)); m.position.y = 0.06; m.renderOrder = -4; m.frustumCulled = false; scene.add(m); return m;
   };
-  const next = (list, by) => (G.back ? list.findLast((q) => q.at < G.run + by) : list.find((q) => G.run < q.at + by)), shows = (q) => abs(q.at - G.run) < seen(), onward = () => G.f > 0 && !(G.turn > 0); // whichever is coming up, the way they're looking. onward: not on the way back for missed coins
+  const next = (list, by) => (G.back ? list.findLast((q) => q.at < G.run + by) : list.find((q) => G.run < q.at + by)), shows = (q) => abs(q.at - G.run) < seen(), onward = () => G.f > 0 && !(G.turn > 0) && !G.sky; // whichever is coming up, the way they're looking. onward: not on the way back for missed coins, and not from up in a plane
+  const stopAt = () => END - (G.sky ? G.sky.stop : 8.5), size = () => (G.sky ? G.sky.chest : 1), DIVE = () => (G.sky ? 3.8 : 2.5); // a plane needs a very big treasure chest, and more room in front of it
   const met = new Set(); // creatures they've already met on this drive, who leave them alone after that
   const X = (run) => roadX(G.s + run - G.run), Z = (run) => -(G.s + run - G.run), SX = (q) => (q.lane && fork.on ? laneX(q.at, q.lane) : X(q.at)), extra = () => (G.place === 3 ? flock : wild); // extra: what happens in the jungle, or at the farm
 
@@ -151,7 +152,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       G.gap = b < SHUT ? WIDE * smooth((b - 0.02) / 0.3) + 0.03 * sin(b * 40) : WIDE * (1 - smooth((b - SHUT) / 0.16)) - 0.14 * sin(clamp((b - SHUT - 0.16) / 0.3, 0, 1) * PI);
       if (a < SHUT + 0.16 && b >= SHUT + 0.16) { act.hop(3.6); act.drops(tmp.set(X(G.run) + G.o, 0.3, Z(G.run)), 14, 4); } if (b > SHUT + 0.6) { cut = null; G.gap = 0; }
     }
-    return inWater;
+    return inWater && !G.sky;
   }
 
   // ---------- the hat stall ----------
@@ -191,31 +192,31 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   const PER = 9, blooms = what[0].map((g) => { const m = new THREE.InstancedMesh(g, clay({ lump: 0.4, freq: 0.8, glow: 0.05 }), PER); m.frustumCulled = false; scene.add(m); return m; });
   const strewn = new THREE.InstancedMesh(spotGeo, shadowMaterial(blob, 0.78), PER * 3); strewn.renderOrder = -3; strewn.frustumCulled = false; scene.add(strewn); // the soft shadow under each of them
   const LIE = [-1.35, -1.35, 0, -1.48], REST = [M.flowerPink, M.jungleLeaf, null, M.cog].map((m, j) => m && Array.from({ length: 9 }, (_, i) => { const c = cos(LIE[j] * i / 8), d = sin(LIE[j] * i / 8); let low = 0; for (let v = 0; v < m.n; v++) low = max(low, Math.hypot(m.pos[v * 3], m.pos[v * 3 + 1]) * c + m.pos[v * 3 + 2] * d); return low; })), propped = (flat) => { const u = clamp(flat, 0, 1) * 8, i = min(7, floor(u)); return mix(REST[G.place][i], REST[G.place][i + 1], u - i); }; // how far its middle has to be off the ground, from standing on its edge to lying down, so that no part of it ever sinks in
-  const petals = [], bed = (p) => { const r = 0.7 * p.k; return max(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => act.under(END - p.z - b, X(END) + p.x + a))); }, floorAt = (x, z) => { if (G.place !== 2) return 0; const d = max(abs(x) / 5.4, z / 2.9); return RISE * (1 - smooth((d - 0.82) / 0.26)); }; let calm = 9, chest = { t: 0, lid: 0, vl: 0, hopT: 9 };
+  const petals = [], bed = (p) => { const n = size(), r = 0.7 * p.k * n; return max(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => act.under(END - p.z * n - b, X(END) + p.x * n + a))) / n; }, floorAt = (x, z) => { if (G.place !== 2) return 0; const n = size(); x *= n; z *= n; const d = max(abs(x) / 5.4, z / 2.9); return RISE * (1 - smooth((d - 0.82) / 0.26)) / n; }; let calm = 9, chest = { t: 0, lid: 0, vl: 0, hopT: 9 };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = V();
-  function bloom(n, up) { for (let i = 0; i < n; i++) petals.push({ yaw: PI + (random() - 0.5) * 2.4, x: (random() - 0.5) * 2.6, y: 2.4 + G.high, z: (random() - 0.5) * 1.2, vx: (random() - 0.5) * 8, vy: up + random() * 4.5, vz: (random() - 0.35) * 6, r: random() * 6, w: (random() - 0.5) * 9, k: (0.55 + random() * 0.45) * (G.place === 2 ? 1.5 : 1), t: 0 }); while (petals.length > PER * 3) petals.shift(); }
+  function bloom(n, up) { for (let i = 0; i < n; i++) petals.push({ yaw: PI + (random() - 0.5) * 2.4, x: (random() - 0.5) * 2.6, y: 2.4 + G.high / size(), z: (random() - 0.5) * 1.2, vx: (random() - 0.5) * 8, vy: up + random() * 4.5, vz: (random() - 0.35) * 6, r: random() * 6, w: (random() - 0.5) * 9, k: (0.55 + random() * 0.45) * (G.place === 2 ? 1.5 : 1), t: 0 }); while (petals.length > PER * 3) petals.shift(); }
   function stepChest(dt, t) {
     const on = G.mode !== 'title' && END - G.run < seen(); box.visible = cShade.visible = on; for (const b of [...blooms, strewn]) b.visible = on && petals.length > 0; if (!on) return; farTub.visible = farLid.visible = END - G.run > 70; tub.visible = topLid.visible = !farTub.visible;
-    if (G.stage === 'gone') act.travel(); const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt; calm += dt; G.chestT = chest.t; const wild3 = G.place === 2;
-    if (G.stage === 'go' && G.run >= CHEST_STOP - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
+    if (G.stage === 'gone') act.travel(); const x = X(END), z = Z(END); chest.t += dt; chest.hopT += dt; calm += dt; G.chestT = chest.t; const wild3 = G.place === 2, n = size(), LONG = DIVE(); box.scale.setScalar(CHEST_K * n);
+    if (G.stage === 'go' && G.run >= stopAt() - 0.4) { G.stage = 'chest'; chest.t = 0; document.body.classList.add('chest'); sound.sparkle(); }
     let open = 0, y = 0, tilt = 0;
     if (G.stage === 'chest') { const w = chest.t % 1.5; y = w < 0.5 ? 0.45 * sin(w / 0.5 * PI) : 0; tilt = w < 0.5 ? 0.05 * sin(w * 38) : 0; open = w < 0.5 ? 0.12 * sin(w / 0.5 * PI) : 0; }
     if (G.stage === 'open') { open = 1.95; if (chest.t > (wild3 ? 3.3 : chest.show || 1.5)) { G.stage = 'end'; chest.t = 0; document.body.classList.remove('chest'); document.body.classList.add('end'); act.ended(); } }
     if (G.stage === 'end') open = 1.95; // wide open, waiting: dive in to the next place, or the same place again?
-    if (G.stage === 'leap') { open = chest.t > DIVE + 0.05 ? 0 : 1.95; if (chest.t > DIVE * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > DIVE + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(wild3 ? 3 : 12, 5); } if (chest.t > DIVE + 1.4) { G.stage = 'gone'; return; } }
+    if (G.stage === 'leap') { open = chest.t > LONG + 0.05 ? 0 : 1.95; if (chest.t > LONG * 0.60 && !chest.stuck) { chest.stuck = true; sound.squelch(); act.party(0.9); } if (chest.t > LONG + 0.05 && !chest.shut) { chest.shut = true; chest.hopT = 0; sound.thud(); sound.sparkle(); bloom(wild3 ? 3 : 12, 5); } if (chest.t > LONG + 1.4) { G.stage = 'gone'; return; } }
     if (chest.hopT < 0.45) { y = 0.7 * sin(chest.hopT / 0.45 * PI); tilt = 0.07 * sin(chest.hopT * 40); }
     chest.vl += ((open - chest.lid) * 160 - chest.vl * 13) * dt; chest.lid = max(0, chest.lid + chest.vl * dt); lid.rotation.x = -chest.lid;
-    box.position.set(x, y + G.high, z); box.rotation.z = tilt; cShade.position.set(x, 0.06 + G.high, z); cShade.scale.setScalar(wild3 ? 0.62 : 1);
+    box.position.set(x, y * n + G.high, z); box.rotation.z = tilt; cShade.position.set(x, 0.06 + G.high, z); cShade.scale.setScalar((wild3 ? 0.62 : 1) * n);
 
     petals.forEach((p) => { p.t += dt; p.bed = wild3 ? 0 : bed(p); const low = p.low = wild3 ? floorAt(p.x, p.z) : p.bed + propped(1) * p.k; if (p.y < low && !p.vy) p.y = low; if (wild3 && p.y <= low + 0.01 && p.vy <= 0 && random() < dt * 0.55) { p.vy = 3.4; p.turn = (random() - 0.5) * 2; } /* lambs keep hopping */ if (p.turn) { p.yaw += p.turn * dt * 2; if (p.y <= low) p.turn = 0; } if (p.y > low || p.vy > 0) { p.vy -= 12 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.r += p.w * dt; if (p.y < low) { p.y = low; p.vy = p.vy < -3 ? -p.vy * 0.35 : 0; p.vx *= 0.5; p.vz *= 0.5; if (!p.vy) { p.vx = p.vz = 0; } } } });
     petals.forEach((a, i) => { if (a.vy > 0) return; const R = 0.8 * a.k, e = ease(7, dt); // on the way down, each flower drifts to a spot of its own
       for (let j = 0; j < i; j++) { const c = petals[j]; if (c.vy > 0) continue; let dx = a.x - c.x, dz = a.z - c.z; const gap = R + 0.8 * c.k, d = Math.hypot(dx, dz) || 0.01; if (d >= gap) continue; const s = (gap - d) / d * 0.5 * e; dx = (dx || 0.01) * s; dz *= s; a.x += dx; a.z += dz; c.x -= dx; c.z -= dz; }
       const px = wide + R - abs(a.x), pz = deep + R - abs(a.z); if (px > 0 && pz > 0) { if (px < pz) a.x += (a.x < 0 ? -px : px) * e * 1.6; else a.z += (a.z < 0 ? -pz : pz) * e * 1.6; }
-      if (wild3 && G.stage !== 'leap') { const u = a.x - G.o, w = a.z - (END - G.run), ux = 1.3 + R - abs(u), uz = 3 + R - abs(w); if (ux > 0 && uz > 0) a.x += (u < 0 ? -ux : ux) * e * 1.6; } }); // and not into the ute
-    blooms.forEach((b, j) => { for (let i = 0; i < PER; i++) { const p = petals[i * 3 + j]; if (!p) m4.makeScale(0, 0, 0); else { const rest = wild3 ? (p.landed = p.landed || p.y < floorAt(p.x, p.z) + 0.02) : p.vy <= 0 && p.y < p.low + 0.9 * p.k ? 1 : 0; p.flat = (p.flat || 0) + (rest - (p.flat || 0)) * ease(8, dt); m4.compose(tmp.set(x + p.x, wild3 ? p.y : max(p.y, p.bed + propped(p.flat) * p.k), z + p.z), wild3 ? q.setFromEuler(e.set(sin(p.r) * 0.9 * (1 - p.flat), p.yaw, cos(p.r) * 0.9 * (1 - p.flat))) : q.setFromEuler(e.set(LIE[G.place] * p.flat, 0, p.r)), sc.setScalar(p.k * min(1, p.t * 6))); } b.setMatrixAt(i, m4); const near = p && !wild3 ? clamp(1 - (tmp.y - p.bed - 0.3) / 3, 0, 1) : 0; const size = near * (p ? p.k * (2.4 + 1.9 * near) : 0); m4.makeScale(size, 1, size); if (near) m4.setPosition(x + p.x - 0.14 * p.k, p.bed + 0.03, z + p.z + 0.06); strewn.setMatrixAt(i * 3 + j, m4); } b.instanceMatrix.needsUpdate = true; }); strewn.instanceMatrix.needsUpdate = true;
+      if (wild3 && !G.sky && G.stage !== 'leap') { const u = a.x - G.o, w = a.z - (END - G.run), ux = 1.3 + R - abs(u), uz = 3 + R - abs(w); if (ux > 0 && uz > 0) a.x += (u < 0 ? -ux : ux) * e * 1.6; } }); // and not into the ute
+    blooms.forEach((b, j) => { for (let i = 0; i < PER; i++) { const p = petals[i * 3 + j]; if (!p) m4.makeScale(0, 0, 0); else { const rest = wild3 ? (p.landed = p.landed || p.y < floorAt(p.x, p.z) + 0.02) : p.vy <= 0 && p.y < p.low + 0.9 * p.k ? 1 : 0; p.flat = (p.flat || 0) + (rest - (p.flat || 0)) * ease(8, dt); m4.compose(tmp.set(x + p.x * n, (wild3 ? p.y : max(p.y, p.bed + propped(p.flat) * p.k)) * n, z + p.z * n), wild3 ? q.setFromEuler(e.set(sin(p.r) * 0.9 * (1 - p.flat), p.yaw, cos(p.r) * 0.9 * (1 - p.flat))) : q.setFromEuler(e.set(LIE[G.place] * p.flat, 0, p.r)), sc.setScalar(p.k * n * min(1, p.t * 6))); } b.setMatrixAt(i, m4); const near = p && !wild3 ? clamp(1 - (tmp.y / n - p.bed - 0.3) / 3, 0, 1) : 0; const dark = near * n * (p ? p.k * (2.4 + 1.9 * near) : 0); m4.makeScale(dark, 1, dark); if (near) m4.setPosition(x + (p.x - 0.14 * p.k) * n, p.bed * n + 0.03, z + (p.z + 0.06) * n); strewn.setMatrixAt(i * 3 + j, m4); } b.instanceMatrix.needsUpdate = true; }); strewn.instanceMatrix.needsUpdate = true;
   }
 
-  const VIEWS = [[V(4.4, 8.4, 24), V(0, 3.5, -4)], [V(7.4, 7.0, 8.5), V(3.9, 5.7, -18)], [V(7.6, 8.4, 30), V(-0.6, 4.3, -2)]], eyeing = { on: false, p: V(), l: V() }; let tick = 0;
+  const VIEWS = [[V(4.4, 8.4, 24), V(0, 3.5, -4)], [V(7.4, 7.0, 8.5), V(3.9, 5.7, -18)], [V(7.6, 8.4, 30), V(-0.6, 4.3, -2)]], SKY = [[V(50, 26, 58), V(-4, 10, 19)], [V(54, 27, 66), V(-4, 8.5, 21)], [V(52, 25, 72), V(-3, 19, 9)]], eyeing = { on: false, p: V(), l: V() }; let tick = 0;
   const critters = buildCritters({ scene, M, blob, G, act, X, Z, seen, camera, next, onward, met }), wild = buildWild({ scene, M, blob, sheet: wildShadow, geo, G, act, X, Z, seen, camera, next, onward, met }), flock = buildFlock({ scene, M, blob, sheet: farmShadow, geo, G, act, X, Z, seen, camera, onward, met });
 
   // ---------- feeding time: when something hungry is coming, the collector holds up a snack, and throws it ----------
@@ -250,7 +251,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       if (pointed) { const h = hatAt(); if (h < 0) return true; shop.pick = h; } const n = shop.cost;
       shop.done = 0; flying.geometry = geo[hats[shop.pick].n]; act.pay(n, tmp.set(stall.position.x, 2.4, stall.position.z)); sound.pay(n); act.price(0); return true;
     }
-    if (G.stage === 'chest' && chest.t > 0.4) { G.stage = 'open'; chest.t = 0; chest.vl = 6; sound.creak(); sound.sparkle(); if (G.place === 3) chest.show = act.reveal(); else sound.hooray(); bloom(G.place === 2 ? FLOCK : PER * 3, 6); act.burst(tmp.set(X(END), 2.6 + G.high, Z(END)), 26, 6); if (G.place !== 3) act.party(2); return true; }
+    if (G.stage === 'chest' && chest.t > 0.4) { G.stage = 'open'; chest.t = 0; chest.vl = 6; sound.creak(); sound.sparkle(); if (G.place === 3) chest.show = act.reveal(); else sound.hooray(); bloom(G.place === 2 ? FLOCK : PER * 3, 6); act.burst(tmp.set(X(END), 2.6 * size() + G.high, Z(END)), 26, 6); if (G.place !== 3) act.party(2); return true; }
     if (G.stage === 'open') calm = 0; return G.stage !== 'go';
   }
 
@@ -258,7 +259,7 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
   const POOL = Array.from({ length: 40 }, () => ({})), solids = []; let used = 0;
   const add = (x, z, r, low, top, hit = null, who = null, tall = false) => { if (used < POOL.length) solids.push(Object.assign(POOL[used++], { x, z, r, low, top, hit, who, tall })); }, dunk = (k) => { k.vy -= 7; act.drops(tmp.copy(k.g.position).setY(0.2), 8, 2.6); };
   function solid() {
-    solids.length = used = 0; if (G.place === 1) critters.solids(add); else if (G.place > 1) extra().solids(add);
+    solids.length = used = 0; if (G.sky) return solids; if (G.place === 1) critters.solids(add); else if (G.place > 1) extra().solids(add);
     if (G.place < 2 && BEASTS[G.place].root.visible) { const a = BEASTS[G.place].head.getWorldDirection(aim); for (const k of G.place ? [0.5, 1.6] : [0.2, 1.2]) add(hp.x - a.x * k, hp.z - a.z * k, G.place ? 1.15 : 0.75, hp.y - a.y * k - (G.place ? 1.1 + 0.5 * k : 0.6 + 0.4 * k), hp.y + 1, null, null, true); } // the big head, when it comes right down
     for (const k of sharks) if (k.g.visible && k.y > -2.6) add(k.g.position.x - sin(k.turn) * -0.5, k.g.position.z + cos(k.turn) * 0.5, 0.95, -1, k.y + 2.5, dunk, k);
     if (box.visible && G.place !== 2) for (const o of [-1.45, 0, 1.45]) add(X(END) + o, Z(END), 1.95, 0, 2.6, null, null, true); return solids;
@@ -271,31 +272,33 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
     fresh() { blooms.forEach((b, i) => { b.geometry = what[G.place][i]; }); G.high = G.place === 2 ? RISE : 0; critters.root.visible = G.place === 1; critters.fresh(); wild.fresh(); flock.fresh(); met.clear(); toss = null; held = 0; last = null; G.hold = false; for (const k in FOOD) FOOD[k].visible = false; bite = null; cut = null; crossed.clear(); shop = stocked = null; flying.visible = BEASTS[0].snack.visible = BEASTS[1].snack.visible = false; petals.length = 0; chest = { t: 0, lid: 0, vl: 0, hopT: 9 }; for (const k of sharks) { k.o = 4; k.y = DOWN; k.v = k.vy = k.froth = k.pitch = 0; k.duck = null; } G.gap = 0; },
     // how fast to go, and (when the ute drives itself, or must stop) where across the road
     speed(v) {
-      if (G.stage !== 'go') return 0; if (G.f < 0) return v; const stop = (at) => { const left = at - G.run; if (left > -3) v = min(v, max(left * 1.5, 0.8)); };
-      if (G.place === 3) v = flock.speed(v); if (G.lost) for (const k of stalls(G)) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(CHEST_STOP + 0.2); return v;
+      if (G.stage !== 'go') return 0; if (G.f < 0) return v; const stop = (at, k = 1.5) => { const left = at - G.run; if (left > -3) v = min(v, max(left * k, 0.8)); };
+      if (G.sky) { if (G.run > END - 150) stop(stopAt() + 0.2, 0.55); return v; } // a long gentle glide
+      if (G.place === 3) v = flock.speed(v); if (G.lost) for (const k of stalls(G)) if (G.run < k.at + 1.5) stop(k.at + 1.2); if (G.run > END - 60) stop(stopAt() + 0.2); return v;
     },
     edge(side, there) { const run = there ?? G.run, big = G.tall && there === undefined ? 1 : 0; /* big: a robot or a dinosaur has wide shoulders */ // how far across the ute may go: wide open, but narrower beside the stall, the dinosaur and the river
-      let e = 8.8; const near = (at, half, cap) => { const d = abs(at - run) - half; if (d < 28) e = min(e, mix(cap, 8.8, smooth(clamp(d / 28, 0, 1)))); };
+      if (G.sky) return 8.8; let e = 8.8; const near = (at, half, cap) => { const d = abs(at - run) - half; if (d < 28) e = min(e, mix(cap, 8.8, smooth(clamp(d / 28, 0, 1)))); };
       for (const k of stalls(G)) if (side > 0) near(k.at, 5 + big, 5 - 1.7 * big); if (G.place < 3) near(HELLO, 4 + big, 4.7 - 0.7 * big); /* the posts of the welcome sign */ if (G.place === 3) { flock.edge(e, side, near); return min(e, flock.inner(side, run)); } if (G.place < 2) for (const d of DINOS) if (d.side === side) near(d.at, 9 + 3 * big, 7.2 - 2.7 * big); for (const r of rivers(G)) near(r.at, 9, 7.2); return e;
     },
     drift(o) {
-      if (G.f < 0) return o; if (G.run > END - 45) return 0; if (G.lost) for (const k of stalls(G)) if (abs(k.at - 6 - G.run) < 16) return 3.3; if (G.place === 3) return flock.drift(G.mode === 'collect' ? flock.wander(o) : o); if (G.mode !== 'collect') return o;
+      if (G.f < 0) return o; if (G.sky) return G.run > END - 125 ? 0 : G.mode === 'collect' ? o * 2.2 : o; if (G.run > END - 45) return 0; if (G.lost) for (const k of stalls(G)) if (abs(k.at - 6 - G.run) < 16) return 3.3; if (G.place === 3) return flock.drift(G.mode === 'collect' ? flock.wander(o) : o); if (G.mode !== 'collect') return o;
       if (G.place > 1) return wild.drift(o); DINOS.forEach((d) => { if (d.at - G.run < 36 && G.run < d.at + 3) o = -d.side * 2; }); // near enough for it to take the hat, unless the collector feeds it
       if (G.place) return critters.drift(o); RIVERS.forEach((r, i) => { const d = r.at - G.run; if (d < 40 && d > -4) { if (d > 38) G.dodge = sharks[0].o > 0 ? -1 : 1; o = G.plan.cut === i ? sharks[0].o : r.sharks > 1 ? 0 : 3.3 * G.dodge; } }); return o;
     },
     get lookAtStall() { return !!shop; }, get friend() { return G.f > 0 && G.place < 2 && BEASTS[G.place].root.visible && hp.z < Z(G.run - 6) ? hp : null; }, // the other dinosaur's head
-     get cutting() { return !!cut; }, get tied() { return G.place === 3 && flock.tied; }, // tied: no turning round just now
-    coinAt(run) { if (G.place === 3) return 0; if (G.place > 1) return wild.coinAt(run); const d = DINOS.find((q) => run > q.at - 30 && run < q.at + 10); if (d) return -d.side * 3.3; if (!G.place) return 0; /* near a dinosaur the coins show the safe side */ const g = GRUBS.find((q) => run > q.at - 26 && run < q.at + 9); return g ? g.dir * 4.4 : 0; }, // near a caterpillar the coins show the way round it
+     get cutting() { return !!cut; }, get tied() { return G.place === 3 && !G.sky && flock.tied; }, // tied: no turning round just now
+    coinAt(run) { if (G.place === 3 || G.sky) return 0; if (G.place > 1) return wild.coinAt(run); const d = DINOS.find((q) => run > q.at - 30 && run < q.at + 10); if (d) return -d.side * 3.3; if (!G.place) return 0; /* near a dinosaur the coins show the safe side */ const g = GRUBS.find((q) => run > q.at - 26 && run < q.at + 9); return g ? g.dir * 4.4 : 0; }, // near a caterpillar the coins show the way round it
     get hungry() { return !!(G.place > 1 ? extra().meal() : meal()); }, feed, shift(z) { hp.z += z; critters.shift(z); wild.shift(z); flock.shift(z); if (toss) { toss.from.z += z; toss.p.z += z; } },
-    busy(run, lane) { return G.place === 3 ? flock.busy(run, lane) : (G.place > 1 ? [...TREES, ...TAILS, ...SNEEZES] : [...DINOS, ...(G.place ? BEES : RIVERS)]).some((q) => run > q.at - 42 && run < q.at + 14); }, // where the button is for feeding, not jumping
+    busy(run, lane) { return G.sky ? false : G.place === 3 ? flock.busy(run, lane) : (G.place > 1 ? [...TREES, ...TAILS, ...SNEEZES] : [...DINOS, ...(G.place ? BEES : RIVERS)]).some((q) => run > q.at - 42 && run < q.at + 14); }, // where the button is for feeding, not jumping
     lead(dt, t) { if (G.place === 3) flock.lead(dt, t); }, step(dt, t) { tick = dt; stepFood(dt, t); stepSigns(); stepBeast(dt, t); if (G.place === 1) critters.step(dt, t); if (G.place === 2) wild.step(dt, t); if (G.place === 3) flock.step(dt, t); const wet = stepSharks(dt, t); stepShop(dt, t); stepChest(dt, t); return wet; },
-    leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE, 0, 1) : G.stage === 'gone' ? 1 : -1; },
+    leap() { return G.stage === 'leap' ? clamp(chest.t / DIVE(), 0, 1) : G.stage === 'gone' ? 1 : -1; },
     get choosing() { return G.stage === 'end' && chest.t > 0.4 && calm > 0.7; }, poke() { calm = 0; }, // the two buttons are up, and nobody is just hammering the button
     dive() { if (!this.choosing) return; G.stage = 'leap'; chest.t = 0; act.fold(); document.body.classList.remove('end'); document.body.classList.add('chest'); sound.whee(); },
     // where a special moment wants the camera: position and what to look at
     camera(pos, look) {
       if (shop) { pos.set(SX(shop.q) + 5.9, 3.1, Z(shop.q.at) + 7.6); look.set(SX(shop.q) + 6.5, 1.95, Z(shop.q.at)); return true; }
       if (cut && cut.t < SHUT + 0.15) { pos.set(X(G.run) + G.o + 8.2, 4.2, Z(G.run) + 6.2); look.set(X(G.run) + G.o - 0.3, 1.2, Z(G.run) + 0.2); return true; }
+      if (G.sky) { if (G.stage === 'go') return eyeing.on = false; const x = X(END), z = Z(END), k = eyeing.on ? 1 - exp(-2.6 * tick) : 1, T = SKY[G.stage === 'end' ? 1 : G.stage === 'leap' ? 2 : 0]; eyeing.on = true; eyeing.p.lerp(T[0], k); eyeing.l.lerp(T[1], k); pos.set(x, 0, z).add(eyeing.p); look.set(x, 0, z).add(eyeing.l); return true; } // from a good way off, to fit all of the plane in
       if (G.place === 3 && flock.camera(pos, look)) return true;
       if (G.stage !== 'go' && G.stage !== 'shop' && G.place === 2) { // from straight in front, to see its whole face, and close up for the wink
         const x = X(END), z = Z(END), T = G.stage === 'end' ? VIEWS[2] : G.stage === 'open' && chest.t > 0.75 && chest.t < 2.85 ? VIEWS[1] : VIEWS[0], k = eyeing.on ? 1 - exp(-3.4 * tick) : 1; eyeing.on = true; eyeing.p.lerp(T[0], k); eyeing.l.lerp(T[1], k); pos.set(x, 0, z).add(eyeing.p); look.set(x, 0, z).add(eyeing.l); return true; } eyeing.on = false;
@@ -303,10 +306,10 @@ export function buildLevel({ scene, M, geo, bigShadow, greenShadow, wildShadow, 
       return false;
     },
     hint(out) { // where a little hand should point, if anywhere
-      if (G.stage === 'chest' && chest.t > 1) { out.set(X(END) + 0.4, 1.2 + G.high, Z(END) + 1.6); return true; } if (shop && shop.done < 0 && shop.t > 2.5 && !ptr.seen) { hats[shop.pick].m.getWorldPosition(out); out.y += 0.4; return true; } return false;
+      if (G.stage === 'chest' && chest.t > 1) { const n = size(); out.set(X(END) + 0.4 * n, 1.2 * n + G.high, Z(END) + 1.6 * n); return true; } if (shop && shop.done < 0 && shop.t > 2.5 && !ptr.seen) { hats[shop.pick].m.getWorldPosition(out); out.y += 0.4; return true; } return false;
     },
     showAll(on) { for (const [m] of SIGNS) m.frustumCulled = !on; critters.showAll(on); wild.showAll(on); flock.showAll(on); if (on) critters.root.visible = true; for (const o of [spot, ...BEASTS.flatMap((b) => [b.root, b.snack, ...b.shades]), ...sharks.flatMap((k) => [k.g, k.f]), stall, sShade, flying, ...Object.values(FOOD), box, cShade, ...blooms, strewn, ...SIGNS.flat()]) o.visible = on; if (on) { petals.push({ x: 0, y: 1, z: 0, vx: 0, vy: 0, vz: 0, r: 0, w: 0, k: 1, t: 1 }); } },
-    gaze: (dt) => (G.place === 3 ? flock.gaze(dt) : 0), tight: (run, lane) => G.place === 3 && flock.tight(run, lane) || (G.place < 3 && abs(run - HELLO) < 3), headroom: () => (G.mode === 'title' ? 1 : G.place === 3 ? flock.headroom() : HELLO - G.run < 15 && HELLO - G.run > -3 ? 0 : 1), low: () => (G.place === 3 && G.mode !== 'title' ? flock.low() : 0),
+    gaze: (dt) => (G.place === 3 && !G.sky ? flock.gaze(dt) : 0), tight: (run, lane) => G.place === 3 && flock.tight(run, lane) || (G.place < 3 && abs(run - HELLO) < 3), headroom: () => (G.mode === 'title' ? 1 : G.place === 3 ? flock.headroom() : HELLO - G.run < 15 && HELLO - G.run > -3 ? 0 : 1), low: () => (G.place === 3 && G.mode !== 'title' && !G.sky ? flock.low() : 0),
     test: { sharks, critters, wild, flock, met, FOOD, hp, SIP, BEASTS, get toss() { return toss; }, get bite() { return bite; }, get shop() { return shop; }, get chest() { return chest; }, petals, hats },
   };
 }

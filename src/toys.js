@@ -72,7 +72,7 @@ function sit(surface, under, [x, , z, o = {}]) {
 const clampTo = (v, most) => max(-most, min(most, v));
 
 export function makeToys(kit, M, ute) { // ute: its two halves, because of the shark
-  const mat = clay({ lump: 0.4, freq: 0.7, round: true }), all = {}, put = (g, to, at) => { const m = new THREE.Mesh(g, mat); if (at) m.position.set(...at); m.frustumCulled = false; to.add(m); return m; }, mesh = (name, to, at) => put(kit.get(name), to, at);
+  const mat = clay({ lump: 0.4, freq: 0.7, round: true, rider: true }), all = {}, put = (g, to, at) => { const m = new THREE.Mesh(g, mat); if (at) m.position.set(...at); m.frustumCulled = false; to.add(m); return m; }, mesh = (name, to, at) => put(kit.get(name), to, at);
   for (const id of ITEMS) { const seat = new THREE.Group(), g = new THREE.Group(); seat.rotation.order = 'YXZ'; seat.add(g); g.visible = false; all[id] = { seat, g, t: 9 }; }
   const own = (name, id, geo) => put(geo || kit.get(name), all[id].g, TOUCH[id].slice(0, 3).map((v) => -v));
   const boards = [own('toySurf', 'surf'), put(kit.get('toyBoard'), all.surf.g, BOARD.map((v) => -v))]; own('toyDuck', 'duck'); own('toyTeddy', 'teddy'); own('toyHorns', 'horns'); own('toyPuss', 'cat'); own('toySunnies', 'sunnies'); const flowers = own('toyGarland', 'flowers'), theirs = flowers.geometry;

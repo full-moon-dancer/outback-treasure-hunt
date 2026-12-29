@@ -61,7 +61,7 @@ export function buildWild({ scene, M, blob, sheet, geo, G, act, X, Z, seen, came
     if (!walk.how && u > -5) { walk.how = 'pass'; if (free && open && !walk.five) act.count('dodge'); }
     if (!job() && walk.how === 'pass' && free && open && !walk.five && u < -1) { walk.five = true; met.add(g); } // when they're only driving, the one in the tray reaches out all by itself
     // Trees are solid: drive into one and you bounce back off it. Then it hops out of the way, so nobody is ever stuck
-    if (awake) [[0, 0, G.tall ? 2.7 : 2.15], [-3.5, 1.1, G.tall ? 2.3 : 1.7]].forEach(([dx, near, wide]) => { const gap = me - (walk.o + dx), front = -3.6 - near * G.f - (G.tall ? 0.6 : 0), side = gap < 0 ? -1 : 1; if (abs(gap) >= wide || walk.y > 2 || u < front || u > 2.4) return;
+    if (awake && !G.sky) [[0, 0, G.tall ? 2.7 : 2.15], [-3.5, 1.1, G.tall ? 2.3 : 1.7]].forEach(([dx, near, wide]) => { const gap = me - (walk.o + dx), front = -3.6 - near * G.f - (G.tall ? 0.6 : 0), side = gap < 0 ? -1 : 1; if (abs(gap) >= wide || walk.y > 2 || u < front || u > 2.4) return;
       if (u > -1.6) { G.o += D * side * (wide - abs(gap)) * ease(16, dt); if (G.vo * D * side < 0) G.vo = 0; return; } // alongside already: only nudged over
       if (walk.calm > 0) return; walk.calm = 0.7; walk.how = 'bump'; walk.five = false; walk.aside = G.f < 0 ? max(walk.o, me + 8) : min(walk.o - 2, me - 4.6); walk.vy = 7.5; mum.vu -= 7; kid.vu -= 7; act.bump(); shed(16, X(g.at) + D * walk.o, 4.6, Z(g.at) + 1.5 * G.f, 4, 4); if (!met.has(g)) act.spill(); met.add(g); sound.giggle(); act.count('bump'); });
     if (walk.vy || walk.y > 0) { walk.vy -= 25 * dt; walk.y += walk.vy * dt; if (walk.y <= 0) { walk.y = walk.vy = 0; mum.vu -= 5; kid.vu -= 5; sound.thud(); } }

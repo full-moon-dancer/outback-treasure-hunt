@@ -176,6 +176,10 @@ const coinFar = () => { const A = c3('gold'), B = c3('goldDeep'); return [ // th
   { ...part('gold', coinBody), made: () => pottery({ rows: bothSides([[0.02, 0.071, 0, 1, B], [0.42, 0.071, 0, 1, B], [0.446, 0.084, -1, 0.5, A], [0.48, 0.129, -0.4, 1, A], [0.55, 0.129, 0.2, 1, A], [0.602, 0.03, 1, 0.1, A]]), axis: 2, K: 22, wob: 0.045, amp: 0.016 }) },
   ...[1, -1].map((s) => part('gold', only(limb([0, -0.19, s * 0.055], [0, 0.19, s * 0.055], 0.105), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.035, 0.016, { care: 2 })),
 ]; };
+const coinTiny = () => { const A = c3('gold'), B = c3('goldDeep'); return [ // and with hardly any, for when it's only a few dots across
+  { ...part('gold', coinBody), made: () => pottery({ rows: bothSides([[0.02, 0.071, 0, 1, B], [0.44, 0.075, -0.3, 0.8, B], [0.49, 0.129, -0.2, 1, A], [0.6, 0.06, 0.9, 0.5, A]]), axis: 2, K: 14, wob: 0.045, amp: 0.016 }) },
+  ...[1, -1].map((s) => part('gold', only(limb([0, -0.19, s * 0.055], [0, 0.19, s * 0.055], 0.105), box([0, 0, s * 0.3], [1, 1, 0.24], 0.01)), 0.07, 0.03, { care: 1 })),
+]; };
 const coinNear = () => { const [body, ...ones] = coin(), A = c3('gold'), B = c3('goldDeep'); return [{ ...body, made: () => pottery({ rows: bothSides([[0.02, 0.071, 0, 1, B], [0.27, 0.071, 0, 1, B], [0.405, 0.071, 0, 1, B], [0.436, 0.071, -0.3, 1, c3('#b8730a')], [0.446, 0.084, -1, 0.35, A], [0.474, 0.129, -0.5, 1, A], [0.51, 0.132, 0, 1, A], [0.565, 0.124, 0.3, 1, A], [0.597, 0.078, 1, 0.3, A], [0.602, 0.02, 1, 0, A]]), axis: 2, K: 40, wob: 0.045, amp: 0.016, join: [2.3, 0.45, 0.03] }) }, ...ones.map((p) => ({ ...p, err: 0.006, care: 3 }))]; }; // the ones on the road: the same coin again, made to be drawn ten at a time
 const coin = () => [
   { ...part('gold', coinBody), made: turned },
@@ -384,7 +388,7 @@ export const MODELS = {
   dinoBody: { parts: dinoBody, floor: true, evenSun: true }, dinoNeck: { parts: dinoNeck, evenSun: true }, dinoHead: { parts: dinoHead }, dinoJaw: { parts: dinoJaw, evenSun: true },
   shark: { parts: shark }, chestBase: { parts: chestBase, floor: true }, chestLid: { parts: chestLid, evenSun: true }, chestBaseFar: { parts: () => lighter(chestBase), floor: true }, chestLidFar: { parts: () => lighter(chestLid), evenSun: true }, stall: { parts: stall, floor: true }, signDino: { parts: hello.signDino, floor: true },
   flowerPink: { parts: flower('pink'), evenSun: true }, flowerPurple: { parts: flower('purple'), evenSun: true }, flowerBlue: { parts: flower('blue'), evenSun: true },
-  coin: { parts: coinNear, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true },
+  coin: { parts: coinNear, near: () => [], evenSun: true }, coinFar: { parts: coinFar, evenSun: true }, coinTiny: { parts: coinTiny, evenSun: true },
   gum1: { parts: gum1, floor: true }, gum2: { parts: gum2, floor: true }, gum3: { parts: gum3, floor: true },
   spinifex: { parts: spinifex, floor: true, o: { reach: 0.6 } },
   rock1: { parts: rock(1, 'rock'), floor: true }, rock2: { parts: rock(2, 'rockRed'), floor: true },

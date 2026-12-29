@@ -32,7 +32,7 @@ function makePart({ set, name, index }) {
   const m = p.made ? p.made() : mesh(p.shape, p.res * ROUGH), n = m.P.length / 3;
   if (!p.made) m.C = new Float32Array(n * 3);
   if (!p.made) for (let i = 0; i < n; i++) m.C.set(typeof p.color === 'function' ? p.color(m.P[i * 3], m.P[i * 3 + 1], m.P[i * 3 + 2]) : p.color, i * 3);
-  const near = set === 'rides' ? (NEAR[name] ||= quick(f, [-2, -0.2, -4, 2, 4.4, 4])) : f, sunny = def.light ? def.light.map((v) => v / Math.hypot(...def.light)) : L; shade(m, f, sunny, { near, reach: p.reach || def.o?.reach || 1.4, start: p.start || 0.03, far: p.far || 9 });
+  const near = set === 'rides' ? (NEAR[name] ||= quick(f, def.room || [-2, -0.2, -4, 2, 4.4, 4])) : f, sunny = def.light ? def.light.map((v) => v / Math.hypot(...def.light)) : L; shade(m, f, sunny, { near, reach: p.reach || def.o?.reach || 1.4, start: p.start || 0.03, far: p.far || 9 });
   if (def.evenSun) m.sun.fill(1);
   if (!p.made) even(m, set === 'icons' ? (p.raw ? 9 : 5) : 2);
   if (p.made) return { P: [...m.P], N: [...m.N], C: [...m.C], ao: [...m.ao], sun: [...m.sun], I: [...m.I] };

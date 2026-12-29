@@ -11,7 +11,7 @@ export function wake() {
   engine = { o1, o2, g, putt, pg, f };
 }
 // how each engine sounds: its note, how much it rises when it works hard, how bright it is, how fast it putters, how loud, and how much it putters
-const ENGINES = { ute: [50, 16, 260, 12, 0.075, 0.025], car: [62, 20, 230, 19, 0.060, 0.012], bus: [38, 9, 210, 9, 0.090, 0.030], truck: [33, 8, 240, 8, 0.095, 0.034], tractor: [44, 7, 330, 6.2, 0.080, 0.052], bike: [74, 40, 420, 21, 0.055, 0.026], fan: [118, 26, 520, 33, 0.040, 0.016], ship: [146, 60, 620, 5, 0.030, 0.012], van: [66, 20, 300, 15, 0.055, 0.020], racer: [104, 96, 640, 36, 0.042, 0.010], quad: [68, 34, 400, 18, 0.055, 0.028], monster: [30, 12, 300, 7, 0.100, 0.046], dodgem: [88, 40, 560, 44, 0.036, 0.018] };
+const ENGINES = { ute: [50, 16, 260, 12, 0.075, 0.025], car: [62, 20, 230, 19, 0.060, 0.012], bus: [38, 9, 210, 9, 0.090, 0.030], truck: [33, 8, 240, 8, 0.095, 0.034], tractor: [44, 7, 330, 6.2, 0.080, 0.052], bike: [74, 40, 420, 21, 0.055, 0.026], fan: [118, 26, 520, 33, 0.040, 0.016], ship: [146, 60, 620, 5, 0.030, 0.012], van: [66, 20, 300, 15, 0.055, 0.020], racer: [104, 96, 640, 36, 0.042, 0.010], quad: [68, 34, 400, 18, 0.055, 0.028], monster: [30, 12, 300, 7, 0.100, 0.046], dodgem: [88, 40, 560, 44, 0.036, 0.018], jet: [92, 26, 380, 27, 0.034, 0.008] };
 export function motor(on, push, kind = 'ute') { // push 0..1: how hard you're turning
   if (!ac) return; const t = ac.currentTime, [f, up, bright, putt, loud, deep] = ENGINES[kind] || ENGINES.ute;
   engine.g.gain.setTargetAtTime(on ? loud : 0, t, 0.2); engine.pg.gain.setTargetAtTime(on ? deep : 0, t, 0.2); engine.f.frequency.setTargetAtTime(bright, t, 0.2);
@@ -167,6 +167,7 @@ const VOICES = {
   backing() { for (const at of [0, 0.42, 0.84]) note(1245, at, 0.22, 0.09, 'square'); rush(0, 1.1, 0.10, 240, 520, 2); },
   whoosh() { rush(0, 1.1, 0.42, 300, 2100, 0.9); note(120, 0, 0.9, 0.12, 'sawtooth', 2.1); },
   zap() { note(220, 0, 0.55, 0.13, 'sawtooth', 5.2); note(1760, 0.16, 0.5, 0.10, 'triangle', 0.28); [1319, 1568, 2093, 2637].forEach((f, i) => note(f, 0.5 + i * 0.07, 0.16, 0.09, 'triangle')); },
+  chime() { [659, 523].forEach((f, i) => { note(f, i * 0.42, 1.1, 0.20, 'triangle'); note(f * 2, i * 0.42, 0.7, 0.06); note(f * 3.01, i * 0.42, 0.35, 0.025); }); rush(0.75, 1.3, 0.12, 260, 1100, 0.8); }, // 'ding dong', like just before somebody speaks to the passengers
   moo() { cow(0.95, 1.1); },
   ding() { for (const at of [0, 0.16, 0.32, 0.48]) { note(2093, at, 0.24, 0.10, 'triangle'); note(2637, at, 0.20, 0.05, 'triangle'); } for (const at of [0.80, 1.0]) { note(392, at, 0.14, 0.12, 'square'); note(494, at, 0.14, 0.08, 'square'); } }, // a postie's bell
   siren() { short('siren', 3.2); }, yelp() { short('yelp', 2.2); }, whoop() { short('whoop', 1.8); },

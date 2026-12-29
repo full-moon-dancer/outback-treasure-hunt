@@ -32,6 +32,9 @@ export const shared = {
   uSnow: { value: 0 }, // 1 on a snowy day at the farm: everything that faces the sky turns white
   uSoft: { value: null }, // the same, small and blurred: brush marks for the sky
   uTime: { value: 0 },
+  uAloft: { value: 0 }, // 1 while they're flying a plane: see BEND
+  uHigh: { value: 0 }, // from high up, how much higher the rain and the snow start
+  uUnder: { value: 0 }, // how far the edge of the land has sunk below eye level, from high up, so the sky starts lower too
   uStorm: { value: 0 }, // 0 sunny ... 1 thunderstorm (see weather.js)
   uFlash: { value: 0 }, // lightning lighting up the sky
   uShade: { value: 1 }, // how strong shadows are
@@ -96,7 +99,8 @@ export function makeDentTexture() {
 // A clay set is small. The tabletop curves away, so the far land dips out of sight behind a close horizon, and trees, the river
 // and the dinosaur rise up from behind it in full colour as you drive. (Computer games hide the far edge in fog, and it shows.)
 export const FLAT = 25, CURVE = 0.00036; // level this far from the camera, then curving
-export const dip = (x, z, cam) => CURVE * Math.max(0, Math.hypot(x - cam.x, z - cam.z) - FLAT) ** 2;
+export const brow = (h) => (shared.uAloft.value ? 2 * Math.sqrt(Math.max(1, h) * shared.uBend.value) : 0); // how steeply down you look to see the edge of the land
+export const dip = (x, z, cam) => shared.uBend.value * Math.max(0, Math.hypot(x - cam.x, z - cam.z) - FLAT) ** 2;
 // Fog, on the rare foggy day: clear around the ute, then thicker and thicker, and nothing at all to see past 44 metres, so things loom up out of it
 export const MURK = 44, MIST = `uniform float uMist; float murk(float d) { return uMist * (0.10 + 0.90 * smoothstep(7.0, ${MURK}.0, d)); }`;
 // In the jungle the land is a crocodile's back: it falls away on both sides, and rises and falls in long gentle hills as it breathes.
@@ -106,7 +110,8 @@ export const heave = (z) => { const h = shared.uHeave.value; return h.x * (0.5 -
 export const rise = (x, z, cam) => heave(z) + (shared.uHills.value.x ? hillAt(x, z) : 0) - shared.uHeave.value.z * Math.min(50, Math.max(0, Math.abs(x - cam.x) - 14)) ** 2, lift = (x, z, cam) => rise(x, z, cam) - dip(x, z, cam); // how far up or down something is moved, for anything not drawn by the shaders here
 // Wind only ever leans things along the road, all by the same rule, so nothing is squashed or stretched. hang: vines, which are tied up at the top and swing from there, their ends the most
 // The farm's land has its hills sculpted in already (BAKED), so only the things that move about on it are lifted here. STIFF: too heavy for the wind to bend
-export const BEND = `uniform float uBend; uniform vec4 uHeave; ${HILLS}
+// uAloft: up in a plane, the hills don't lift them (only things made with `rider` ever have this: whoever is aboard, and the coins)
+export const BEND = `uniform float uBend, uAloft; uniform vec4 uHeave; ${HILLS}
 #ifdef HIGH
 attribute float high;
 #endif
@@ -126,9 +131,9 @@ vec3 bend(vec3 w, float hang) {
     w.z += uHeave.w * 0.11 * (up + hang * 1.5 * max(9.4 - w.y, 0.0)); w.y -= abs(uHeave.w) * up * 0.03;
   #endif
   #ifndef BAKED
-    if (uHills.x > 0.5) w.y += hill(w.xz);
+    if (uHills.x > 0.5 && uAloft < 0.5) w.y += hill(w.xz);
   #endif
-  w.y += uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - uHeave.z * e * e; return w;
+  w.y += (1.0 - uAloft) * uHeave.x * (0.5 - 0.5 * cos(w.z * ${WAVE.toFixed(8)} + uHeave.y)) * (1.0 - smoothstep(170.0, 235.0, r)) - uBend * d * d - (1.0 - uAloft) * uHeave.z * e * e; return w;
 }
 vec3 bend(vec3 w) { return bend(w, 0.0); }
 `;
@@ -327,10 +332,11 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false } = {}) {
+const GROUNDED = { value: 0 };
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false, rider = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
-    uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
+    uniforms: { ...shared, uAloft: rider ? shared.uAloft : GROUNDED, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
   });
   if (ground || water) m.defines.GROUND = 1;
   if (water) m.defines.WATER = 1;
@@ -365,15 +371,15 @@ export function shadowMaterial(map, strength = 0.62, baked = false) {
 
 // The sky is a painted backdrop, as in most clay films: blue blended down into orange by hand, with faint soft brush marks. The sun and clouds are clay
 export function skyMesh() {
-  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI * 0.60), new THREE.ShaderMaterial({
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.72), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist, uSky: shared.uSky, uMoon: shared.uMoon },
+    uniforms: { uSoft: shared.uSoft, uSunDir: shared.uSunDir, uFogC: shared.uFogC, uStorm: shared.uStorm, uFlash: shared.uFlash, uMist: shared.uMist, uSky: shared.uSky, uMoon: shared.uMoon, uUnder: shared.uUnder },
     vertexShader: /* glsl */`varying vec3 vD; varying vec2 vT; void main(){ vD = position; float across = atan(position.x, abs(position.z) + 1e-4); vT = vec2(across * 0.55 + position.y * 0.5, position.y * 1.35 + 0.42); // mirrored behind you, so there's no join
       vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
-    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist, uMoon; uniform vec3 uSky[6]; uniform sampler2D uSoft;
+    fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist, uMoon, uUnder; uniform vec3 uSky[6]; uniform sampler2D uSoft;
       void main(){
         vec3 d = vD; vec4 t = texture2D(uSoft, vT);
-        float y = max(d.y + (t.a - 0.5) * 0.026 + (t.z - 0.55) * 0.012, 0.0);
+        float y = max(d.y + uUnder + (t.a - 0.5) * 0.026 + (t.z - 0.55) * 0.012, 0.0);
         vec3 c = mix(uSky[0], uSky[1], smoothstep(0.0, 0.07, y));
         c = mix(c, uSky[2], smoothstep(0.05, 0.14, y));
         c = mix(c, uSky[3], smoothstep(0.115, 0.215, y));

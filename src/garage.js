@@ -20,9 +20,9 @@ function saw(m, at, side) { // the part of a model in front of (-1) or behind (1
 }
 
 export function makeGarage({ kit, M, ute, scene, fetchFile }) {
-  const SKIN = { lump: 0.45, freq: 0.36 }, FINE = { lump: 0.4, freq: 0.7 }, fine = clay({ lump: 0.4, freq: 0.7, round: true }), made = {}, coming = {};
+  const SKIN = { lump: 0.45, freq: 0.36 }, FINE = { lump: 0.4, freq: 0.7 }, fine = clay({ lump: 0.4, freq: 0.7, round: true, rider: true }), made = {}, coming = {};
   const add = (name, to, mat = fine, swap) => { const m = new THREE.Mesh(kit.get(name, swap), mat); m.frustumCulled = false; to.add(m); return m; }, group = (to, at) => { const g = new THREE.Group(); if (at) g.position.set(...at); to.add(g); return g; };
-  const flat = new THREE.PlaneGeometry(2, 2, 5, 5); flat.rotateX(-PI / 2); { const u = flat.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
+  const flat = new THREE.PlaneGeometry(2, 2, 12, 12); flat.rotateX(-PI / 2); { const u = flat.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
   const shade = new THREE.Mesh(flat, shadowMaterial(null, 0.66)); shade.renderOrder = -3; shade.material.depthTest = false; shade.frustumCulled = false; shade.visible = false; shade.position.y = 0.055; scene.add(shade);
 
   function build(id, dark) {
@@ -96,6 +96,14 @@ const MOVES = {
   },
   ship({ add, group, body }) {
     const flames = [-0.92, 0.92].map((x) => { const g = group(body, [x, 0.70, 1.90]); add('flame', g).scale.setScalar(1.35); return g; }); return (dt, t, s) => { const go = min(1, s.speed / 9) + (s.fun > 0 ? 0.8 : 0); flames.forEach((f, i) => { f.scale.set(1, 1, 0.45 + 0.75 * go + 0.18 * sin(t * 31 + i * 2)); f.rotation.z = floor(t * 12 + i) * 1.3 % (PI * 2); }); return false; };
+  },
+  plane({ own, add, dab, group, body, car }) { // its wings lean on the air, and fold right back when it has to squeeze into something. Its wheels come down when it's standing still
+    const PODS = [[1.95, -0.50, -1.70, 0.53], [4.15, -0.24, -0.22, 0.46]], fans = [], tuck = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -1, 0))), lean = new THREE.Quaternion(), wings = [1, -1].map((side) => { const g = group(body, [side * 0.92, 1.16, 0]), w = group(g); w.scale.x = side; dab(own + 'Wing', w, [0.92, 1.16, 0]); for (const [x, y, z, r] of PODS) { const f = group(w, [x, y, z + 0.10]); f.scale.setScalar(r / 0.53); add(own + 'Fan', f); fans.push(f); } return g; }), gear = add(own + 'Gear', body); let a = 0, fold = 0, flap = 0, roll = 0, down = 1, spin = 0;
+    return (dt, t, s) => {
+      const p = s.fun > 0 ? 1 - s.fun / 1.6 : 0; spin += dt * (s.sky ? 15 : 5 + (s.fun > 0 ? 12 : 0)); fans.forEach((f, i) => { f.rotation.z = spin + i; });
+      fold += (s.dive - fold) * ease(12, dt); flap += ((s.party ? 0.34 * sin(t * 7) : s.sky ? 0.045 + 0.022 * sin(t * 2.1) + 0.05 * abs(s.steer) : 0.012 * sin(t * 1.7)) - flap) * ease(9, dt); a = flap * (1 - fold); wings.forEach((g, i) => { g.rotation.set(0, 0, a); lean.copy(g.quaternion).slerp(tuck, smooth(fold)); if (i) lean.set(lean.x, -lean.y, -lean.z, lean.w); g.quaternion.copy(lean); g.position.y = 1.16 + 1.4 * smooth(fold); }); /* folded: swept right back, flat against its sides, like a bird's */
+      roll = s.sky && p ? smooth(p / 0.86) * 2 * PI * (s.spin || 1) : 0; body.rotation.z = roll; body.position.set(1.75 * sin(roll), 1.75 * (1 - cos(roll)) + (roll ? 4.6 * sin(min(1, p / 0.9) * PI) : 0), 0); /* over it rolls, a bit higher up, so its wing doesn't brush the trees */ down += ((s.sky ? 0 : 1) - down) * ease(3, dt); gear.visible = down > 0.03; gear.position.y = 0.55 * (1 - down); gear.scale.y = max(0.05, down); return false;
+    };
   },
   digger({ c, own, add, dab, group, fine, root, car }) { // the player moves the arm: lift says how high. When it shows off it reaches down and scoops. The tracks are lots of little shoes going round and round
     const arm = group(car.halves[0].shell, DIG), elbow = group(arm, ELBOW), wrist = group(elbow, WRIST); dab(own + 'Boom', arm, DIG); dab(own + 'Dipper', elbow, DIG.map((v, i) => v + ELBOW[i])); add(own + 'Bucket', wrist); let lift = 0, swing = 0, a = 0, b = 0, w = 0, run = 0; car.arm = arm; car.bucket = wrist;

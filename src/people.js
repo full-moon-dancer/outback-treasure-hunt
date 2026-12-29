@@ -133,7 +133,7 @@ export function splitUte(kit, M) { // the painted panels are drawn on their own,
   const [panels, front] = cutClay(kit, M, 'uteFront', 'teal'), [tray, back] = cutClay(kit, M, 'uteBack', 'tray'); return { panels, front, tray, back };
 }
 export function utePaint() { // two materials, for the body and the tray, and a way to change them
-  const mats = ['teal', 'tray'].map((n) => { const m = clay({ lump: 0.45, freq: 0.36, paint: true }); m.userData.own = rgb(CLAY[n]).map((v) => v / 255); return m; });
+  const mats = ['teal', 'tray'].map((n) => { const m = clay({ lump: 0.45, freq: 0.36, paint: true, rider: true }); m.userData.own = rgb(CLAY[n]).map((v) => v / 255); return m; });
   const set = (id) => { const p = PAINTS.find((q) => q.id === id) || PAINTS[0], c = rgb(p.c).map((v) => v / 255); mats.forEach((m, i) => { const plain = i === 1 && !p.kind, to = plain ? m.userData.own : c; m.uniforms.uTint.value.set(...to.map((v, k) => (v / m.userData.own[k]) ** 2)); m.uniforms.uKind.value = plain ? 0 : p.kind || 0; }); };
   set('teal'); return { mats, set };
 }

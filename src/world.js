@@ -203,7 +203,7 @@ export function buildWorld(scene, models, shadowMap) {
     update(s, cam, time, looksBack = false, turned = false) { // looksBack: the start screen looks back down the road, so that's where the land has to reach. turned: driving back the other way
       const behind = looksBack ? 380 : 130, near = looksBack ? -240 : -CHUNK - 40, gone = looksBack ? -360 : -CHUNK - 18; // gone: right behind the camera
       // (more than 300 m ahead is out of sight behind the curve of the land)
-      for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= Math.floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < near; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = all || (murky ? d < MURK + 8 && d > gone : d < 300 && d > gone); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
+      for (let k = 0; k < chunks.length; k++) { let d = turned ? s - (k + 1) * CHUNK : k * CHUNK - s; d -= Math.floor((d + behind) / LOOP) * LOOP; const c = chunks[k], far = d > 62 || d < near; c.g.position.z = turned ? d + CHUNK - s : -(s + d); c.g.visible = all || (murky ? d < MURK + 8 && d > gone : d < (cam.y > 14 ? 345 : 300) /* you can see further from up in a plane */ && d > gone); c.detail[0].visible = all || !far; c.detail[1].visible = all || far; }
       const fz = foam.parent.position.z - cam.z; foam.visible = all || (looksBack || turned ? fz > -62 && fz < 220 : fz > -220 && fz < 62); // too far away to see, or behind us
       back.position.set(cam.x * 0.85, 0, cam.z); plain.position.set(cam.x, 0, cam.z);
       clouds.position.copy(back.position); clouds.rotation.y = time * 0.002;
