@@ -60,12 +60,13 @@ export function makeKit(M) { // hands out models, with some of their clay swappe
   const squash = (name, hat) => { // under a hat with no brim, hair is squeezed in where the hat sits, and what sticks out beside it stays round but low
     const id = `${name}<${hat}`; if (base[id]) return base[id]; const m = M[name.slice(0, -3)], pos = m.pos.slice(), [low, rim, tight] = SNUG[hat], wide = name === 'hairBunHat' ? 1 : name === 'hairMohawkHat' ? 0.56 : rim; // a bun goes right up inside
     for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1], r = Math.hypot(pos[i], pos[i + 2]); if (y <= low) continue; if (r < wide) { const k = Math.min(1, tight / r); pos[i] *= k; pos[i + 2] *= k; pos[i + 1] = Math.min(y, low + 0.05); } else pos[i + 1] = low + 0.09 * Math.tanh((y - low) / 0.09); }
-    return (base[id] = geometry({ ...m, pos }));
+    return (base[id] = geometry({ ...m, pos: sink(pos, name) }));
   };
   const tuck = (name, hat) => { if (SNUG[hat]) return squash(name, hat); // hair pressed down so that it stays under this hat, and never pokes up through the brim
     const id = `${name}<${hat}`; if (base[id]) return base[id]; const f = underside(hat), pos = M[name].pos.slice(); for (let i = 0; i < pos.length; i += 3) { const x = cell(pos[i] * 1.015), z = cell(pos[i + 2] * 1.015); if (x < 0 || z < 0 || x >= N || z >= N) continue; let y = 9; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (x + a >= 0 && z + b >= 0 && x + a < N && z + b < N) y = Math.min(y, f[(z + b) * N + x + a]); pos[i + 1] = Math.min(pos[i + 1], y - 0.012); }
-    return (base[id] = geometry({ ...M[name], pos }));
+    return (base[id] = geometry({ ...M[name], pos: sink(pos, name) }));
   };
+  const sink = (pos, name) => { const thin = name === 'hairCurlyHat' ? 1.05 : 1.5; for (let i = 0; i < pos.length; i += 3) { const x = pos[i] / 0.34, y = (pos[i + 1] - 0.3) / 0.32, z = pos[i + 2] / 0.32, e = Math.hypot(x, y, z); if (e > thin || e < 0.5 || y < -0.1 || z > -0.27 * e) continue; const k = Math.min(1, 0.9 / e); pos[i] *= k; pos[i + 1] = 0.3 + y * 0.32 * k; pos[i + 2] *= k; } return pos; }; // under a hat there's no fringe: what little of it would show is only specks, so it goes inside the head
   return {
     has: (name) => !!M[name],
     get(name, swap, hat) { // swap: { clay name: [r, g, b] }. hat: for hair, the hat it has to fit under
