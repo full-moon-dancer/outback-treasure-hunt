@@ -135,6 +135,7 @@ export function cow(pitch = 1, vol = 1) {
 export const squeak = (i = 0) => { const f = [620, 760, 560, 880][i % 4]; note(f, 0, 0.11, 0.17, 'triangle', 1.7); note(f * 1.55, 0.09, 0.16, 0.15, 'triangle', i % 4 === 2 ? 1.35 : 0.72); note(f * 0.5, 0, 0.13, 0.08, 'sawtooth', 1.5); }; // a baby dinosaur's roar
 export const nibble = () => { note(300, 0, 0.09, 0.2, 'sine', 1.9); note(190, 0.08, 0.10, 0.2, 'sine', 0.6); };
 export const crack = () => { rush(0, 0.05, 0.6, 2600, 1500, 3); rush(0.07, 0.05, 0.5, 3000, 1700, 3); rush(0.13, 0.16, 0.6, 2200, 700, 1.4); };
+export const flap = () => { rush(0, 0.16, 0.10, 500, 180, 1); };
 export const pat = () => { note(210, 0, 0.09, 0.2, 'sine', 0.6); };
 export const patter = (left) => { note(left ? 250 : 285, 0, 0.045, 0.05, 'sine', 0.6); };
 export const clop = (left) => { note(left ? 330 : 392, 0, 0.05, 0.16, 'triangle', 0.6); rush(0, 0.035, 0.12, 900, 500, 2); }; // a hoof

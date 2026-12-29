@@ -30,7 +30,7 @@ const pics = {
   bot: [[{ wear: [['botHead', [0, -0.92, 0]]], k: 1.04, ry: 0.32, rx: 0.10 }], 2.1, 2.1, 640, 640], botpad: [[{ wear: [['botHead', [0, -0.92, 0]]], x: -0.28, y: 0.26, ry: 0.32, rx: 0.10 }, { n: 'padButton', x: 0.72, y: -0.62, z: 1.0, k: 1.5 }], 2.7, 2.7, 720, 720],
   tap: [[{ n: 'padButton', k: 2.3, y: 0.25 }, { n: 'bigHand', x: 0.28, y: -0.62, z: 0.8, k: 0.92, rz: 0.28 }], 2.6, 2.6, 640, 640], halt: [[{ n: 'pauseKnob', ry: -0.12, rx: -0.08 }], 2.2, 2.2, 640, 640],
   padtip: [[{ n: 'padTeal' }, { n: 'padStick', x: -0.86, y: 0.32, z: 0.72 }, { n: 'padButton', x: 0.86, y: 0.32, z: 0.66 }, { n: 'squares', x: -0.27, y: 0.40, z: 0.62, k: 0.22 }, { n: 'bars', x: 0.25, y: 0.42, z: 0.74, k: 0.5 }, { n: 'bigHand', x: 0.72, y: -0.56, z: 1.1, k: 0.72, rz: 0.5 }], 4.2, 3.2, 1400, 1066],
-  tabpaint: [[{ n: 'slabTeal' }, { ute: 'rainbow', k: 0.62, x: 0.12, y: -0.80, z: 1.6, ry: 2.35, rx: 0.2 }], 5.7, 3.8, 960, 640], tabtoys: [[{ n: 'slabPink' }, { n: 'gift', k: 1.95, y: -1.05, z: 0.6, ry: 0.5, rx: 0.25 }], 5.7, 3.8, 960, 640],
+  tabpaint: [[{ n: 'slabTeal' }, { n: 'dollops', z: 0.3, y: 0.08, k: 0.98 }], 5.7, 3.8, 960, 640], tabtoys: [[{ n: 'slabPink' }, { n: 'gift', k: 1.95, y: -1.05, z: 0.6, ry: 0.5, rx: 0.25 }], 5.7, 3.8, 960, 640],
   build: [[{ n: 'slabBuild' }, { person: { c: 'pirate', wave: 1 }, k: 1.12, x: -0.85, y: -0.46, z: 0.5, ry: 0.35 }, { person: { c: 'dino' }, k: 1.12, x: 0.85, y: -0.46, z: 0.5, ry: -0.3 }], 5.7, 3.8, 1440, 960],
   me: [[{ person: { c: 'dino', headOnly: 1 }, y: -1.38, ry: 0.3 }], 1.24, 1.24, 640, 640],
   whocollect: [[{ n: 'slabRed' }, { n: 'coin', x: -0.75, y: 0.05, z: 0.35, k: 1.45, ry: 0.3, rz: 0.12 }, { n: 'bigHand', x: 1.05, y: -0.12, z: 0.4, k: 1.15, rz: 0.42 }], 5.7, 3.8, 960, 640],

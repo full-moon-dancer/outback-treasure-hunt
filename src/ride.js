@@ -2,6 +2,8 @@
 // so it steers, hops and dives into the chest in just the same way.
 import * as THREE from 'three';
 import { clay } from './clay.js';
+import { makeCoat, coated } from './coat.js';
+import { carOf } from './cars.js';
 
 const { sin, cos, max, min, abs, exp, PI } = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), ease = (r, dt) => 1 - exp(-r * dt), mix = (a, b, t) => a + (b - a) * t;
 export const SIZE = 0.55, SEATS = { mate: [0, 2.76, 0.86], driver: [0, 2.66, -0.22] }; // the collector stands behind, the driver holds the reins
@@ -9,14 +11,14 @@ const HIPS = [[-1.0, -0.9], [1.0, -0.9], [-1.0, 2.0], [1.0, 2.0]], BEAT = [0, 0.
 
 export function makeRide(kit) {
   const root = new THREE.Group(), dino = new THREE.Group(), body = new THREE.Group(), deck = new THREE.Group(), bend = [V(), V(), V(), V()];
-  const skin = clay({ lump: 0.5, freq: 0.2, round: true }), fine = clay({ lump: 0.4, freq: 0.6, round: true });
-  const add = (name, mat, to) => { const m = new THREE.Mesh(kit.get(name), mat); m.frustumCulled = false; to.add(m); return m; };
-  root.add(dino, deck); dino.scale.setScalar(SIZE); dino.add(body); add('rideBody', skin, body); add('dinoNeck', clay({ lump: 0.5, freq: 0.2, round: true, neck: bend }), body);
-  const head = new THREE.Group(); head.rotation.order = 'YXZ'; body.add(head); add('dinoHead', fine, head); const jaw = add('dinoJaw', fine, head); jaw.position.y = -0.08;
-  const legs = HIPS.map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 3.0, z); add('rideLeg', skin, g); dino.add(g); return g; });
+  const { coat: painted } = carOf('dino'), coat = makeCoat({ front: 3.4, back: 3.2, low: 1.2, high: 1.6 }), SKIN = { lump: 0.5, freq: 0.2 }, FINE = { lump: 0.4, freq: 0.6 };
+  const dab = (name, o, to, at = [0, 0, 0]) => { const m = new THREE.Mesh(coated(kit.get(name), painted), coat.mat(o, at.map((v) => v * SIZE), SIZE)); m.frustumCulled = false; to.add(m); return m; }, add = (name, mat, to) => { const m = new THREE.Mesh(kit.get(name), mat); m.frustumCulled = false; to.add(m); return m; };
+  root.add(dino, deck); dino.scale.setScalar(SIZE); dino.add(body); dab('rideBody', SKIN, body); dab('dinoNeck', { ...SKIN, neck: bend }, body, [0, 2, -3]);
+  const head = new THREE.Group(); head.rotation.order = 'YXZ'; body.add(head); dab('dinoHead', FINE, head, [0, 8.3, -4.9]); const jaw = add('dinoJaw', clay({ ...FINE, round: true }), head); jaw.position.y = -0.08;
+  const legs = HIPS.map(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 3.0, z); dab('rideLeg', SKIN, g, [x, 3, z]); dino.add(g); return g; });
   const saddle = add('saddle', clay({ lump: 0.4, freq: 0.5, round: true }), deck), at = V(0, 8.3, -4.9); let phase = 0, open = 0, turn = 0; root.visible = false;
   return {
-    root, deck, head, hide(M) { const a = M.rideBody, b = M.saddle, n = a.pos.length / 3; return { pos: new Float32Array([...a.pos.map((v) => v * SIZE), ...b.pos]), idx: new Uint32Array([...a.idx, ...[...b.idx].map((i) => i + n)]) }; }, // its back and its saddle, to put presents on
+    root, deck, head, coat, hide(M) { const a = M.rideBody, b = M.saddle, n = a.pos.length / 3; return { pos: new Float32Array([...a.pos.map((v) => v * SIZE), ...b.pos]), idx: new Uint32Array([...a.idx, ...[...b.idx].map((i) => i + n)]) }; }, // its back and its saddle, to put presents on
    
     colour(c) { saddle.geometry = kit.get('saddle', { blanket: c }); }, // the blanket is the colour of your ute
     // steer: which way it's turning. look: where a friend is, if there's one about. dive: 0 to 1, into the treasure chest. low: neck down, clear of the title. Returns true when feet land

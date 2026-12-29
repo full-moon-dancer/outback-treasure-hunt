@@ -43,7 +43,7 @@ export const FIRST = [ // who you are until you change it: the collector, then t
   { hat: 'bush', hair: 'short', top: 'tee', legs: 'pants', skin: 0, tint: 0, dye: 3 },
 ];
 
-const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+export const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const code = (c) => (c[0] << 16) | (c[1] << 8) | c[2];
 const shadeOf = (h, k) => rgb(h).map((v) => Math.round(k > 1 ? v + (255 - v) * (k - 1) : v * k));
 

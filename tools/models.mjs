@@ -394,7 +394,10 @@ export const MODELS = {
   puff: { parts: puff, evenSun: true }, foam: { parts: foam, evenSun: true }, splat: { parts: splat, evenSun: true }, crumb: { parts: crumb, evenSun: true }, bead: { parts: bead, evenSun: true }, stand: { parts: stand, evenSun: true },
 };
 const swapping = () => [part('cream', lumpy(join(...[1, -1].map((s) => blend(0.06, limb([-1.0 * s, 0.36 * s, 0.2], [0.55 * s, 0.36 * s, 0.2], 0.17), wedge(s > 0 ? [[0.42, 0.84], [1.12, 0.36], [0.42, -0.12]] : [[-0.42, -0.84], [-1.12, -0.36], [-0.42, 0.12]], 0.2, 0.12)))), 0.014, 2.2), 0.03, 0.0015, { floats: true })]; // two arrows: change places
+const dollop = (x, y, r, s) => lumpy(blend(0.10 * r, egg([x, y - 0.12 * r, 0.25], [r, r * 0.72, r * 0.62]), egg([x + 0.05 * r, y + 0.34 * r, 0.30], [r * 0.60, r * 0.42, r * 0.44]), limb([x + 0.08 * r, y + 0.60 * r, 0.32], [x + 0.26 * r * s, y + 0.98 * r, 0.32], r * 0.24, r * 0.09)), 0.02, 2.2); // a blob of clay, with a peak on top like whipped cream
+const dollops = () => [['#e23a2c', -1.12, -0.32, 0.74, 1], ['#3a7fd8', 1.14, -0.32, 0.74, -1], ['#f6b91d', 0.0, 0.18, 0.86, 1], ['#8a5fd0', 0.02, -0.78, 0.50, -1]].map(([c, x, y, r, s]) => part(c, move(dollop(x, y, r, s), [0, 0, y < -0.7 ? 0.45 : y > 0 ? -0.1 : 0.1]), 0.05, 0.004, { floats: true }));
 export const ICONS = {
+  dollops: { parts: dollops, evenSun: true },
   swapping: { parts: swapping, evenSun: true },
   tile: { parts: tile, evenSun: true }, knob: { parts: knob, evenSun: true }, turnKnob: { parts: turnKnob, evenSun: true }, tick: { parts: tick, evenSun: true }, slabGreen: { parts: slab('#55ab45') }, slabGold: { parts: slab('#f2a42b') },
   slabDrive: labelled('#1fa39b', 'Drive'), slabBuild: labelled('#f2a42b', 'Build'), slabCollect: labelled('#e2543a', 'Collect'), slabTogether: labelled('#8d63c9 ', 'Together', 0.73),

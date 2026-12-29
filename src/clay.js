@@ -142,6 +142,9 @@ centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; va
 #ifdef ROUND
 varying vec3 vO; varying vec3 vM;
 #endif
+#ifdef COAT
+attribute vec2 coat; varying vec2 vW;
+#endif
 #ifdef NECK
 uniform vec3 uP[4];
 #endif
@@ -186,6 +189,9 @@ void main() {
   #ifdef ROUND
     vO = position; vM = nrm.xyz;
   #endif
+  #ifdef COAT
+    vW = coat;
+  #endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const FRAG = /* glsl */`
@@ -193,6 +199,9 @@ uniform sampler2D uTex, uDent; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uR
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef ROUND
 varying vec3 vO; varying vec3 vM;
+#endif
+#ifdef COAT // a ride with a coat that can be painted, see coat.js
+uniform vec3 uCoat; uniform float uBare; uniform vec4 uShape, uAt; varying vec2 vW;
 #endif
 #ifdef PAINT // patterns pressed into the ute's panels: 1 rainbow, 2 flames, 3 spots, 4 gold
 uniform float uKind;
@@ -203,6 +212,9 @@ float lick(float v, float h, float n, float seed) { // how far a row of flames r
 }
 vec3 pattern(vec3 plain) {
   vec3 n = abs(normalize(vM)); vec3 p = vO; seam = vec3(1.0, 0.0, 0.0);
+  #ifdef COAT
+    p = vO * uAt.w + uAt.xyz;
+  #endif
   if (uKind < 0.5 || uKind > 3.5) return plain;
   if (uKind < 1.5) {
     float u = (n.z > 0.75 ? 2.3 - 1.05 * length(vec2(p.x * 0.72, p.y - 0.2)) : 2.52 - p.y + abs(p.x) * 0.9 - 0.9) + 0.022 * sin(p.z * 3.1) + 0.015 * sin(p.x * 5.0 + p.z * 1.3);
@@ -213,6 +225,9 @@ vec3 pattern(vec3 plain) {
   if (uKind < 2.5) {
     float side = step(0.6, n.z), top = step(0.72, n.y); float v = mix(mix(p.y, p.x, top), p.x, side);
     float from = p.z < 0.08 ? -2.8 : 0.08, len = p.z < 0.08 ? 2.75 : 2.5; float h = mix((p.z - from) / len, (p.y - 0.95) / (p.z < 0.08 ? 1.35 : 0.62), side);
+    #ifdef COAT
+      h = mix((p.z - uShape.x) / uShape.y, (p.y - uShape.z) / uShape.w, side);
+    #endif
     float k1 = 0.30 + 0.62 * lick(v, h * 3.0, 3.6, 0.3) - h, k2 = 0.16 + 0.60 * lick(v, h * 3.0, 3.6, 0.3) - h * 1.12, k3 = 0.02 + 0.55 * lick(v, h * 3.0, 3.6, 0.3) - h * 1.25;
     float w1 = fwidth(k1), w2 = fwidth(k2), w3 = fwidth(k3); vec3 c = mix(plain, vec3(0.83, 0.09, 0.02), smoothstep(-w1, w1, k1)); c = mix(c, vec3(0.97, 0.36, 0.02), smoothstep(-w2, w2, k2)); c = mix(c, vec3(1.0, 0.72, 0.09), smoothstep(-w3, w3, k3));
     seam = vec3(mix(0.7, 1.0, smoothstep(0.0, 0.035 + w1, abs(k1))), 0.0, 0.0); return c;
@@ -232,7 +247,11 @@ void main() {
   #endif
   vec3 base = clamp(vC, 0.0, 1.2), lit = clamp(vS, 0.0, 1.0); // (and centroid, above) at the edge of a triangle the chip would otherwise guess past its end, which made white specks
   #ifdef PAINT
+    #ifdef COAT
+      if (uBare < 0.5) { vec3 fresh = pattern(uCoat) * seam.x * (vW.y * 2.0); base = mix(base, clamp(fresh, 0.0, 1.2), vW.x); }
+    #else
     base = pattern(base) * seam.x;
+    #endif
   #endif
   #ifdef GROUND
     vec4 t1 = texture2D(uDent, vUv), t2 = texture2D(uDent, vUv * 3.0);
@@ -291,7 +310,12 @@ void main() {
     float h = max(dot(N, normalize(uL + V)), 0.0); h *= h; h *= h; h *= h; h *= h;
     c += uSunC * (h * 0.10 * lit.y);
     #ifdef PAINT // gold shines
-      if (uKind > 3.5) { float g = max(dot(N, normalize(uL + V)), 0.0); g *= g; g *= g; c = c * 0.92 + vec3(1.0, 0.72, 0.25) * (0.22 * g * lit.y + 0.16 * smoothstep(0.35, 0.95, N.y) + 0.30 * f * f * lit.x); }
+      #ifdef COAT
+      if (uKind > 3.5 && vW.x > 0.5) {
+      #else
+      if (uKind > 3.5) {
+      #endif
+ float g = max(dot(N, normalize(uL + V)), 0.0); g *= g; g *= g; c = c * 0.92 + vec3(1.0, 0.72, 0.25) * (0.22 * g * lit.y + 0.16 * smoothstep(0.35, 0.95, N.y) + 0.30 * f * f * lit.x); }
     #endif
   #endif
   #ifdef GROUND
@@ -301,7 +325,7 @@ void main() {
   gl_FragColor = vec4(sqrt(max(c, 0.0)), 1.0);
 }`;
 
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -309,7 +333,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (ground || water) m.defines.GROUND = 1;
   if (water) m.defines.WATER = 1;
   if (neck) { m.defines.NECK = 1; m.uniforms.uP = { value: neck }; }
-  if (paint) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; }
+  if (paint || coat) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; } if (coat) m.defines.COAT = 1;
   if (round) m.defines.ROUND = 1;
   if (backdrop) m.defines.BACKDROP = 1;
   if (up) m.defines.UP = 1; // hangs in the sky, so it doesn't sink with the land

@@ -1,4 +1,4 @@
-// The second player: a red baby dinosaur that runs along beside the ute. It has its own controller: the stick runs it about, and any button is a jump.
+// The second player: a red baby dinosaur that runs along beside the ute. It has its own controller: the stick runs it about, any button is a jump, and holding R1 keeps it in the air.
 // It can't be left behind, get lost or lose. If nobody has the second controller, or they put it down for a while, it plays by itself.
 import * as THREE from 'three';
 import { clay } from './clay.js';
@@ -16,23 +16,24 @@ export function makeTot(kit) {
   root.scale.setScalar(TOT); root.add(body); add('babyBody', body); const tail = group(JOINTS.tail, body), head = group(JOINTS.neck, body), jaw = group(JOINTS.jaw, head); add('babyTail', tail); add('babyHead', head); add('babyJaw', jaw); const lids = add('babyLids', head); tail.rotation.order = head.rotation.order = 'YXZ';
   const cap = add('eggTop', head); cap.scale.setScalar(0.66); cap.position.set(0.04, 0.34, 0.10); cap.rotation.set(-0.12, 0.4, -0.10);
   const HATS = { babyPuffer: 'babyBeanie', babyCoat: 'babyHood' }; // worn once the eggshell has come off
-  const pair = (name, [x, y, z], to) => [-1, 1].map((s) => { const g = group([s * x, y, z], to); add(name, g, s < 0); return g; }), legs = pair('babyLeg', JOINTS.hip, root), arms = pair('babyArm', JOINTS.arm, body);
+  const pair = (name, [x, y, z], to) => [-1, 1].map((s) => { const g = group([s * x, y, z], to); add(name, g, s < 0); return g; }), legs = pair('babyLeg', JOINTS.hip, root), arms = pair('babyArm', JOINTS.arm, body), wings = pair('babyWing', [0.17, 1.16, 0.20], body);
   const outfits = Object.keys(HATS).map((n) => [add(n, body), add(HATS[n], head), ...[0, 1].map((i) => add(n + 'Arm', arms[i], !i))]); // for the snow, and for the rain
-  let phase = 0, open = 0, squash = 0, blink = 2, turn = 0, nod = 0, wag = 0; const mouth = V();
+  let beat = 0, phase = 0, open = 0, squash = 0, blink = 2, turn = 0, nod = 0, wag = 0; const mouth = V();
   return {
     root, head, cap, mouth, skin, wear(k) { outfits.forEach((l, i) => l.forEach((m, j) => { m.visible = i === k && (j !== 1 || !cap.visible); })); }, // 0: a puffer jacket and a beanie. 1: a raincoat with its hood up. Otherwise nothing
     land(v = 1) { squash = v; },
     // speed: metres a second over the ground. up: how high it is. trick: 0 to 1 through a jump, and which kind. swim: 0 to 1. want: how wide the mouth should be. look: [round, up]. Returns true when a foot lands
-    step(dt, t, { speed, up, rise = 0, trick = 0, kind = 0, swim = 0, want = 0, look = [0, 0], glad = false, steer = 0, eating = false }) {
+    step(dt, t, { speed, up, rise = 0, trick = 0, kind = 0, swim = 0, want = 0, look = [0, 0], glad = false, steer = 0, eating = false, fly = 0 }) { // fly: 0 to 1, how far its wings are out
+      const flap = floor(beat); beat += (2.7 + 0.12 * max(0, rise)) * dt * (fly > 0.02 ? 1 : 0); wings.forEach((g, i) => { const s = i ? 1 : -1, w = sin(beat * 2 * PI); g.visible = fly > 0.02; if (!g.visible) return; const k = 1.32 * smooth(fly) * (1 + 0.25 * sin(min(1, fly) * PI)); g.scale.setScalar(max(0.01, k)); g.rotation.set(0.10 + 0.22 * cos(beat * 2 * PI), 0, s * (0.30 + 0.78 * w) * fly + s * 1.2 * (1 - fly)); }); // they pop out of its back, and flap
       const run = min(1, speed / 7), air = up > 0.12 && !swim, rate = swim ? 2.0 : speed > 0.4 ? 1.7 + run * 2.0 : 0, was = floor(phase * 2); phase += rate * dt; const a = phase * 2 * PI, idle = 1 - run; squash *= exp(-6 * dt);
       const sq = squash * cos(squash * 9) * 0.22 + (air ? -clamp(rise * 0.02, -0.10, 0.12) : 0) - 0.02 * sin(t * 2.6) * idle, bob = air || swim ? 0 : abs(sin(a)) * 0.13 * run + (glad ? abs(sin(t * 8)) * 0.20 : 0);
       root.scale.set(TOT * (1 + sq * 0.55), TOT * (1 - sq), TOT * (1 + sq * 0.55)); body.position.y = bob; const lean = air ? -0.10 : -0.20 * run; body.rotation.set(mix(lean, 0.5, swim), 0, 0.07 * sin(a) * run - steer * 0.16 + (glad ? 0.10 * sin(t * 8) : 0));
-      legs.forEach((g, i) => { const b = a + i * PI, to = swim ? sin(b) * 0.7 + 0.5 : air ? (i ? 0.7 : -0.5) : rate ? sin(b) * 0.95 * run : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 12 : 40, dt); g.position.y = JOINTS.hip[1] + (air || swim || !rate ? bob * 0.8 : max(0, cos(b)) * 0.20 * run); g.position.z = JOINTS.hip[2] + (air ? 0 : 0.03); });
-      arms.forEach((g, i) => { const s = i ? 1 : -1, high = eating ? 0 : glad ? 2.5 + 0.35 * sin(t * 13 + i) : air ? 1.9 : 0, to = high || (swim ? 1.0 + 0.7 * sin(a + i * PI) : 0.35 + 0.45 * sin(a + i * PI) * run + 0.08 * sin(t * 2.2 + i)); g.rotation.x += (to - g.rotation.x) * ease(eating ? 34 : 16, dt); /* arms out of the way of its mouth */ g.rotation.z += ((high ? s * 0.55 : s * 0.22) - g.rotation.z) * ease(12, dt); });
-      wag += ((glad ? 9 : 2.6 + 5 * run) * dt); tail.rotation.set(-0.10 + (air ? -0.35 : 0) + 0.10 * sin(a * 2) * run, (0.22 + 0.16 * run + (glad ? 0.3 : 0)) * sin(wag) + steer * 0.35, 0);
+      legs.forEach((g, i) => { const b = a + i * PI, to = swim ? sin(b) * 0.7 + 0.5 : air ? mix(i ? 0.7 : -0.5, -0.55 + 0.28 * sin(t * 7 + i * PI), fly) : rate ? sin(b) * 0.95 * run : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 12 : 40, dt); g.position.y = JOINTS.hip[1] + (air || swim || !rate ? bob * 0.8 : max(0, cos(b)) * 0.20 * run); g.position.z = JOINTS.hip[2] + (air ? 0 : 0.03); });
+      arms.forEach((g, i) => { const s = i ? 1 : -1, high = eating ? 0 : glad ? 2.5 + 0.35 * sin(t * 13 + i) : air ? mix(1.9, 1.5 + 0.15 * sin(t * 5 + i), fly) : 0, to = high || (swim ? 1.0 + 0.7 * sin(a + i * PI) : 0.35 + 0.45 * sin(a + i * PI) * run + 0.08 * sin(t * 2.2 + i)); g.rotation.x += (to - g.rotation.x) * ease(eating ? 34 : 16, dt); /* arms out of the way of its mouth */ g.rotation.z += ((high ? s * 0.55 : s * 0.22) - g.rotation.z) * ease(12, dt); });
+      wag += ((glad ? 9 : 2.6 + 5 * run) * dt); tail.rotation.set(-0.10 + (air ? mix(-0.35, 0.34, fly) : 0) + 0.10 * sin(a * 2) * run, (0.22 + 0.16 * run + (glad ? 0.3 : 0)) * sin(wag) + steer * 0.35, 0);
       turn += (clamp(look[0], -1.1, 1.1) - turn) * ease(7, dt); nod += (clamp(look[1], -0.5, 0.6) - nod) * ease(7, dt); head.position.y = JOINTS.neck[1] + bob * 0.12; head.rotation.set(-body.rotation.x * 0.85 + nod + 0.06 * sin(a * 2 + 0.8) * run + (glad ? 0.16 : 0), turn - steer * 0.2, 0.09 * sin(t * 1.7) * idle - body.rotation.z * 0.7);
       open += (max(want, glad ? 0.55 : 0.07 + 0.05 * sin(t * 2.4)) - open) * ease(22, dt); jaw.rotation.x = -open; if ((blink -= dt) < 0) blink = 1.6 + random() * 3.2; lids.visible = blink < 0.12;
-      body.updateWorldMatrix(true, true); mouth.set(0, 0.22, -0.62).applyMatrix4(head.matrixWorld); return !air && !swim && !!rate && floor(phase * 2) !== was;
+      body.updateWorldMatrix(true, true); mouth.set(0, 0.22, -0.62).applyMatrix4(head.matrixWorld); if (fly > 0.5 && floor(beat) !== flap) return 'flap'; return !air && !swim && !!rate && floor(phase * 2) !== was;
     },
   };
 }
@@ -43,17 +44,17 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
   const egg = one('eggWhole'), bits = [one('eggTop'), one('eggBottom')].map((m) => ({ m, t: 9, v: V(), r: V() })), at = V(), p = V();
   const HI = 12, LO = 1.5, REST = 12; // how far in front of the ute it may run, and how long before it plays by itself
   const Y = {
-    on: false, player: false, idle: 99, x: 0, y: 0, press: 0, // stick, and presses waiting to be used
+    on: false, player: false, idle: 99, x: 0, y: 0, press: 0, wing: false, fly: 0, up: false, // stick, presses waiting to be used, and whether R1 is held. fly: 0 to 1. up: it's flying at this moment
     run: 6, o: -3, vs: 0, vo: 0, h: 0, vh: 0, yaw: 0, kind: 0, air: 0, long: 0.85, twist: 0, eat: 0, chew: 0, hatch: -1, capT: 0, swim: 0, wet: false, happy: 0, side: -1, target: null, leapt: null, squeak: 0, ride: 0, bump: 0, held: 0, whip: null, mouth: tot.mouth, root: spin, tot, egg,
     fresh(on, through) { // a new drive
-      Object.assign(Y, { on, idle: Y.player ? 0 : 99, vs: 0, vo: 0, h: through ? 13 : 0, vh: through ? -1 : 0, yaw: 0, twist: 0, eat: 0, chew: 0, swim: 0, wet: false, happy: through ? 1.6 : 0, side: -1, run: G.run + 5.5, o: G.mode === 'title' ? 0 : -3.2, target: null, leapt: null, ride: 0, bump: 0, held: 0, whip: null, hatch: on && !through && G.mode !== 'title' ? 0 : -1, press: 0, air: through ? 0.01 : 0, long: 1.2, kind: 0 });
+      Object.assign(Y, { on, idle: Y.player ? 0 : 99, vs: 0, vo: 0, h: through ? 13 : 0, vh: through ? -1 : 0, yaw: 0, twist: 0, eat: 0, chew: 0, swim: 0, wet: false, happy: through ? 1.6 : 0, side: -1, run: G.run + 5.5, o: G.mode === 'title' ? 0 : -3.2, target: null, leapt: null, ride: 0, bump: 0, held: 0, whip: null, fly: 0, up: false, hatch: on && !through && G.mode !== 'title' ? 0 : -1, press: 0, air: through ? 0.01 : 0, long: 1.2, kind: 0 });
       tot.cap.visible = Y.hatch >= 0; Y.capT = 0; for (const b of bits) b.t = 9; egg.visible = false; spin.visible = on && Y.hatch < 0; shade.visible = false;
     },
     join() { if (Y.on || G.stage !== 'go') return; Y.fresh(true, false); Y.side = G.o > 0 ? -1 : 1; Y.run = G.run + 7 * G.f; Y.o = clamp(G.o + Y.side * 3.4, -6, 6); Y.hatch = -0.55; sound.whee(); }, // somebody picked up the second controller: an egg drops in
     takes(c, cx, cs, cy) { // is this one close enough to have? Whatever it's about to touch is always its own, so nothing ever passes through it
       if (!Y.on || Y.leapt || (G.stage !== 'go' && G.stage !== 'shop')) return false; const inEgg = Y.hatch > -0.9, me = inEgg ? egg.position : spin.position, dx = abs(cx - me.x), ds = abs(cs + me.z), y = me.y; if (inEgg) return Y.hatch > -0.15 && c.kind !== 'loon' && dx < 1.4 && ds < 1.4 && cy < 2.7;
       if (c.kind === 'loon') return (c.low && dx < 1.9 && ds < 1.9 && Y.h > 0.35) || (dx < 1.0 && ds < 1.3 && y + 2.8 > cy - 1.9 && y < cy + 0.8); // a jump pops a balloon, and so does walking into the little coin on its string
-      return c.kind === 'high' || Y.ride > 0.3 ? dx < 1.4 && ds < 1.4 && y + 2.8 > cy - 0.85 && y < cy + 1.1 : dx < 1.5 && ds < 1.5 && y < cy + 1.1;
+      return c.kind === 'high' || Y.ride > 0.3 ? dx < 1.4 && ds < 1.4 && y + 2.8 > cy - 0.85 && y < cy + 1.1 : dx < 1.5 && ds < 1.5 && y < cy + (Y.up ? 2.6 : 1.1); // (flying low enough to scoop up the ones on the road)
     },
     // On its way into the mouth, a coin goes round the outside of the head, lies down flat like a biscuit, and slips in between the jaws
     bite(c, from, big, turned) { tot.head.worldToLocal(p.copy(from)).sub(SKULL); const r = max(0.01, p.length()); c.big = big; c.way = [atan2(p.x, -p.z), asin(clamp(p.y / r, -1, 1)), r]; c.turned = (c.turned || new THREE.Quaternion()).setFromEuler(turned); },
@@ -72,9 +73,10 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
     },
     // Where it's going: under the thumb of whoever holds the second controller, or after the coins by itself
     step(dt, t) {
-      if (!Y.on) return; const playing = G.mode !== 'title', back = G.back ? -1 : 1, dl = (Y.run - G.run) * G.f, dx = Y.o - G.o; Y.squeak -= dt; Y.idle += dt; if (abs(Y.x) > 0.25 || abs(Y.y) > 0.25 || Y.press) Y.idle = 0;
+      if (!Y.on) return; const playing = G.mode !== 'title', back = G.back ? -1 : 1, dl = (Y.run - G.run) * G.f, dx = Y.o - G.o; Y.squeak -= dt; Y.idle += dt; if (abs(Y.x) > 0.25 || abs(Y.y) > 0.25 || Y.press || Y.wing) Y.idle = 0;
       while (Y.press > 0) { Y.press--; Y.hop(); } for (const b of bits) fly(b, dt); if (Y.hatch > -0.9) { hatching(dt, t, dl); if (Y.hatch >= 0 || egg.visible) return; }
       const mine = Y.player && Y.idle < REST, won = G.stage === 'chest' || G.stage === 'open' || G.stage === 'end', cut = level().cutting, shop = G.stage === 'shop'; let sx = 0, sy = 0; const busy = G.stage !== 'go' || cut; if (mine && playing && !won && !cut) { sx = Y.x * back; sy = -Y.y * back * G.f; } else if (playing && !busy) [sx, sy] = wish(dl);
+      { const was = Y.up; Y.up = mine && playing && !won && !cut && !shop && Y.wing && Y.ride <= 0 && !Y.leapt && G.stage === 'go' && (Y.h > 0.02 || Y.vh > 0); if (Y.up && !was) { sound.whee(); act.count('fly'); if (Y.capT > 0.8 && tot.cap.visible) popCap(); } }
       if (!playing) { place(dt, t, 0, G.speed); return; }
       if (Y.leapt || G.stage === 'leap' || G.stage === 'gone') { plunge(dt, t); return; }
       if (won || cut || shop) { // the camera has gone round to the side: stand where it can see you
@@ -98,7 +100,7 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
     showAll(on) { spin.visible = egg.visible = shade.visible = tot.cap.visible = on; for (const b of bits) b.m.visible = on; },
   };
   // Nothing walks through anything: it springs up and bounces along the backs of soft, low things, like the caterpillar and the sheep, and tall things turn it aside
-  const SOON = 0.72, up = (v) => { if (Y.swim > 0.5) act.drops(at.copy(spin.position).setY(0.2), 9, 2.6); Y.vh = v; Y.h = max(Y.h, 0.01); Y.air = 0.001; Y.long = 2 * v / 17; Y.kind = (Y.kind + 1) % 4; }, reachTop = (h, T) => clamp((h + 8.5 * T * T) / T, 5, 10.8); // the speed it needs to be that high in that many seconds
+  const HIGH = 2.3, SOON = 0.72, up = (v) => { if (Y.swim > 0.5) act.drops(at.copy(spin.position).setY(0.2), 9, 2.6); Y.vh = v; Y.h = max(Y.h, 0.01); Y.air = 0.001; Y.long = 2 * v / 17; Y.kind = (Y.kind + 1) % 4; }, reachTop = (h, T) => clamp((h + 8.5 * T * T) / T, 5, 10.8); // the speed it needs to be that high in that many seconds
   function meet(dt, lo, hi) {
     const s = G.s + Y.run - G.run; let x = roadX(s) + Y.o, z = -s, against = false; const grounded = () => Y.h < 0.05 && Y.vh <= 0, move = (dx, dz) => { x += dx; z += dz; Y.o += dx; Y.run -= dz; }; Y.bump = max(0, Y.bump - dt);
     for (const k of level().solid()) {
@@ -114,7 +116,7 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
     }
     Y.held = against ? Y.held + dt : max(0, Y.held - dt * 2); if (Y.held > 0.75 && Y.h < 1 && G.stage === 'go') { Y.held = 0; up(15.5); sound.whee(); } // stuck behind something? Then right over the top of it
     // the crocodile's tail comes sweeping by: up and over it, at just the right moment
-    const w = level().whip(x), was = Y.whip; Y.whip = w ? w.z - z : null; if (w && was !== null && grounded()) { const v = (Y.whip - was) / max(dt, 0.001), T = v ? -Y.whip / v : 9; if (T > 0.08 && T < 0.6 && w.y < 3.4) { up(clamp((w.y + 0.9 + 8.5 * T * T) / T, 7, 12.5)); sound.giggle(); act.count('totOver'); } }
+    const w = level().whip(x), was = Y.whip; Y.duck = w && Y.up && abs(w.z - z) < 7 ? max(0, w.y + 1.1 - HIGH) : 0; /* flying? Up a bit higher, then */ Y.whip = w ? w.z - z : null; if (w && was !== null && grounded()) { const v = (Y.whip - was) / max(dt, 0.001), T = v ? -Y.whip / v : 9; if (T > 0.08 && T < 0.6 && w.y < 3.4) { up(clamp((w.y + 0.9 + 8.5 * T * T) / T, 7, 12.5)); sound.giggle(); act.count('totOver'); } }
   }
   const wish = (dl) => { // by itself: off to the next coin, balloon first, but always beside the ute rather than in its way
     let best = null, bd = 1e9; for (const c of coins) { if (c.gone || c.fly >= 0 || c.pay >= 0 || c.drop < 1 || !ours(c) || c.kind === 'high' || (c.kind === 'loon' && !c.low)) continue; const d = ahead(c) - dl; if (d < -0.5 || d > 26) continue; const k = d + (c.baby ? 0 : 9) + abs(c.o - Y.o) * 0.7; if (k < bd) { bd = k; best = c; } }
@@ -125,17 +127,19 @@ export function makeBaby(kit, { G, ute, scene, shade, camera, coins, coinX, coin
   function place(dt, t, vo, vs) { // move it, and move its legs
     const sky = act.sky(); tot.wear(sky.snow ? 0 : sky.wet ? 1 : -1); const s = G.s + Y.run - G.run, playing = G.mode !== 'title', river = playing && rivers(G).some((r) => abs(Y.run - r.at) < 4.6), busy = G.stage !== 'go' && playing; if (!playing) { Y.run = G.run + TITLE[0]; Y.o = TITLE[1]; }
     if (river !== Y.wet) { Y.wet = river; sound.splash(); act.drops(at.copy(spin.position).setY(0.2), 12, 3); } const deep = river && Y.h < 0.3 ? 1 : 0; Y.swim += (deep - Y.swim) * ease(10, dt); if (river && (Y.drip = (Y.drip || 0) - dt) < 0) { Y.drip = 0.06; act.drops(at.set(spin.position.x + (random() - 0.5) * 0.9, 0.12, spin.position.z + 0.4), 1, 1.4, true); }
-    if (Y.h > 0 || Y.vh > 0) { Y.vh -= 17 * dt; Y.h += Y.vh * dt; Y.air += dt; if (Y.h <= 0) { const v = -Y.vh; Y.h = Y.vh = 0; Y.air = 0; tot.land(min(1, v / 7)); if (river) { act.drops(at.copy(spin.position).setY(0.2), 10, 2.8); sound.splash(); } else { sound.pat(); act.puffs(at.copy(spin.position), 3); } } }
+    Y.fly += ((Y.up ? 1 : 0) - Y.fly) * ease(Y.up ? 8 : 6, dt); if (Y.fly < 0.02 && !Y.up) Y.fly = 0;
+    if (Y.up) { Y.vh += (clamp((HIGH + (Y.duck || 0) + 0.18 * sin(t * 3.1) - Y.h) * 4.5, -5, 7.5) - Y.vh) * ease(7, dt); Y.h = max(0.03, Y.h + Y.vh * dt); Y.air += dt; } // flapping along, for as long as the button is held
+    else if (Y.h > 0 || Y.vh > 0) { Y.vh -= 17 * (1 - 0.45 * Y.fly) * dt; Y.h += Y.vh * dt; Y.air += dt; if (Y.h <= 0) { const v = -Y.vh; Y.h = Y.vh = 0; Y.air = 0; tot.land(min(1, v / 7)); if (river) { act.drops(at.copy(spin.position).setY(0.2), 10, 2.8); sound.splash(); } else { sound.pat(); act.puffs(at.copy(spin.position), 3); } } }
     const x = roadX(s) + Y.o, slope = roadSlope(s), sp = hypot(vs, vo), glad = playing && (G.party > 0 || Y.happy > 0 || Y.ride > 0.9) && Y.h < 0.05; Y.happy -= dt; Y.eat -= dt; Y.chew -= dt; Y.twist = max(0, Y.twist - dt); if (tot.cap.visible) Y.capT += dt;
     const face = !playing ? 0.12 * sin(t * 0.8) : sp > 1.2 ? atan2(-(slope * vs + vo), vs) : busy || G.speed < 0.5 ? atan2(-(camera.position.x - x), -(camera.position.z + s)) : Y.yaw; Y.yaw += atan2(sin(face - Y.yaw), cos(face - Y.yaw)) * ease(sp > 1.2 ? 12 : 6, dt);
     const k = Y.air > 0 ? clamp(Y.air / Y.long, 0, 1) : 0, flip = Y.kind === 1 && k ? -2 * PI * smooth((k - 0.1) / 0.8) : 0, twirl = (Y.kind === 2 && k ? 2 * PI * smooth((k - 0.05) / 0.85) : 0) + (Y.twist > 0 ? 2 * PI * smooth(1 - Y.twist / 0.5) : 0);
-    spin.position.set(x, Y.h - 0.72 * Y.swim + 0.07 * Y.swim * sin(t * 5), -s); spin.rotation.set(0, Y.yaw + twirl, 0); Y.out.set(-sin(Y.yaw), 0, -cos(Y.yaw)); inner.position.y = 0.95 * (1 - cos(flip)); inner.position.z = -0.95 * sin(flip); inner.rotation.x = flip; spin.visible = true;
+    spin.position.set(x, Y.h - 0.72 * Y.swim + 0.07 * Y.swim * sin(t * 5), -s); spin.rotation.set(0, Y.yaw + twirl, 0); Y.out.set(-sin(Y.yaw), 0, -cos(Y.yaw)); const tip = flip - 0.42 * Y.fly * (Y.up ? 1 : Y.fly) + 0.05 * Y.fly * sin(t * 3.1); inner.position.y = 0.95 * (1 - cos(tip)); inner.position.z = -0.95 * sin(tip); inner.rotation.x = tip; inner.rotation.z = -0.28 * Y.fly * clamp(vo / 8, -1, 1) * G.f; spin.visible = true;
     // when the ute goes for a ride on a wind turbine, the baby hops onto the bonnet and goes too
     const up1 = G.fly && G.fly.on ? 1 : 0; Y.ride += clamp(up1 - Y.ride, -dt / 0.5, dt / 0.35); if (Y.ride > 0) { p.set(...G.perch).applyMatrix4(ute.matrixWorld); const k = smooth(Y.ride); spin.position.lerp(p, k); spin.position.y += 1.6 * sin(k * PI); Y.h = 0; }
     // what it looks at: the next thing to eat, or its friends
     let near = null, bd = 9; if (playing && !busy) for (const c of coins) { if (c.gone || c.fly >= 0 || !ours(c) || c.kind === 'high') continue; const d = hypot(coinS(c) - s, c.o - Y.o); if (d < bd && (coinS(c) - s) * G.f > -0.5) { bd = d; near = c; } }
     let round = 0.5 * sin(t * 0.9) * max(0, sin(t * 0.31)), up = 0; if (near) { p.set(coinX(near) - x, 0, s - coinS(near)); const a = atan2(-p.x, -p.z) - Y.yaw; round = atan2(sin(a), cos(a)); up = near.kind === 'loon' ? 0.35 : 0; } if (!playing) { round = -0.75 + 0.2 * sin(t * 0.7); up = 0.05; }
-    if (tot.step(dt, t, { speed: sp, up: Y.h, rise: Y.vh, swim: Y.swim, want: Y.eat > 0 ? 0.72 : near && bd < (Y.chew > 0 ? 2.4 : 4) ? 0.5 : Y.chew > 0 ? 0.3 * abs(sin(Y.chew * 15)) : 0, /* open wide, then munch munch */ look: [round, up], glad, steer: clamp(vo / 9, -1, 1) * G.f, eating: Y.eat > 0 || (!!near && bd < 2.3) }) && playing) sound.patter(Y.foot = !Y.foot);
+    const beat = tot.step(dt, t, { fly: Y.fly, speed: sp, up: Y.h, rise: Y.vh, swim: Y.swim, want: Y.eat > 0 ? 0.72 : near && bd < (Y.chew > 0 ? 2.4 : 4) ? 0.5 : Y.chew > 0 ? 0.3 * abs(sin(Y.chew * 15)) : 0, /* open wide, then munch munch */ look: [round, up], glad, steer: clamp(vo / 9, -1, 1) * G.f, eating: Y.eat > 0 || (!!near && bd < 2.3) }); if (beat && playing) { if (beat === 'flap') sound.flap(); else sound.patter(Y.foot = !Y.foot); }
     const high = max(0, Y.h); shade.visible = Y.swim < 0.4 && Y.ride < 0.3; shade.position.set(x + LX * high, 0.056, -s + LZ * high); shade.rotation.y = Y.yaw; shade.scale.setScalar(clamp(1 - high * 0.10, 0.6, 1));
   }
   let LX = 0, LZ = 0; Y.light = (L) => { LX = -L[0] * 0.6; LZ = -L[2] * 0.6; }; const TITLE = [5.3, -0.5], SPOT = [4.6, 3.9]; // where it stands on the start screen, and at the treasure

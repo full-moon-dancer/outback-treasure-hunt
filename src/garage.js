@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clay, geometry, unpack, shadowMaterial } from './clay.js';
 import { carOf } from './cars.js';
 import { hit, fleece } from './toys.js';
+import { makeCoat, coated } from './coat.js';
 
 const { sin, cos, max, min, abs, exp, floor, PI } = Math, ease = (r, dt) => 1 - exp(-r * dt), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const nameOf = (id) => 'car' + id[0].toUpperCase() + id.slice(1);
@@ -19,24 +20,26 @@ function saw(m, at, side) { // the part of a model in front of (-1) or behind (1
 }
 
 export function makeGarage({ kit, M, ute, scene, fetchFile }) {
-  const skin = clay({ lump: 0.45, freq: 0.36, round: true }), fine = clay({ lump: 0.4, freq: 0.7, round: true }), made = {}, coming = {};
+  const SKIN = { lump: 0.45, freq: 0.36 }, FINE = { lump: 0.4, freq: 0.7 }, fine = clay({ lump: 0.4, freq: 0.7, round: true }), made = {}, coming = {};
   const add = (name, to, mat = fine, swap) => { const m = new THREE.Mesh(kit.get(name, swap), mat); m.frustumCulled = false; to.add(m); return m; }, group = (to, at) => { const g = new THREE.Group(); if (at) g.position.set(...at); to.add(g); return g; };
   const flat = new THREE.PlaneGeometry(2, 2, 5, 5); flat.rotateX(-PI / 2); { const u = flat.attributes.uv; for (let i = 0; i < u.count; i++) u.setY(i, 1 - u.getY(i)); }
   const shade = new THREE.Mesh(flat, shadowMaterial(null, 0.66)); shade.renderOrder = -3; shade.material.depthTest = false; shade.frustumCulled = false; shade.visible = false; shade.position.y = 0.055; scene.add(shade);
 
   function build(id, dark) {
     const c = carOf(id), own = nameOf(id), root = group(ute); root.visible = false; const halves = (c.cut === undefined ? [0] : [0, 1]).map(() => { const g = group(root); return { g, shell: group(g) }; }), last = halves[halves.length - 1], at = (z) => (c.cut === undefined || z < c.cut ? halves[0] : last);
-    const body = c.walks || c.float !== undefined ? group(halves[0].shell) : halves[0].shell, whole = add(own, body, skin), wheels = (c.wheels || []).map(([x, z, r, fat, model, steers, rim]) => { const h = at(z), hub = group(h.g, [x, r, z]), w = add(model, hub, fine, rim ? { hub: c.rims || null } : undefined), k = r / (model === 'wheel' ? 0.52 : 0.5); w.scale.set(k * fat, k, k); return { hub, w, x, y: r, z, r, up: 0, steers }; });
-    let split = null; const car = {
-      id, c, root, halves, wheels, body, mate: c.mate, driver: c.driver, mateIn: c.walks || c.float !== undefined ? body : at(c.mate[2]).shell, driverIn: c.walks || c.float !== undefined ? body : at(c.driver[2]).shell, shadow: dark, move: () => false, fleece: null, head: null, perch: null, front: 0, back: 0,
+    const body = c.walks || c.float !== undefined ? group(halves[0].shell) : halves[0].shell, front = M[own].pos.reduce((m, v, i) => (i % 3 === 2 ? max(m, -v) : m), 0), back = M[own].pos.reduce((m, v, i) => (i % 3 === 2 ? max(m, v) : m), 0), coat = makeCoat({ front, back, low: c.walks ? 1.1 : 0.55, high: c.walks ? 1 : 1.3 }), skin = coat.mat(SKIN), 
+      dab = (name, to, at, swap, names = c.coat) => { const g = kit.get(name, swap), m = new THREE.Mesh(coated(g, names), coat.mat(FINE, at)); m.frustumCulled = false; to.add(m); return m; }, /* a piece that can be painted. at: where its own middle is */
+      whole = new THREE.Mesh(coated(kit.get(own), c.coat), skin), wheels = (c.wheels || []).map(([x, z, r, fat, model, steers, rim]) => { const h = at(z), hub = group(h.g, [x, r, z]), w = c.rims ? dab(model, hub, [x, r, z], { hub: c.rims }, [c.rims]) : add(model, hub, fine), k = r / (model === 'wheel' ? 0.52 : 0.5); w.scale.set(k * fat, k, k); return { hub, w, x, y: r, z, r, up: 0, steers }; });
+    whole.frustumCulled = false; body.add(whole); let split = null; const car = {
+      id, c, coat, root, halves, wheels, body, mate: c.mate, driver: c.driver, mateIn: c.walks || c.float !== undefined ? body : at(c.mate[2]).shell, driverIn: c.walks || c.float !== undefined ? body : at(c.driver[2]).shell, shadow: dark, move: () => false, fleece: null, head: null, perch: null, front: 0, back: 0,
       seatFor: (on, z) => (on === 'head' ? car.head : c.walks || c.float !== undefined ? body : at(z).shell), surface: (on) => M[on === 'head' ? own + 'Head' : own],
       part(on) { // sawn in two, or whole again
-        if (c.cut === undefined || on === !whole.visible) return; whole.visible = !on; if (on && !split) split = [-1, 1].map((s, i) => { const h = halves[i].shell, m = new THREE.Mesh(saw(M[own], c.cut, s), skin), end = add(own + 'Cut', h, fine); m.frustumCulled = false; h.add(m); end.position.z = c.cut + s * 0.059; return [m, end]; });
+        if (c.cut === undefined || on === !whole.visible) return; whole.visible = !on; if (on && !split) split = [-1, 1].map((s, i) => { const h = halves[i].shell, m = new THREE.Mesh(coated(saw(M[own], c.cut, s), c.coat), skin), end = dab(own + 'Cut', h); m.frustumCulled = false; h.add(m); end.position.z = c.cut + s * 0.059; return [m, end]; });
         if (split) for (const l of split) for (const m of l) m.visible = on;
       },
     };
-    if (MOVES[id]) car.move = MOVES[id]({ car, c, own, add, group, fine, skin, kit, body, root });
-    const { pos } = M[own], [px, py, pz] = c.perch; car.perch = [px, py ?? (hit(M[own], [px, 9, pz], [0, -1, 0]) || { p: [0, 1.4] }).p[1], pz]; for (let i = 2; i < pos.length; i += 3) { car.front = max(car.front, -pos[i]); car.back = max(car.back, pos[i]); }
+    if (MOVES[id]) car.move = MOVES[id]({ car, c, own, add, dab, group, fine, kit, body, root });
+    const [px, py, pz] = c.perch; car.front = front; car.back = back; car.perch = [px, py ?? (hit(M[own], [px, 9, pz], [0, -1, 0]) || { p: [0, 1.4] }).p[1], pz];
     car.fleece = new THREE.Mesh(fleece(M, M[own], { low: 0.95, keep: [c.mate, [c.driver[0], c.driver[1] + 0.6, c.driver[2]]] }), fine); car.fleece.frustumCulled = false; car.fleece.visible = false; body.add(car.fleece); return car;
   }
   function load(id) { // resolves once it's ready to drive
@@ -50,8 +53,8 @@ export function makeGarage({ kit, M, ute, scene, fetchFile }) {
 
 // ---------- the ones with moving parts ---------- s: { speed, steer, lean, up, brace, shock, party, look, dive, low, fun }. They return true when a foot lands
 // four legs, a head on its neck, and a tail. beat: when each foot comes down (front left, front right, back left, back right)
-const walker = ({ hip, front, wide, back, neck, tail, beat, stride = 0.5, brisk = 1 }) => ({ own, add, group, body, car }) => {
-  const legs = [[-wide, front], [wide, front], [-wide, back], [wide, back]].map(([x, z]) => { const g = group(car.halves[0].shell, [x, hip, z]); add(own + 'Leg', g); return g; }), head = group(body, neck), swish = group(body, tail); add(own + 'Head', head); add(own + 'Tail', swish); head.rotation.order = 'YXZ'; car.head = head; let phase = 0, yaw = 0, nod = 0, rear = 0;
+const walker = ({ hip, front, wide, back, neck, tail, beat, stride = 0.5, brisk = 1 }) => ({ own, dab, group, body, car }) => {
+  const legs = [[-wide, front], [wide, front], [-wide, back], [wide, back]].map(([x, z]) => { const g = group(car.halves[0].shell, [x, hip, z]); dab(own + 'Leg', g, [x, hip, z]); return g; }), head = group(body, neck), swish = group(body, tail); dab(own + 'Head', head, neck); dab(own + 'Tail', swish, tail); head.rotation.order = 'YXZ'; car.head = head; let phase = 0, yaw = 0, nod = 0, rear = 0;
   return (dt, t, s) => {
     const run = s.brace ? 0 : min(1, s.speed / 9), rate = s.speed > 0.4 && !s.brace ? (1.1 + run * 1.9) * brisk : 0, was = floor(phase * 2), air = s.up > 0.4 && !s.brace, show = s.fun > 0 ? sin((1.6 - s.fun) / 1.6 * PI) : 0; phase += rate * dt;
     legs.forEach((g, i) => { const a = (phase + beat[i]) * 2 * PI, to = s.brace ? (i < 2 ? 0.13 : -0.13) + 0.035 * sin(t * 2.3 + (i % 2) * PI) /* standing still, feet a little apart */ : air ? (i < 2 ? mix(0.8, 1.4, s.dive) : -0.8) : show && i < 2 && rear ? 1.1 * show + 0.25 * sin(t * 14 + i * 3) : rate ? sin(a) * (0.14 + stride * run) : 0; g.rotation.x += (to - g.rotation.x) * ease(air ? 9 : 30, dt); g.position.y = hip + (air || !rate ? 0 : max(0, cos(a)) * 0.16 * run); });
@@ -71,8 +74,8 @@ const MOVES = {
   ship({ add, group, body }) {
     const flames = [-0.92, 0.92].map((x) => { const g = group(body, [x, 0.70, 1.90]); add('flame', g).scale.setScalar(1.35); return g; }); return (dt, t, s) => { const go = min(1, s.speed / 9) + (s.fun > 0 ? 0.8 : 0); flames.forEach((f, i) => { f.scale.set(1, 1, 0.45 + 0.75 * go + 0.18 * sin(t * 31 + i * 2)); f.rotation.z = floor(t * 12 + i) * 1.3 % (PI * 2); }); return false; };
   },
-  digger({ c, own, add, group, fine, root, car }) { // the player moves the arm: lift says how high. When it shows off it reaches down and scoops. The tracks are lots of little shoes going round and round
-    const arm = group(car.halves[0].shell, DIG), elbow = group(arm, ELBOW), wrist = group(elbow, WRIST); add(own + 'Boom', arm); add(own + 'Dipper', elbow); add(own + 'Bucket', wrist); let lift = 0, swing = 0, a = 0, b = 0, w = 0, run = 0; car.arm = arm; car.bucket = wrist;
+  digger({ c, own, add, dab, group, fine, root, car }) { // the player moves the arm: lift says how high. When it shows off it reaches down and scoops. The tracks are lots of little shoes going round and round
+    const arm = group(car.halves[0].shell, DIG), elbow = group(arm, ELBOW), wrist = group(elbow, WRIST); dab(own + 'Boom', arm, DIG); dab(own + 'Dipper', elbow, DIG.map((v, i) => v + ELBOW[i])); add(own + 'Bucket', wrist); let lift = 0, swing = 0, a = 0, b = 0, w = 0, run = 0; car.arm = arm; car.bucket = wrist;
     const N = 26, L = 1.32, R = 0.345, round = 2 * PI * R + 4 * L, shoe = add(own + 'Pad', root).geometry; root.children.pop(); const pads = [0, 1].map((h) => { const m = new THREE.InstancedMesh(shoe, fine, N * 2); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); car.halves[h].g.add(m); return m; }), o = new THREE.Object3D();
     return (dt, t, s) => {
       run += s.speed * dt; const k = min(1, s.speed / 9), tuck = s.dive, p = s.fun > 0 ? 1 - s.fun / 1.6 : 0, down = p ? smooth(p / 0.26) * (1 - smooth((p - 0.56) / 0.40)) : 0, curl = p ? smooth((p - 0.28) / 0.30) * (1 - smooth((p - 0.86) / 0.14)) : 0, e = ease(9, dt);
