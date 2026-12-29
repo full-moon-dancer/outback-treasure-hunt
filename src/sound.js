@@ -11,7 +11,7 @@ export function wake() {
   engine = { o1, o2, g, putt, pg, f };
 }
 // how each engine sounds: its note, how much it rises when it works hard, how bright it is, how fast it putters, how loud, and how much it putters
-const ENGINES = { ute: [50, 16, 260, 12, 0.075, 0.025], car: [62, 20, 230, 19, 0.060, 0.012], bus: [38, 9, 210, 9, 0.090, 0.030], truck: [33, 8, 240, 8, 0.095, 0.034], tractor: [44, 7, 330, 6.2, 0.080, 0.052], bike: [74, 40, 420, 21, 0.055, 0.026], fan: [118, 26, 520, 33, 0.040, 0.016], ship: [146, 60, 620, 5, 0.030, 0.012] };
+const ENGINES = { ute: [50, 16, 260, 12, 0.075, 0.025], car: [62, 20, 230, 19, 0.060, 0.012], bus: [38, 9, 210, 9, 0.090, 0.030], truck: [33, 8, 240, 8, 0.095, 0.034], tractor: [44, 7, 330, 6.2, 0.080, 0.052], bike: [74, 40, 420, 21, 0.055, 0.026], fan: [118, 26, 520, 33, 0.040, 0.016], ship: [146, 60, 620, 5, 0.030, 0.012], van: [66, 20, 300, 15, 0.055, 0.020], racer: [104, 96, 640, 36, 0.042, 0.010], quad: [68, 34, 400, 18, 0.055, 0.028], monster: [30, 12, 300, 7, 0.100, 0.046], dodgem: [88, 40, 560, 44, 0.036, 0.018] };
 export function motor(on, push, kind = 'ute') { // push 0..1: how hard you're turning
   if (!ac) return; const t = ac.currentTime, [f, up, bright, putt, loud, deep] = ENGINES[kind] || ENGINES.ute;
   engine.g.gain.setTargetAtTime(on ? loud : 0, t, 0.2); engine.pg.gain.setTargetAtTime(on ? deep : 0, t, 0.2); engine.f.frequency.setTargetAtTime(bright, t, 0.2);
@@ -137,6 +137,7 @@ export const nibble = () => { note(300, 0, 0.09, 0.2, 'sine', 1.9); note(190, 0.
 export const crack = () => { rush(0, 0.05, 0.6, 2600, 1500, 3); rush(0.07, 0.05, 0.5, 3000, 1700, 3); rush(0.13, 0.16, 0.6, 2200, 700, 1.4); };
 export const flap = () => { rush(0, 0.16, 0.10, 500, 180, 1); };
 export const pat = () => { note(210, 0, 0.09, 0.2, 'sine', 0.6); };
+export const snuffle = (k = 1) => { for (const [at, f] of [[0, 130], [0.17, 112], [0.40, 148]]) { note(f * k, at, 0.12, 0.20, 'sawtooth', 0.72); rush(at, 0.10, 0.12, 620, 300, 1.6); } }; // a wombat
 export const patter = (left) => { note(left ? 250 : 285, 0, 0.045, 0.05, 'sine', 0.6); };
 export const clop = (left) => { note(left ? 330 : 392, 0, 0.05, 0.16, 'triangle', 0.6); rush(0, 0.035, 0.12, 900, 500, 2); }; // a hoof
 
@@ -153,6 +154,14 @@ const VOICES = {
   whoosh() { rush(0, 1.1, 0.42, 300, 2100, 0.9); note(120, 0, 0.9, 0.12, 'sawtooth', 2.1); },
   zap() { note(220, 0, 0.55, 0.13, 'sawtooth', 5.2); note(1760, 0.16, 0.5, 0.10, 'triangle', 0.28); [1319, 1568, 2093, 2637].forEach((f, i) => note(f, 0.5 + i * 0.07, 0.16, 0.09, 'triangle')); },
   moo() { cow(0.95, 1.1); },
+  ding() { for (const at of [0, 0.16, 0.32, 0.48]) { note(2093, at, 0.24, 0.10, 'triangle'); note(2637, at, 0.20, 0.05, 'triangle'); } for (const at of [0.80, 1.0]) { note(392, at, 0.14, 0.12, 'square'); note(494, at, 0.14, 0.08, 'square'); } }, // a postie's bell
+  siren() { for (let i = 0; i < 2; i++) { note(440, i * 0.95, 0.52, 0.10, 'triangle', 2.0); note(880, i * 0.95 + 0.48, 0.52, 0.10, 'triangle', 0.5); note(442, i * 0.95, 0.52, 0.03, 'sawtooth', 2.0); note(884, i * 0.95 + 0.48, 0.52, 0.03, 'sawtooth', 0.5); } note(175, 1.95, 0.42, 0.14, 'sawtooth'); note(220, 1.95, 0.42, 0.10, 'sawtooth'); },
+  yelp() { for (let i = 0; i < 6; i++) { note(i % 2 ? 660 : 880, i * 0.24, 0.23, 0.11, 'triangle'); note(i % 2 ? 660 : 880, i * 0.24, 0.23, 0.022, 'square'); } },
+  vroom() { let at = 0; for (const [f, d] of [[130, 0.42], [165, 0.42], [196, 0.75]]) { note(f, at, d, 0.13, 'sawtooth', 1.9); note(f * 2, at, d, 0.05, 'square', 1.9); rush(at, d, 0.08, 700, 2200, 1); at += d; } },
+  rev() { for (const [at, d] of [[0, 0.32], [0.36, 0.32], [0.72, 0.62]]) { note(84, at, d, 0.24, 'sawtooth', 1.7); note(168, at, d, 0.07, 'square', 1.7); } },
+  roar() { for (let i = 0; i < 12; i++) note(58 + 22 * Math.sin(i * 0.5), i * 0.085, 0.10, 0.28, 'sawtooth', i % 2 ? 0.8 : 1.2); rush(0, 1.0, 0.24, 240, 800, 0.8); note(110, 0.95, 0.5, 0.16, 'sawtooth', 0.6); },
+  boing() { note(220, 0, 0.30, 0.24, 'triangle', 2.4); note(520, 0.22, 0.34, 0.14, 'triangle', 0.45); for (let i = 0; i < 5; i++) rush(0.55 + i * 0.07, 0.04, 0.16, 5200, 3600, 3); [523, 659, 784].forEach((f, i) => note(f, 0.6 + i * 0.12, 0.16, 0.09, 'square')); },
+  snort() { rush(0, 0.24, 0.34, 520, 260, 1.4); rush(0.32, 0.30, 0.38, 560, 240, 1.4); cow(0.70, 1.0); },
   neigh() { for (let i = 0; i < 9; i++) note(980 - i * 62 + (i % 2) * 90, i * 0.075, 0.10, 0.11, 'sawtooth', 0.86); rush(0.62, 0.35, 0.20, 900, 420, 1.2); [1568, 1976, 2349, 3136].forEach((f, i) => note(f, 0.25 + i * 0.09, 0.3, 0.06, 'triangle')); },
   grumble() { for (let i = 0; i < 13; i++) note(96 + 26 * Math.sin(i * 0.55), i * 0.075, 0.085, 0.24, 'sawtooth', i % 2 ? 0.8 : 1.15); note(210, 0.2, 0.7, 0.10, 'triangle', 0.55); },
   rumble() { moo(); },

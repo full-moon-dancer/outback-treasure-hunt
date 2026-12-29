@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, shared } from './clay.js';
 import { LIGHT, FARM_SHADOWS } from './baked.js';
 import { LOOP, CHEST } from './world.js';
-import { GATE, SHED, POST, BIG, MOBS, RIDES, GUSTS, HOPS, ROOS, BOUNCE, COW, TRACTOR, taken } from './farm.js';
+import { GATE, SHED, POST, BIG, MOBS, RIDES, GUSTS, HOPS, ROOS, WOMBATS, BOUNCE, COW, TRACTOR, taken } from './farm.js';
 import { fork, gap, mid, laneX, hill, hillAt } from './hills.js';
 import * as sound from './sound.js';
 
@@ -78,24 +78,28 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
   const squish = (b) => { if (!(b.t >= 0)) b.land = 0; sound.baa(1.2, 0.5); };
   const whistle = () => { mob.how = 'leap'; sound.whistle(); act.party(0.9); act.count('whistle'); };
 
-  // ---------- kangaroos ---------- now and then one comes bounding across the road. Bump into it and the ute bounces back, and off it hops, none the worse
-  const roos = [0, 1].map(() => { const g = group(), body = group(g), legs = mesh('rooLegs', soft, body), tail = mesh('rooTail', soft, body); mesh('rooBody', soft, body); legs.position.set(0, 1.10, 0.18); tail.position.set(0, 0.95, 0.62); g.rotation.order = 'YXZ'; const sh = mesh(flat, shadowMaterial(blob, 0.66)); sh.renderOrder = -3; return { g, body, legs, tail, sh, q: null }; }), STRIDE = 0.56; let leaps = []; // leaps: where they'll be, this time
+  // ---------- kangaroos and wombats ---------- now and then one comes bounding across the road, or trundling. Bump into it and the ute bounces back, and off it hops (or rolls), none the worse
+  const roos = [0, 1, 2].map((i) => {
+    const g = group(), body = group(g), wom = i > 1, sh = mesh(flat, shadowMaterial(blob, 0.66)); g.rotation.order = 'YXZ'; sh.renderOrder = -3; if (wom) { body.position.y = 0.86; const all = group(body); all.position.y = -0.86; mesh('wombat', soft, all); return { g, body, sh, wom, q: null, step: 0, feet: [[-0.36, -0.52], [0.36, -0.52], [-0.40, 0.72], [0.40, 0.72]].map(([x, z]) => { const l = mesh('wombatLeg', soft, all); l.position.set(x, 0.50, z); return l; }) }; } // it rolls over about its middle
+    const legs = mesh('rooLegs', soft, body), tail = mesh('rooTail', soft, body); mesh('rooBody', soft, body); legs.position.set(0, 1.10, 0.18); tail.position.set(0, 0.95, 0.62); return { g, body, legs, tail, sh, wom, q: null };
+  }), STRIDE = 0.56; let leaps = []; // leaps: where they'll be, this time
   const startle = (r, x) => { if (r.how === 'over' || r.how === 'away') return; r.how = 'over'; r.hop = 0.02; r.dir = r.g.position.x < x ? -1 : 1; }; // the baby dinosaur ran into it
-  const plan = () => { leaps = ROOS.filter(() => random() < 0.38).map((q) => ({ ...q, side: random() < 0.5 ? -1 : 1, early: 1.75 + random() * 0.75, stops: random() < 0.4 })); };
+  const plan = () => { leaps = ROOS.filter(() => random() < 0.38).map((q) => ({ ...q, side: random() < 0.5 ? -1 : 1, early: 1.75 + random() * 0.75, stops: random() < 0.4 })).concat(WOMBATS.filter(() => random() < 0.5).map((q) => ({ ...q, wom: true, side: random() < 0.5 ? -1 : 1, early: 2.5 + random() * 0.8, stops: random() < 0.4 }))); };
   function stepRoos(dt, t) {
-    const near = playing() ? leaps.filter((q) => fork.on && abs(q.at - G.run) < seen() && (q.at > G.run - 40 || G.back)).sort((a, b) => abs(a.at - G.run) - abs(b.at - G.run)).slice(0, 2) : [];
-    for (const r of roos) if (!near.includes(r.q)) { const q = near.find((n) => !roos.some((o) => o.q === n)); r.q = null; if (q) Object.assign(r, { q, o: q.side * 11.4, y: 0, k: 0, how: null, wait: 0, yaw: -q.side * 0.6, hop: 0, land: 9, calm: 0 }); }
+    const close = (wom, n) => playing() ? leaps.filter((q) => !!q.wom === wom && fork.on && abs(q.at - G.run) < seen() && (q.at > G.run - 40 || G.back)).sort((a, b) => abs(a.at - G.run) - abs(b.at - G.run)).slice(0, n) : [], near = [...close(false, 2), ...close(true, 1)];
+    for (const r of roos) if (!near.includes(r.q)) { const q = near.find((n) => !!n.wom === r.wom && !roos.some((o) => o.q === n)); r.q = null; if (q) Object.assign(r, { q, dir: 0, stopped: false, o: q.side * 11.4, y: 0, k: 0, how: null, wait: 0, yaw: -q.side * 0.6, hop: 0, land: 9, calm: 0 }); }
     for (const r of roos) {
       r.g.visible = r.sh.visible = !!r.q; if (!r.q) continue; const q = r.q, d = q.at - G.run, tb = d / pace(), live = mine(q) && onward() && !met.has(q) && (q.lane ? !!fork.lane : true); let v = 0, high = 0.95, face = -q.side * 0.6 + 0.3 * sin(t * 0.7);
-      if (live && !r.how && tb < q.early && d > 3) { r.how = 'go'; sound.boing(); }
+      if (live && !r.how && tb < q.early && d > 3) { r.how = 'go'; if (r.wom) sound.snuffle(); else sound.boing(); }
       if (live && r.how === 'go' && q.stops && !r.stopped && abs(r.o) < 1.4 && r.hop === 0 && d > 2) { r.stopped = true; r.how = 'stare'; } // right in the middle, to have a look at you
       if (r.how === 'stare') { r.wait += dt; if (r.wait > 1.5 || d < -4) r.how = 'go'; } if (r.how) { r.calm -= dt; if (d < -10) met.add(q); }
-      if (r.how === 'go') v = 6.4; else if (r.how === 'away') { v = 8.6; high = 1.7; } else if (r.how === 'over') { v = 9.5; high = 4.2; }
-      const dir = r.dir || -q.side, there = r.o * dir > 13.5; if (v && !there) { const T = r.how === 'over' ? 0.95 : r.how === 'away' ? 0.72 : STRIDE; r.hop += dt / T; r.o += dir * v * dt; r.y = high * 4 * r.hop * (1 - r.hop); face = dir > 0 ? -PI / 2 : PI / 2; if (r.hop >= 1) { r.hop = 0; r.y = 0; r.land = 0; if (abs(d) < 40) sound.hop(); if (r.how !== 'go') r.how = 'away'; } }
+      if (r.wom) { if (r.how === 'go') v = 4.3; else if (r.how === 'away') v = 6.2; else if (r.how === 'over') { v = 7.4; high = 0.8; } } else if (r.how === 'go') v = 6.4; else if (r.how === 'away') { v = 8.6; high = 1.7; } else if (r.how === 'over') { v = 9.5; high = 4.2; }
+      const dir = r.dir || -q.side, there = r.o * dir > 13.5; if (r.wom && v && !there && r.how !== 'over') { r.o += dir * v * dt; r.y = 0; face = dir > 0 ? -PI / 2 : PI / 2; const was = floor(r.step * 2); r.step += dt * v * 0.62; if (floor(r.step * 2) !== was && abs(d) < 40) sound.patter(floor(r.step * 2) % 2); } else if (v && !there) { const T = r.how === 'over' ? 0.95 : r.how === 'away' ? 0.72 : STRIDE; r.hop += dt / T; r.o += dir * v * dt; r.y = high * 4 * r.hop * (1 - r.hop); face = dir > 0 ? -PI / 2 : PI / 2; if (r.hop >= 1) { r.hop = 0; r.y = 0; r.land = 0; if (abs(d) < 40 && !r.wom) sound.hop(); if (r.how !== 'go') r.how = 'away'; } }
       else if (r.hop > 0) { r.hop = min(1, r.hop + dt / STRIDE); r.y = high * 4 * r.hop * (1 - r.hop); if (r.hop >= 1) { r.hop = 0; r.land = 0; } } else { r.y = 0; if (r.how === 'stare') face = PI; else if (there) face = dir > 0 ? -2.4 : 2.4; }
       // bump! A big soft kangaroo, and the ute bounces back
-      const gapO = r.o - G.o; if (live && r.how && r.how !== 'away' && r.how !== 'over' && !G.tall && r.y < 2 && d > 0.5 && d < 4.4 && abs(gapO) < 1.95) { met.add(q); r.how = 'over'; r.hop = 0.02; r.dir = gapO < 0 ? -1 : 1; act.bump(); act.spill(); sound.giggle(0.4); act.count('roo'); } else if (live && r.how && d < 0.4) { met.add(q); act.count('rooPast'); }
+      const gapO = r.o - G.o; if (live && r.how && r.how !== 'away' && r.how !== 'over' && !G.tall && r.y < 2 && d > 0.5 && d < 4.4 && abs(gapO) < 1.95) { met.add(q); r.how = 'over'; r.hop = 0.02; r.dir = gapO < 0 ? -1 : 1; act.bump(); act.spill(); if (r.wom) sound.snuffle(1.25); sound.giggle(0.4); act.count(r.wom ? 'wombat' : 'roo'); } else if (live && r.how && d < 0.4) { met.add(q); act.count(r.wom ? 'wombatPast' : 'rooPast'); }
       r.land += dt; r.yaw += atan2(sin(face - r.yaw), cos(face - r.yaw)) * ease(10, dt); const k = r.hop, up = k > 0 ? sin(k * PI) : 0, sq = 0.16 * exp(-r.land * 7) * cos(r.land * 22), x = LX(q) + r.o, z = Z(q.at); r.g.position.set(x, r.y, z); r.g.rotation.y = r.yaw; r.g.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
+      if (r.wom) { const go = r.how === 'over' || !v || there ? 0 : 1, roll = r.how === 'over'; r.body.rotation.set(roll ? -2 * PI * k * k * (3 - 2 * k) : 0, 0, go * 0.085 * sin(r.step * 2 * PI)); r.body.position.y = 0.86 + go * 0.05 * abs(sin(r.step * 2 * PI)); r.feet.forEach((l, i) => { const a = (r.step + (i === 0 || i === 3 ? 0 : 0.5)) * 2 * PI; l.rotation.x = roll ? (i < 2 ? 1.1 : -1.1) : go * 0.62 * sin(a); l.position.y = 0.50 + go * 0.10 * max(0, cos(a)); }); const h = r.y / LIGHT[1] * 0.7; r.sh.position.set(x - LIGHT[0] * h, 0.06, z - LIGHT[2] * h); r.sh.scale.set(2.3, 1, 2.3); continue; }
       r.body.rotation.x = -0.42 * up + 0.03 * sin(t * 1.7); r.legs.rotation.x = k > 0 ? (k < 0.6 ? -1.0 * sin(k / 0.6 * PI * 0.5) : mix(-1.0, 0.45, (k - 0.6) / 0.4)) + 0.42 * up : 0; r.tail.rotation.x = k > 0 ? -0.45 * up + 0.42 * up : 0; const h = r.y / LIGHT[1] * 0.7; r.sh.position.set(x - LIGHT[0] * h, 0.06, z - LIGHT[2] * h); r.sh.scale.set(2.9 + r.y * 0.2, 1, 2.9 + r.y * 0.2);
     }
   }
@@ -193,7 +197,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     root, meal, press, lead: stepRide, step(dt, t) { count.fill(0); shades = 0; stepSigns(t); stepShed(dt); stepMob(dt, t); stepRoos(dt, t); stepBounce(dt, t); stepCow(t); stepTractor(dt, t); stepBig(dt, t); stepGust(dt, t); stepHops(); stepFriends(dt, t); stepTufts(dt); PENS.forEach((m, i) => { m.count = count[i]; m.visible = count[i] > 0; m.instanceMatrix.needsUpdate = true; }); dark.count = shades; dark.visible = shades > 0; dark.instanceMatrix.needsUpdate = true; },
     fresh() { root.visible = G.place === 3; mob = blow = hopped = null; plan(); for (const r of roos) r.q = null; cheered = false; mooed = 0; farm = { run: TRACTOR.from, v: 0, next: 0, left: 7, rear: 9.5, beat: 0, roll: 0, met: false }; huge = { shake: 9, said: false, tickle: false }; wheel = { q: null, a: 0, t: -1, got: 0 }; shorn = { cut: false, done: false }; lost.t = 9; hat.visible = false; air = 0; G.fly = null; act.wool(false); for (const l of tufts) l.t = 9; if (G.place === 3) shared.uHeave.value.set(0, 0, 0, 0); else sound.wind(0); },
     solids(add) { // where the baby dinosaur can't walk. Sheep are springy, and a kangaroo hops off
-      if (mob) for (const b of mob.crew) add(mid(b.run) + mob.q.lane * gap(b.run) + b.o, Z(b.run), 0.80, b.y, b.y + 1.62, squish, b); for (const r of roos) if (r.q) add(r.g.position.x, r.g.position.z, 0.72, r.y, r.y + 3.3, startle, r, true);
+      if (mob) for (const b of mob.crew) add(mid(b.run) + mob.q.lane * gap(b.run) + b.o, Z(b.run), 0.80, b.y, b.y + 1.62, squish, b); for (const r of roos) if (r.q) add(r.g.position.x, r.g.position.z, r.wom ? 0.95 : 0.72, r.y, r.y + (r.wom ? 1.5 : 3.3), startle, r, true);
       if (rig.visible) { const { x, z } = rig.position, a = rig.rotation.y; add(x, z, 1.35, 0, 3.4, null, null, true); add(x + sin(a) * 2.6, z + cos(a) * 2.6, 1.15, 0, 2.6, null, null, true); }
     },
     shift(z) { for (const l of tufts) l.z += z; lost.z += z; }, five: 0, get holding() { return !!blow && blow.held && !blow.how; }, get tied() { return riding() || (!!wheel.q && ready(wheel.q) && abs(wheel.q.at - G.run) < 9); },

@@ -81,7 +81,7 @@ export const blend = (k, ...s) => S((x, y, z) => {
 export const join = (...s) => blend(0, ...s);
 export const carve = (a, k, ...cuts) => S((x, y, z) => {
   let d = a.f(x, y, z);
-  for (const c of cuts) { const e = -c.f(x, y, z); const h = max(k - abs(d - e), 0) / (k || 1); d = max(d, e) + h * h * k * 0.25; }
+  for (const c of cuts) { if (boxDist(c.b, x, y, z) >= k - d) continue; /* too far away to cut anything here */ const e = -c.f(x, y, z); const h = max(k - abs(d - e), 0) / (k || 1); d = max(d, e) + h * h * k * 0.25; }
   return d;
 }, a.b);
 export const only = (a, c) => S((x, y, z) => max(a.f(x, y, z), c.f(x, y, z)), a.b.map((v, i) => (i < 3 ? max(v, c.b[i]) : min(v, c.b[i]))));
@@ -145,7 +145,15 @@ const DIRS = Array.from({ length: 40 }, (_, i) => { const u = (i + 0.5) / 40, a 
 export function scene(shapes, ground = true) {
   return (x, y, z) => { let d = ground ? y : 1e9; for (const s of shapes) { if (boxDist(s.b, x, y, z) >= d) continue; d = min(d, s.f(x, y, z)); } return d; };
 }
-export function shade(m, f, L, { reach = 1.4, start = 0.03, soft = 9, far = 7 } = {}) {
+// the same scene, but quicker well away from everything: each spot remembers how far off the nearest thing is, which is enough to know how far it's safe to look
+export function quick(f, [x0, y0, z0, x1, y1, z1], s = 0.12) {
+  const nx = Math.ceil((x1 - x0) / s) + 1, ny = Math.ceil((y1 - y0) / s) + 1, nz = Math.ceil((z1 - z0) / s) + 1, G = new Float32Array(nx * ny * nz).fill(NaN);
+  return (x, y, z) => {
+    const i = Math.round((x - x0) / s), j = Math.round((y - y0) / s), k = Math.round((z - z0) / s); if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return f(x, y, z);
+    const n = (k * ny + j) * nx + i, a = x0 + i * s, b = y0 + j * s, c = z0 + k * s; let g = G[n]; if (g !== g) g = G[n] = f(a, b, c); const safe = g - hypot(x - a, y - b, z - c); return safe > 0.22 ? safe : f(x, y, z);
+  };
+}
+export function shade(m, f, L, { reach = 1.4, start = 0.03, soft = 9, far = 7, near = f } = {}) {
   const n = m.P.length / 3, ao = new Float32Array(n), sun = new Float32Array(n);
   for (let v = 0; v < n; v++) {
     const nx = m.N[v * 3], ny = m.N[v * 3 + 1], nz = m.N[v * 3 + 2];
@@ -156,7 +164,7 @@ export function shade(m, f, L, { reach = 1.4, start = 0.03, soft = 9, far = 7 } 
     for (const d of DIRS) {
       const dx = T[0] * d[0] + B[0] * d[1] + nx * d[2], dy = T[1] * d[0] + B[1] * d[1] + ny * d[2], dz = T[2] * d[0] + B[2] * d[1] + nz * d[2];
       let t = 0.01, hit = 1;
-      for (let i = 0; i < 24 && t < reach; i++) { const q = f(px + dx * t, py + dy * t, pz + dz * t); if (q < 0.004) { hit = t / reach; break; } t += max(q, 0.01); }
+      for (let i = 0; i < 24 && t < reach; i++) { const q = near(px + dx * t, py + dy * t, pz + dz * t); if (q < 0.004) { hit = t / reach; break; } t += max(q, 0.01); }
       open += hit;
     }
     ao[v] = open / DIRS.length;

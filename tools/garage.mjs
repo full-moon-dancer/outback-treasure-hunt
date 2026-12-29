@@ -2,13 +2,14 @@
 // They face -Z, with the driver on the right (a digger's cab really is on the left). Where the people and wheels go is in src/cars.js.
 import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, noise } from './sdf.mjs';
 import { CARS } from '../src/cars.js';
+import { garage2, GARAGE2_CLAY } from './garage2.mjs';
 
 const { sin, cos, min, max, abs, hypot, PI } = Math;
 export const GARAGE_CLAY = {
   wagonBody: '#dfc08c', wagonRoof: '#f6f1e6', swag: '#5f7f4a', jerry: '#d8402c', taxiBody: '#f8c51f', taxiSign: '#ff9d2e', limoBody: '#f7f3ee', limoRoof: '#ece5da', busTop: '#f7f4ec', busBlue: '#2f7fd0', busGold: '#f9c32b', signRed: '#dd3127',
   farmRed: '#d92f22', dumpYellow: '#f2a713', dumpDark: '#c47f0c', ore: '#b8482a', oreLight: '#cf6238', digOrange: '#f0781c', digDark: '#4a4453', postRed: '#dc2c22', crate: '#3b8fd8', crateDark: '#2c74b8', whip: '#ff8a1e',
   hoverRed: '#e23222', hoverYellow: '#fccb22', skirting: '#3a3548', hull: '#6fa8dc', hullPale: '#dfe9f2', shipRed: '#e8402e', starGold: '#ffd23c', hideWhite: '#f8f3e8', hideBlack: '#36303a', cowPink: '#f0a79a', horsey: '#fbf7f2', horseyShade: '#eadff0', maneBlue: '#7cc4ee', manePurple: '#b48be6', manePink: '#f79cc8', maneGold: '#ffd76a', wattle: '#fbd02a', wattleLeaf: '#7ea25a', hornGold: '#f8bf2c',
-  camelTan: '#d49a5a', camelLight: '#e8bd84', camelTuft: '#a56a36', rugBlue: '#3a7fc4', rugRed: '#cf3b2c', rugCream: '#f4e2bf', lash: '#4a3226',
+  camelTan: '#d49a5a', camelLight: '#e8bd84', camelTuft: '#a56a36', rugBlue: '#3a7fc4', rugRed: '#cf3b2c', rugCream: '#f4e2bf', lash: '#4a3226', ...GARAGE2_CLAY,
 };
 
 export function garage({ part, mir, c3, plump, patches, board, letter, grown, pottery, bothSides }) {
@@ -242,13 +243,13 @@ export function garage({ part, mir, c3, plump, patches, board, letter, grown, po
     part('ink', join(...mir(0.06).map((x) => egg([x, 1.03, -1.725], [0.030, 0.018, 0.02])), path([[-0.11, 0.905, -1.655], [0, 0.925, -1.69], [0.11, 0.905, -1.655]], 0.014, 0.01)), 0.018, 0.003), part('rugRed', lumpy(join(turn(ring(2, [0, 1.02, -1.44], 0.195, 0.028), 0, 0.15, [0, 1.02, -1.44]), ring(1, [0, 0.96, -1.08], 0.200, 0.030), ...mir(1).map((s) => limb([s * 0.195, 1.0, -1.42], [s * 0.20, 0.98, -1.10], 0.026))), 0.004, 5), 0.028, 0.006), part('wattle', join(...mir(0.215).flatMap((x) => [ball([x, 0.93, -1.10], 0.050), limb([x, 0.90, -1.10], [x * 1.06, 0.72, -1.08], 0.030, 0.045)])), 0.026, 0.006)];
   const camelTail = () => [part('camelTan', limb([0, 0, 0], [0.02, -0.52, 0.10], 0.060, 0.042), 0.034, 0.008), part('camelTuft', lumpy(egg([0.02, -0.62, 0.12], [0.085, 0.16, 0.085]), 0.014, 6), 0.034, 0.008)];
 
-  const road = { wheelRoad, wheelBike }, sculptures = { wagon, taxi, limo, bus, tractor, dumper, digger, bike, hover, ship, cow, unicorn: horse, camel }, plain = { cow: 1, unicorn: 1, camel: 1 },
-    pieces = { digger: [['Boom', boom], ['Dipper', dipper], ['Bucket', bucket], ['Pad', pad]], hover: [['Fan', fan]], cow: [['Leg', cowLeg], ['Head', cowHead], ['Tail', cowTail]], unicorn: [['Leg', horseLeg], ['Head', horseHead], ['Tail', horseTail]], camel: [['Leg', camelLeg], ['Head', camelHead], ['Tail', camelTail]] }; // pieces: the parts that move by themselves. plain: no baked shadows, because it moves about too much
+  const later = garage2({ part, mir, c3, plump, patches, board, loft, inset, word, arches, eyes, plate, of, rug, perch, gaze, grown }), road = { wheelRoad, wheelBike }, sculptures = { wagon, taxi, limo, bus, tractor, dumper, digger, bike, hover, ship, cow, unicorn: horse, camel, ...later.sculptures }, plain = { cow: 1, unicorn: 1, camel: 1, ...later.plain },
+    pieces = { digger: [['Boom', boom], ['Dipper', dipper], ['Bucket', bucket], ['Pad', pad]], hover: [['Fan', fan]], cow: [['Leg', cowLeg], ['Head', cowHead], ['Tail', cowTail]], unicorn: [['Leg', horseLeg], ['Head', horseHead], ['Tail', horseTail]], camel: [['Leg', camelLeg], ['Head', camelHead], ['Tail', camelTail]], ...later.pieces }; // pieces: the parts that move by themselves. plain: no baked shadows, because it moves about too much
   const person = (at, k = 1, seated = false) => { const [x, y, z] = at, p = (v) => [x + v[0] * k, y + v[1] * k, z + v[2] * k]; return [ball(p([0, 1.22, 0]), 0.34 * k), limb(p([0, 0.55, 0]), p([0, 0.9, 0]), 0.28 * k, 0.2 * k), ...(seated ? [] : [limb(p([0, 0.12, 0]), p([0, 0.5, 0]), 0.22 * k)])]; };
   const around = (car) => [...person(car.mate), ...person(car.driver, car.small, true), ...(car.wheels || []).map(([x, z, r, fat]) => drum(0, [x, r, z], r, 0.18 * fat, 0.08))];
   const four = (x, hip, front, back, r, foot) => mir(x).flatMap((q) => [front, back].flatMap((z) => [limb([q, hip, z], [q, 0.12, z], r, r * 0.72), egg([q, 0.08, z - 0.02], [foot, 0.10, foot * 1.1])])); // for the shadow: about where the moving parts are
   const moving = { cow: [...four(0.38, 1.16, -0.66, 0.98, 0.23, 0.20), limb([0, 1.66, -0.86], [0, 2.1, -1.5], 0.38, 0.28), egg([0, 2.26, -1.9], [0.33, 0.34, 0.52])], unicorn: [...four(0.29, 1.28, -0.62, 0.84, 0.21, 0.16), limb([0, 1.72, -0.72], [0, 2.66, -1.2], 0.36, 0.24), limb([0, 2.7, -1.2], [0, 2.5, -1.75], 0.26, 0.18), limb([0, 2.95, -1.42], [0, 3.6, -1.7], 0.10, 0.03), limb([0, 1.8, 1.3], [0, 1.1, 1.6], 0.16, 0.08)],
-    camel: [...four(0.30, 1.36, -0.66, 0.88, 0.19, 0.20), path([[0, 1.76, -0.82], [0, 1.6, -1.34], [0, 1.96, -1.8], [0, 2.64, -1.98]], [0.36, 0.26, 0.2, 0.18], 0.14), egg([0, 2.82, -2.2], [0.21, 0.21, 0.42])], digger: [limb([0.46, 1.46, -0.72], [0.46, 3.0, -1.5], 0.19), limb([0.46, 3.0, -1.5], [0.46, 3.1, -2.5], 0.18, 0.13), limb([0.46, 3.1, -2.5], [0.46, 1.8, -3.0], 0.14), box([0.46, 1.4, -3.0], [0.38, 0.36, 0.3], 0.1)] };
+    camel: [...four(0.30, 1.36, -0.66, 0.88, 0.19, 0.20), path([[0, 1.76, -0.82], [0, 1.6, -1.34], [0, 1.96, -1.8], [0, 2.64, -1.98]], [0.36, 0.26, 0.2, 0.18], 0.14), egg([0, 2.82, -2.2], [0.21, 0.21, 0.42])], digger: [limb([0.46, 1.46, -0.72], [0.46, 3.0, -1.5], 0.19), limb([0.46, 3.0, -1.5], [0.46, 3.1, -2.5], 0.18, 0.13), limb([0.46, 3.1, -2.5], [0.46, 1.8, -3.0], 0.14), box([0.46, 1.4, -3.0], [0.38, 0.36, 0.3], 0.1)], ...later.moving };
   const models = {}, files = {}, shadows = {}, casters = {};
   for (const car of CARS) {
     const make = sculptures[car.id]; if (!make) continue; const id = car.id, own = 'car' + id[0].toUpperCase() + id.slice(1); files[id] = [own]; models[own] = { parts: make, near: () => around(car), floor: true, ...(plain[id] ? { evenSun: true } : {}) };
