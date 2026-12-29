@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { clay, shadowMaterial, geometry, shared } from './clay.js';
 import { LIGHT, FARM_SHADOWS } from './baked.js';
 import { LOOP, CHEST } from './world.js';
-import { GATE, SHED, POST, BIG, MOBS, RIDES, GUSTS, HOPS, ROOS, WOMBATS, BOUNCE, COW, TRACTOR, taken } from './farm.js';
+import { GATE, SHED, POST, BIG, MOBS, RIDES, GUSTS, HOPS, ROOS, WOMBATS, LAMBS, BOUNCE, COW, TRACTOR, taken } from './farm.js';
 import { fork, gap, mid, laneX, hill, hillAt } from './hills.js';
 import * as sound from './sound.js';
 
@@ -38,6 +38,19 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     for (let n = first; n <= last && n < first + 24; n++) { const run = n * EVERY + 6 * odd(n, 1), g = fork.on ? gap(run) : 0, lane = g ? (n % 2 ? 1 : -1) : 0, sd = lane && g < 26 ? lane : odd(n, 2) < 0.5 ? -1 : 1, u = lane * g + sd * (10.3 + 0.7 * odd(n, 3)); if (odd(n, 5) < 0.22 || taken(run, u) || (playing() && run > END - 20)) continue;
       const x = mid(run) + u, z = playing() ? Z(run) : -run, d = run - here, near = abs(d) < 24 && (!lane || lane === fork.lane || !fork.lane), k = near ? smooth((24 - abs(d)) / 8) : 0, a = t * 8.5 + n * 2, hop = abs(sin(a)) * k * 0.95, look = atan2(-(X(G.run) + G.o - x), -(-G.s - z)), rest = odd(n, 4) * TAU;
       sheep(x, hop, z, rest + atan2(sin(look - rest), cos(look - rest)) * k, { k: 1.08, pitch: 0.16 * cos(a) * k, squash: 0.10 * k * (abs(sin(a)) < 0.25 ? 1 : -0.4) }); if (near && joy.said !== n && joy.next < 0 && d < 16 && playing()) { joy.said = n; joy.next = 6 + random() * 6; sound.baa(0.9 + 0.35 * odd(n, 6), 0.5); } }
+  }
+
+  // ---------- lambs ---------- some days there are some out in the paddocks with their mum, and they're always twins. They chase each other round and round, then stop to watch the road, and bounce on the spot
+  const TWINS = [['lamb', 6], ['lambFar', 8], ['lambDot', 10]].map(([n, c]) => Object.assign(many(n, soft, c), { name: 'lamb' })), born = [0, 0, 0]; let twins = [], bleat = 0;
+  const lambing = () => { const got = []; for (const q of LAMBS) if (random() < 0.22 && !got.some((k) => abs(k.at - q.at) < 18 && abs(k.u - q.u) < 14)) got.push(q); twins = got.map((q, i) => ({ q, a: random() * TAU, v: 0, k: random() * 7, kids: [0, 1].map((j) => ({ j, x: 0, z: 0, yaw: 0, step: random(), hop: 0 })) })); };
+  function stepLambs(dt, t) {
+    born.fill(0); bleat -= dt; if (playing()) for (const w of twins) { const { q } = w, d = q.at - G.run; if (!shown(q.at) || !!q.split !== fork.on) continue;
+      const x = mid(q.at) + q.u, z = Z(q.at), out = Math.sign(q.u - (q.split ? Math.sign(q.u) * gap(q.at) : 0)) || 1, near = abs(d) < 34; w.k = (w.k + dt) % 7.5; const chase = w.k < 4.4; w.v += ((chase ? 4.1 : 0) - w.v) * ease(chase ? 3 : 2.2, dt); w.a += w.v / 1.55 * dt;
+      sheep(x + out * 3.3, 0, z - 0.4, out * 1.2 + 0.3 * sin(t * 0.4 + q.at), { k: 1.05 }); if (near && bleat < 0 && !chase) { bleat = 5 + random() * 5; sound.baa(1.75, 0.34); sound.baa(1.9, 0.26, 0.35); }
+      for (const l of w.kids) { const a = w.a - l.j * 1.05, run = min(1, w.v / 2.4), px = x + 1.55 * cos(a), pz = z + 1.75 * sin(a), look = atan2(-(X(G.run) + G.o - px), -(-G.s - pz)), face = run > 0.35 ? atan2(1.55 * sin(a), -1.75 * cos(a)) : look; l.yaw += atan2(sin(face - l.yaw), cos(face - l.yaw)) * ease(9, dt);
+        l.step += dt * (run > 0.35 ? 2.5 : 1.9); const s = l.step % 1, leaps = run > 0.35 ? 1 : sin(t * 0.9 + l.j * 2.4 + q.at) > 0.1 ? 1 : 0; l.hop += (leaps - l.hop) * ease(6, dt); const up = 4 * s * (1 - s) * l.hop, y = up * (run > 0.35 ? 0.42 : 0.62), pitch = l.hop * (run > 0.35 ? 0.42 : 0.10) * cos(s * PI), sq = 0.13 * l.hop * exp(-s * 9), far = hypot(px - camera.position.x, pz - camera.position.z), j = far < 34 ? 0 : far < 90 ? 1 : 2, m = TWINS[j];
+        if (born[j] < m.instanceMatrix.count) put(m, born[j]++, px, y, pz, 1 + sq * 0.5, 1 - sq, 1 + sq * 0.5, pitch, l.yaw + (l.j && leaps && run < 0.35 ? 0.5 * sin(t * 1.9) : 0)); if (shades < 60 && far < 150) put(dark, shades++, px - LIGHT[0] * y, 0.05, pz - LIGHT[2] * y, 1.35, 1, 1.35); } }
+    TWINS.forEach((m, i) => { m.count = born[i]; m.visible = born[i] > 0; m.instanceMatrix.needsUpdate = true; });
   }
 
   // ---------- the big sign over the road, with somebody sitting on it ----------
@@ -85,6 +98,16 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
   }), STRIDE = 0.56; let leaps = []; // leaps: where they'll be, this time
   const startle = (r, x) => { if (r.how === 'over' || r.how === 'away') return; r.how = 'over'; r.hop = 0.02; r.dir = r.g.position.x < x ? -1 : 1; }; // the baby dinosaur ran into it
   const plan = () => { leaps = ROOS.filter(() => random() < 0.38).map((q) => ({ ...q, side: random() < 0.5 ? -1 : 1, early: 1.75 + random() * 0.75, stops: random() < 0.4 })).concat(WOMBATS.filter(() => random() < 0.5).map((q) => ({ ...q, wom: true, side: random() < 0.5 ? -1 : 1, early: 2.5 + random() * 0.8, stops: random() < 0.4 }))); };
+  // Are they touching? What they drive and the animal are both boxes, turned whichever way they're facing. They're apart if there's a gap between them from any of the four ways to look. into: how far in it is from the front (or the back), and from the side
+  const into = { z: 0, x: 0, dx: 0, a: 0 }; function touch(r, d) {
+    if (!playing() || (G.fly && G.fly.on) || r.y > 2.2 || G.y > (r.wom ? 1.5 : 2.6) || !mine(r.q) || (r.q.lane && !fork.lane)) return false; const bot = robot(), [F, K, W] = bot ? [1.2, 1.2, 1.4] : G.body, a = G.facing, c = cos(a), s = sin(a), cy = cos(r.yaw), sy = sin(r.yaw), L = r.wom ? 1.36 : 1.05, N = r.wom ? 0.60 : 0.56, P = (F + K) / 2, e = (F - K) / 2;
+    into.dx = LX(r.q) + r.o - X(G.run) - G.o; const x = into.dx + s * e, z = -d + c * e, k = abs(cos(a - r.yaw)), n = abs(sin(a - r.yaw)), on = -x * s - z * c; into.a = on; into.z = P + k * L + n * N - abs(on) + (on > 0 ? 0.02 * G.speed : 0); /* (the next picture is already on its way) */ into.x = W + n * L + k * N - abs(x * c - z * s);
+    return into.x > 0 && into.z > 0 && k * P + n * W + L > abs(x * sy + z * cy) && n * P + k * W + N > abs(x * cy - z * sy);
+  }
+  function collide(r, live) { // from the front, the ute bounces back. From the side it's the animal that bounces off, and the ute is nudged over
+    const out = into.dx < 0 ? -1 : 1, nose = into.a > 0 && into.z < into.x; if (r.how === 'over') { r.o += out * (nose ? min(into.x, 0.12) : into.x); return; }
+    const first = !met.has(r.q); met.add(r.q); r.how = 'over'; r.hop = 0.02; r.dir = out; if (nose && G.stage === 'go') { act.bump(); if (first) act.spill(); } else { r.o += out * into.x; G.vo = -out * 3.4; sound.boing(); } if (r.wom) sound.snuffle(1.25); if (first) { sound.giggle(0.4); act.count(r.wom ? 'wombat' : 'roo'); }
+  }
   function stepRoos(dt, t) {
     const close = (wom, n) => playing() ? leaps.filter((q) => !!q.wom === wom && fork.on && abs(q.at - G.run) < seen() && (q.at > G.run - 40 || G.back)).sort((a, b) => abs(a.at - G.run) - abs(b.at - G.run)).slice(0, n) : [], near = [...close(false, 2), ...close(true, 1)];
     for (const r of roos) if (!near.includes(r.q)) { const q = near.find((n) => !!n.wom === r.wom && !roos.some((o) => o.q === n)); r.q = null; if (q) Object.assign(r, { q, dir: 0, stopped: false, o: q.side * 11.4, y: 0, k: 0, how: null, wait: 0, yaw: -q.side * 0.6, hop: 0, land: 9, calm: 0 }); }
@@ -97,7 +120,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
       const dir = r.dir || -q.side, there = r.o * dir > 13.5; if (r.wom && v && !there && r.how !== 'over') { r.o += dir * v * dt; r.y = 0; face = dir > 0 ? -PI / 2 : PI / 2; const was = floor(r.step * 2); r.step += dt * v * 0.62; if (floor(r.step * 2) !== was && abs(d) < 40) sound.patter(floor(r.step * 2) % 2); } else if (v && !there) { const T = r.how === 'over' ? 0.95 : r.how === 'away' ? 0.72 : STRIDE; r.hop += dt / T; r.o += dir * v * dt; r.y = high * 4 * r.hop * (1 - r.hop); face = dir > 0 ? -PI / 2 : PI / 2; if (r.hop >= 1) { r.hop = 0; r.y = 0; r.land = 0; if (abs(d) < 40 && !r.wom) sound.hop(); if (r.how !== 'go') r.how = 'away'; } }
       else if (r.hop > 0) { r.hop = min(1, r.hop + dt / STRIDE); r.y = high * 4 * r.hop * (1 - r.hop); if (r.hop >= 1) { r.hop = 0; r.land = 0; } } else { r.y = 0; if (r.how === 'stare') face = PI; else if (there) face = dir > 0 ? -2.4 : 2.4; }
       // bump! A big soft kangaroo, and the ute bounces back
-      const gapO = r.o - G.o; if (live && r.how && r.how !== 'away' && r.how !== 'over' && !G.tall && r.y < 2 && d > 0.5 && d < 4.4 && abs(gapO) < 1.95) { met.add(q); r.how = 'over'; r.hop = 0.02; r.dir = gapO < 0 ? -1 : 1; act.bump(); act.spill(); if (r.wom) sound.snuffle(1.25); sound.giggle(0.4); act.count(r.wom ? 'wombat' : 'roo'); } else if (live && r.how && d < 0.4) { met.add(q); act.count(r.wom ? 'wombatPast' : 'rooPast'); }
+      if (touch(r, d)) collide(r, live); else if (live && r.how && d < -G.body[1] - 1) { met.add(q); act.count(r.wom ? 'wombatPast' : 'rooPast'); }
       r.land += dt; r.yaw += atan2(sin(face - r.yaw), cos(face - r.yaw)) * ease(10, dt); const k = r.hop, up = k > 0 ? sin(k * PI) : 0, sq = 0.16 * exp(-r.land * 7) * cos(r.land * 22), x = LX(q) + r.o, z = Z(q.at); r.g.position.set(x, r.y, z); r.g.rotation.y = r.yaw; r.g.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
       if (r.wom) { const go = r.how === 'over' || !v || there ? 0 : 1, roll = r.how === 'over'; r.body.rotation.set(roll ? -2 * PI * k * k * (3 - 2 * k) : 0, 0, go * 0.085 * sin(r.step * 2 * PI)); r.body.position.y = 0.86 + go * 0.05 * abs(sin(r.step * 2 * PI)); r.feet.forEach((l, i) => { const a = (r.step + (i === 0 || i === 3 ? 0 : 0.5)) * 2 * PI; l.rotation.x = roll ? (i < 2 ? 1.1 : -1.1) : go * 0.62 * sin(a); l.position.y = 0.50 + go * 0.10 * max(0, cos(a)); }); const h = r.y / LIGHT[1] * 0.7; r.sh.position.set(x - LIGHT[0] * h, 0.06, z - LIGHT[2] * h); r.sh.scale.set(2.3, 1, 2.3); continue; }
       r.body.rotation.x = -0.42 * up + 0.03 * sin(t * 1.7); r.legs.rotation.x = k > 0 ? (k < 0.6 ? -1.0 * sin(k / 0.6 * PI * 0.5) : mix(-1.0, 0.45, (k - 0.6) / 0.4)) + 0.42 * up : 0; r.tail.rotation.x = k > 0 ? -0.45 * up + 0.42 * up : 0; const h = r.y / LIGHT[1] * 0.7; r.sh.position.set(x - LIGHT[0] * h, 0.06, z - LIGHT[2] * h); r.sh.scale.set(2.9 + r.y * 0.2, 1, 2.9 + r.y * 0.2);
@@ -194,8 +217,8 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
 
   const riding = () => wheel.t >= 0, look = { on: false, p: V(), l: V() };
   return {
-    root, meal, press, lead: stepRide, step(dt, t) { count.fill(0); shades = 0; stepSigns(t); stepShed(dt); stepMob(dt, t); stepRoos(dt, t); stepBounce(dt, t); stepCow(t); stepTractor(dt, t); stepBig(dt, t); stepGust(dt, t); stepHops(); stepFriends(dt, t); stepTufts(dt); PENS.forEach((m, i) => { m.count = count[i]; m.visible = count[i] > 0; m.instanceMatrix.needsUpdate = true; }); dark.count = shades; dark.visible = shades > 0; dark.instanceMatrix.needsUpdate = true; },
-    fresh() { root.visible = G.place === 3; mob = blow = hopped = null; plan(); for (const r of roos) r.q = null; cheered = false; mooed = 0; farm = { run: TRACTOR.from, v: 0, next: 0, left: 7, rear: 9.5, beat: 0, roll: 0, met: false }; huge = { shake: 9, said: false, tickle: false }; wheel = { q: null, a: 0, t: -1, got: 0 }; shorn = { cut: false, done: false }; lost.t = 9; hat.visible = false; air = 0; G.fly = null; act.wool(false); for (const l of tufts) l.t = 9; if (G.place === 3) shared.uHeave.value.set(0, 0, 0, 0); else sound.wind(0); },
+    root, meal, press, lead: stepRide, step(dt, t) { count.fill(0); shades = 0; stepSigns(t); stepShed(dt); stepMob(dt, t); stepRoos(dt, t); stepBounce(dt, t); stepCow(t); stepTractor(dt, t); stepBig(dt, t); stepGust(dt, t); stepHops(); stepFriends(dt, t); stepLambs(dt, t); stepTufts(dt); PENS.forEach((m, i) => { m.count = count[i]; m.visible = count[i] > 0; m.instanceMatrix.needsUpdate = true; }); dark.count = shades; dark.visible = shades > 0; dark.instanceMatrix.needsUpdate = true; },
+    fresh() { root.visible = G.place === 3; mob = blow = hopped = null; plan(); lambing(); for (const r of roos) r.q = null; cheered = false; mooed = 0; farm = { run: TRACTOR.from, v: 0, next: 0, left: 7, rear: 9.5, beat: 0, roll: 0, met: false }; huge = { shake: 9, said: false, tickle: false }; wheel = { q: null, a: 0, t: -1, got: 0 }; shorn = { cut: false, done: false }; lost.t = 9; hat.visible = false; air = 0; G.fly = null; act.wool(false); for (const l of tufts) l.t = 9; if (G.place === 3) shared.uHeave.value.set(0, 0, 0, 0); else sound.wind(0); },
     solids(add) { // where the baby dinosaur can't walk. Sheep are springy, and a kangaroo hops off
       if (mob) for (const b of mob.crew) add(mid(b.run) + mob.q.lane * gap(b.run) + b.o, Z(b.run), 0.80, b.y, b.y + 1.62, squish, b); for (const r of roos) if (r.q) add(r.g.position.x, r.g.position.z, r.wom ? 0.95 : 0.72, r.y, r.y + (r.wom ? 1.5 : 3.3), startle, r, true);
       if (rig.visible) { const { x, z } = rig.position, a = rig.rotation.y; add(x, z, 1.35, 0, 3.4, null, null, true); add(x + sin(a) * 2.6, z + cos(a) * 2.6, 1.15, 0, 2.6, null, null, true); }
@@ -217,6 +240,6 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
     camera(pos, to) { // for the ride: from the side, going up with them
       if (!riding() && !(look.on && wheel.done && wheel.q.at - G.run > -3)) { look.on = false; return false; } look.on = true; const f = G.fly || { y: 0, z: 0 }, x = LX(wheel.q), z = Z(wheel.q.at); pos.set(x + 18.5, 5.4 + 0.62 * f.y, z + 15.5 + 0.35 * f.z); to.set(x - 1.5, 2.6 + 0.80 * f.y, z - 1 + 0.7 * f.z); return true;
     },
-    showAll(on) { for (const m of root.children) m.visible = on; for (const m of stays) m.frustumCulled = !on; if (on) { root.visible = true; for (const m of [...PENS, dark, tuftMesh, prize]) m.count = 1; } }, test: { roos, get leaps() { return leaps; }, set leaps(v) { leaps = v; }, get mob() { return mob; }, get huge() { return huge; }, get wheel() { return wheel; }, get blow() { return blow; }, get shorn() { return shorn; }, get air() { return air; } },
+    showAll(on) { for (const m of root.children) m.visible = on; for (const m of stays) m.frustumCulled = !on; if (on) { root.visible = true; for (const m of [...PENS, ...TWINS, dark, tuftMesh, prize]) m.count = 1; } }, test: { roos, get twins() { return twins; }, set twins(v) { twins = v; }, get leaps() { return leaps; }, set leaps(v) { leaps = v; }, get mob() { return mob; }, get huge() { return huge; }, get wheel() { return wheel; }, get blow() { return blow; }, get shorn() { return shorn; }, get air() { return air; } },
   };
 }

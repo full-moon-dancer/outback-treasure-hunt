@@ -67,6 +67,7 @@ export function makeKit(M) { // hands out models, with some of their clay swappe
     return (base[id] = geometry({ ...M[name], pos }));
   };
   return {
+    has: (name) => !!M[name],
     get(name, swap, hat) { // swap: { clay name: [r, g, b] }. hat: for hair, the hat it has to fit under
       const keys = swap ? Object.keys(swap) : []; if (!keys.length) return g0(name);
       const id = name + JSON.stringify(swap) + (hat || ''); let g = cache.get(id); if (g) return g;

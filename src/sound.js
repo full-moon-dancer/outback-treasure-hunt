@@ -94,6 +94,9 @@ export const pop = () => { rush(0, 0.07, 0.6, 1600, 500, 1); note(700, 0, 0.09, 
 export const toss = () => { note(380, 0, 0.35, 0.2, 'sine', 1.9); rush(0, 0.2, 0.12, 900, 2200, 1); };
 export const yum = () => { munch(); note(294, 0.5, 0.28, 0.22, 'triangle', 1.25); note(392, 0.85, 0.5, 0.24, 'triangle', 0.85); }; // mmm!
 export const skid = () => { rush(0, 0.9, 0.35, 1500, 420, 1.6); note(250, 0, 0.6, 0.12, 'sawtooth', 0.6); };
+export const twang = (k = 1) => { note(190 * k, 0, 0.17, 0.16, 'triangle', 2.3); note(300 * k, 0.05, 0.12, 0.06, 'sine', 1.7); }; // a pogo stick
+export const bonk = (k = 1) => { note(120, 0, 0.16, 0.30 * k, 'sine', 0.55); note(260, 0.01, 0.22, 0.20 * k, 'triangle', 1.9); rush(0, 0.09, 0.22 * k, 1800, 500, 1.2); }; // two dodgems
+export const squeal = () => { rush(0, 0.42, 0.11, 2100, 1300, 5); note(760, 0, 0.36, 0.035, 'sawtooth', 0.82); };
 export const boing = () => { note(210, 0, 0.32, 0.3, 'triangle', 2.4); note(330, 0.16, 0.22, 0.2, 'sine', 1.7); };
 // the jungle: a very big sleepy crocodile
 function rattle(v) { // twelve little snorts, all from one voice

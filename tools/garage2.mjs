@@ -4,7 +4,7 @@ import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy
 
 const { sin, cos, min, max, abs, hypot, PI } = Math;
 export const GARAGE2_CLAY = {
-  dodgemPink: '#ef4a95', dodgemGold: '#ffc928', dodgemSeat: '#3f9fd8', raceGreen: '#1f8f4c', raceGold: '#ffc61a', quadBlue: '#2f80dc', monsterPurple: '#8a4fd0', monsterLime: '#a6dc2c', spring: '#ffcf2a', vanRed: '#e2281f', parcel: '#cf9d62', parcelBlue: '#6fb6e8', string: '#f3e6cf',
+  dodgemPink: '#ef4a95', dodgemGold: '#ffc928', dodgemSeat: '#3f9fd8', totBlue: '#2f9fe0', raceGreen: '#1f8f4c', raceGold: '#ffc61a', quadBlue: '#2f80dc', monsterPurple: '#8a4fd0', monsterLime: '#a6dc2c', spring: '#ffcf2a', vanRed: '#e2281f', parcel: '#cf9d62', parcelBlue: '#6fb6e8', string: '#f3e6cf',
   engineRed: '#d9241c', checkYellow: '#fbd02a', checkWhite: '#fbf6ea', hose: '#ffd23c', amboWhite: '#fbf7f0', amboOrange: '#f2672a', heart: '#e8303a', plaster: '#eeb98d', plasterPad: '#f8dcc0', lampBlue: '#2f8df2', bullHide: '#9c4a28', bullDark: '#6d2f1c', bullNose: '#5a3430', bullHorn: '#f4e6c6', bullRope: '#f4d9a0',
 };
 
@@ -27,6 +27,18 @@ export function garage2({ part, mir, c3, plump, patches, board, loft, inset, wor
       part('dark', join(box([0, 0.53, -0.30], [0.74, 0.05, 0.50], 0.04), limb([dx, 0.86, dz - 0.78], [dx, 1.04, dz - 0.46], 0.045), turn(ring(1, [dx, 1.08, dz - 0.44], 0.21, 0.040), 0, 0.85, [dx, 1.08, dz - 0.44]), slab(1.02, 1.64, 0.60, 0.05, 0.46, 0.06), limb([0, 1.16, 1.40], [0, 1.30, 1.42], 0.10, 0.075), box([0, 3.60, 1.00], [0.13, 0.035, 0.20], 0.03)), 0.036, 0.008),
       part('alloy', lumpy(join(path([[0, 1.1, 1.40], [0, 3.42, 1.50], [0, 3.56, 1.36], [0, 3.55, 1.02]], [0.050, 0.044, 0.040, 0.034], 0.04), limb([-0.62, 1.12, 1.44], [-0.62, 1.52, 1.46], 0.034), limb([0.62, 1.12, 1.44], [0.62, 1.52, 1.46], 0.034), limb([-0.62, 1.52, 1.46], [0.62, 1.52, 1.46], 0.034)), 0.006, 4), 0.030, 0.006),
       eyes(mir(0.44).map((x) => [x, 0.92]), 0.135, -1.50), part('red', lumpy(join(...mir(0.62).map((x) => egg([x, 0.84, 1.60], [0.11, 0.09, 0.06]))), 0.006, 6), 0.030, 0.006),
+    ];
+  };
+  // the baby dinosaur's own little one. Its seat is lower at the back, to leave room for a tail
+  const tiny = () => {
+    const tub = blend(0.14, slab(0.80, 1.16, 0.52, 0.20, 0.80, 0.16), egg([0, 0.72, -0.74], [0.66, 0.27, 0.46])), body = carve(tub, 0.07, slab(0.62, 0.66, 0.28, 0.44, 1.7, 0.12));
+    return [
+      part('totBlue', lumpy(body, 0.016, 2.2), 0.042, 0.010), part('dark', lumpy(loop(0.87, 0.40, 1.22, 0.54, 0.175), 0.012, 2.8), 0.042, 0.010),
+      part('dodgemGold', lumpy(join(only(plump(tub, 0.028), carve(starAt(1, [0, 0.86, -0.90], 0.20, 0.4), 0.01, box([0, 0.3, 0], [3, 0.3, 3], 0.01))), ...mir(1).flatMap((s) => [-0.44, 0.06, 0.56].map((z) => only(plump(tub, 0.028), starAt(0, [s * 0.78, 0.695, z], 0.095, 0.2))))), 0.005, 4), 0.028, 0.006, { care: 3 }),
+      part('dodgemPink', lumpy(blend(0.06, box([0, 0.52, 0.26], [0.56, 0.10, 0.30], 0.09), box([0, 0.62, 0.62], [0.56, 0.12, 0.10], 0.09)), 0.010, 3), 0.042, 0.010),
+      part('dark', join(box([0, 0.47, -0.14], [0.58, 0.04, 0.50], 0.03), limb([0, 0.74, -0.84], [0, 1.11, -0.61], 0.045), turn(ring(1, [0, 1.15, -0.59], 0.21, 0.042), 0, 0.85, [0, 1.15, -0.59]), slab(0.80, 1.14, 0.50, 0.05, 0.40, 0.05), limb([-0.46, 0.78, 0.96], [-0.46, 0.94, 0.98], 0.085, 0.065), box([-0.46, 2.92, 0.62], [0.115, 0.030, 0.17], 0.028)), 0.034, 0.008),
+      part('alloy', lumpy(path([[-0.46, 0.76, 0.96], [-0.46, 2.74, 1.02], [-0.46, 2.87, 0.90], [-0.46, 2.87, 0.64]], [0.044, 0.038, 0.034, 0.030], 0.04), 0.005, 4), 0.028, 0.006),
+      eyes(mir(0.42).map((x) => [x, 0.76]), 0.125, -1.09), part('red', lumpy(join(...mir(0.44).map((x) => egg([x, 0.70, 1.13], [0.095, 0.08, 0.055]))), 0.006, 6), 0.028, 0.006),
     ];
   };
   const spark = () => [part('starGold', lumpy(starAt(0, [0, 0, 0], 0.26, 0.05), 0.006, 5), 0.030, 0.005)]; // what crackles at the top of the pole
@@ -147,7 +159,7 @@ export function garage2({ part, mir, c3, plump, patches, board, loft, inset, wor
 
   const four = (x, hip, front, back, r, foot) => mir(x).flatMap((q) => [front, back].flatMap((z) => [limb([q, hip, z], [q, 0.12, z], r, r * 0.72), egg([q, 0.08, z - 0.02], [foot, 0.10, foot * 1.1])]));
   return {
-    sculptures: { dodgem, racer, quad, monster, van, fire, ambo, bull }, pieces: { dodgem: [['Spark', spark]], fire: [['Lamp', lamp], ['Ladder', ladder]], ambo: [['Lamp', lamp]], bull: [['Leg', bullLeg], ['Head', bullHead], ['Tail', bullTail]] }, plain: { bull: 1 },
+    sculptures: { dodgem, racer, quad, monster, van, fire, ambo, bull }, pieces: { dodgem: [['Spark', spark], ['Tot', tiny]], fire: [['Lamp', lamp], ['Ladder', ladder]], ambo: [['Lamp', lamp]], bull: [['Leg', bullLeg], ['Head', bullHead], ['Tail', bullTail]] }, plain: { bull: 1 },
     moving: { fire: [box([0.48, 2.40, 0.86], [0.30, 0.05, 1.6], 0.04)], bull: [...four(0.40, 1.16, -0.68, 0.98, 0.24, 0.20), limb([0, 1.62, -0.92], [0, 1.88, -1.5], 0.42, 0.32), egg([0, 1.98, -1.94], [0.38, 0.38, 0.56]), limb([-0.84, 2.5, -1.8], [0.84, 2.5, -1.8], 0.09)] },
   };
 }

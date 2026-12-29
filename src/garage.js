@@ -39,7 +39,7 @@ export function makeGarage({ kit, M, ute, scene, fetchFile }) {
       },
     };
     if (MOVES[id]) car.move = MOVES[id]({ car, c, own, add, dab, group, fine, kit, body, root });
-    const [px, py, pz] = c.perch; car.front = front; car.back = back; car.perch = [px, py ?? (hit(M[own], [px, 9, pz], [0, -1, 0]) || { p: [0, 1.4] }).p[1], pz];
+    const [px, py, pz] = c.perch; car.front = front; car.back = back; car.wide = min(1.5, max(0.75, M[own].pos.reduce((m, v, i) => (i % 3 ? m : max(m, abs(v))), 0), ...(c.wheels || []).map((w) => abs(w[0]) + max(0.28, 0.48 * w[2])))); car.perch = [px, py ?? (hit(M[own], [px, 9, pz], [0, -1, 0]) || { p: [0, 1.4] }).p[1], pz];
     car.fleece = new THREE.Mesh(fleece(M, M[own], { low: 0.95, keep: [c.mate, [c.driver[0], c.driver[1] + 0.6, c.driver[2]]] }), fine); car.fleece.frustumCulled = false; car.fleece.visible = false; body.add(car.fleece); return car;
   }
   function load(id) { // resolves once it's ready to drive
@@ -75,7 +75,7 @@ const MOVES = {
   camel: walker({ hip: 1.36, front: -0.66, wide: 0.30, back: 0.88, neck: [0, 1.74, -0.92], tail: [0, 1.80, 1.18], beat: [0, 0.5, 0.08, 0.58], stride: 0.46, brisk: 0.86 }), // both legs on one side swing together, which is why camels roll about so much
   bull: walker({ hip: 1.16, front: -0.68, wide: 0.40, back: 0.98, neck: [0, 1.62, -0.92], tail: [0, 1.80, 1.36], beat: [0, 0.5, 0.55, 0.05], stride: 0.56, brisk: 1, wild: 1 }),
   dodgem({ own, add, car, group }) { // sparks crackle where the pole touches
-    const at = group(car.halves[1].shell, [0, 3.66, 1.0]), star = add(own + 'Spark', at); return (dt, t, s) => { const n = floor(t * 11), k = sin(n * 12.9898) * 43758.5453, r = k - floor(k), on = s.fun > 0 || (s.speed > 1 && r < 0.42); at.visible = on; if (on) { at.rotation.set(r * 7, r * 40, 0); at.scale.setScalar(0.55 + 0.75 * r + (s.fun > 0 ? 0.5 : 0)); star.position.y = 0.03; } return false; };
+    const at = group(car.halves[1].shell, [0, 3.66, 1.0]), star = add(own + 'Spark', at); return (dt, t, s) => { const n = floor(t * 11), k = sin(n * 12.9898) * 43758.5453, r = k - floor(k), on = s.fun > 0 || (s.speed > 1 && r < 0.42 + 0.5 * min(1, s.slide || 0)); at.visible = on; if (on) { at.rotation.set(r * 7, r * 40, 0); at.scale.setScalar(0.55 + 0.75 * r + (s.fun > 0 ? 0.5 : 0)); star.position.y = 0.03; } return false; };
   },
   fire(o) { const flash = lamps(o, [0, 2.50, -1.94]), up = o.group(o.car.halves[1].shell, [0.52, 2.44, 2.62]); o.add(o.own + 'Ladder', up); let k = 0; return (dt, t, s) => { flash(dt, t, s); k += ((s.fun > 0 ? 1 : s.party ? 0.55 + 0.35 * sin(t * 2.4) : 0) - k) * ease(4.5, dt); up.rotation.x = (0.95 * k + 0.004 * sin(t * 17) * min(1, s.speed / 9)) * (1 - s.dive); return false; }; }, // the ladder goes up when it shows off
   ambo: (o) => lamps(o, [0, 2.59, -0.62]),
