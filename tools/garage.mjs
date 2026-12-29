@@ -60,14 +60,15 @@ export function garage({ part, mir, c3, plump, patches, board, letter, grown, po
 
   // ---------- a family sedan, stretched for the limousine ----------
   // f, b: where the front and back bumpers are. c: the cabin's side view. posts: where the windows are parted
-  const sedan = ({ car, f, b, c, body, roof, posts, hole, wipe = 0 }) => {
+  const sedan = ({ car, f, b, c, body, roof, posts, hole, arch = 1.22 }) => {
     const low = [[f + 0.04, 0.44], [f, 0.72], [f + 0.12, 0.96], [c[0][0] - 0.02, 1.13], [c[c.length - 1][0] + 0.02, 1.16], [b - 0.10, 1.10], [b, 0.92], [b - 0.05, 0.44]], glass = inset(c, 0.13), seen = (dz) => only(move(loft(glass, 0.68, 0.06), [0, 0, dz]), box([0, 1.51, (f + b) / 2], [0.70, 0.29, 9], 0.02));
     const cabin = carve(loft(c, 0.90, 0.13, 0.16, 1.1), 0.05, loft(inset(c, 0.09), 0.79, 0.08, 0.16, 1.1), seen(-0.34), seen(0.34), only(loft(glass, 1.6, 0.06), box([0, 1.51, 0], [2, 0.28, 9], 0.02)), drum(1, [hole[0], 2.0, hole[1]], 0.45, 0.3, 0.03));
     const posted = join(...posts.map((z) => only(carve(loft(c, 0.895, 0.10, 0.16, 1.1), 0.02, loft(c, 0.80, 0.08, 0.16, 1.1)), box([0, 1.5, z], [2, 0.5, 0.055], 0.03))));
-    const tub = carve(loft(low, 1.0, 0.15, 0.10, 0.9), 0.05, box([0, 1.25, (c[0][0] + c[c.length - 1][0]) / 2], [0.79, 0.62, (c[c.length - 1][0] - c[0][0]) / 2 - 0.10], 0.10), ...arches(car, 1.22));
+    const rods = join(...mir(1).flatMap((s) => [[c[0], c[1], 1], [c[c.length - 1], c[c.length - 2], -1]].map(([lo, hi, k]) => limb([s * 0.835, lo[1] + 0.02, lo[0] + k * 0.055], [s * 0.735, hi[1] - 0.02, hi[0] + k * 0.055], 0.052, 0.046)))); // solid posts at the corners of the windows
+    const tub = carve(loft(low, 1.0, 0.15, 0.10, 0.9), 0.05, box([0, 1.25, (c[0][0] + c[c.length - 1][0]) / 2], [0.79, 0.62, (c[c.length - 1][0] - c[0][0]) / 2 - 0.10], 0.10), ...arches(car, arch));
     const doors = [c[0][0] + 0.10, ...posts, c[c.length - 1][0] - 0.40];
     return [
-      part(body, lumpy(blend(0.03, tub, cabin, posted), 0.016, 2.1), 0.044, 0.010),
+      part(body, lumpy(blend(0.03, tub, cabin, posted, rods), 0.016, 2.1), 0.044, 0.010),
       part(roof, lumpy(ring(1, [hole[0], 1.955, hole[1]], 0.455, 0.05), 0.008, 4), 0.034, 0.008),
       part('dark', join(box([0, 0.62, f + 0.02], [0.92, 0.10, 0.08], 0.06), box([0, 0.62, b - 0.01], [0.92, 0.10, 0.08], 0.06), box([0, 0.86, f + 0.03], [0.40, 0.105, 0.05], 0.05), box([0, 0.52, (f + b) / 2], [0.80, 0.10, (b - f) / 2 - 0.3], 0.05), box([0, 1.16, c[0][0] + 0.22], [0.76, 0.09, 0.14], 0.06), ...mir(1.03).map((x) => egg([x, 1.24, c[0][0] + 0.34], [0.11, 0.08, 0.06])), turn(ring(2, [0.42, 1.20, car.driver[2] - 0.44], 0.18, 0.03), 0, -0.35, [0.42, 1.20, car.driver[2] - 0.44])), 0.040, 0.009),
       part('alloy', join(...[-0.05, 0.05].map((y) => box([0, 0.86 + y, f - 0.03], [0.36, 0.018, 0.022], 0.018)), ...doors.slice(1).flatMap((z) => mir(1).map((s) => box([s * 0.995, 0.98, z - 0.20], [0.03, 0.028, 0.09], 0.025)))), 0.026, 0.007),
@@ -80,7 +81,7 @@ export function garage({ part, mir, c3, plump, patches, board, letter, grown, po
     const car = of('taxi');
     return [...sedan({ car, f: -2.58, b: 2.56, c: [[-1.20, 1.08], [-0.52, 1.86], [-0.28, 1.97], [1.18, 1.97], [1.42, 1.86], [1.92, 1.08]], body: 'taxiBody', roof: 'taxiBody', posts: [0.42], hole: [car.mate[0], car.mate[2]] }),
       part('taxiSign', lumpy(box([0.10, 2.13, -0.14], [0.44, 0.15, 0.11], 0.09), 0.010, 4), 0.034, 0.006), ...word('Taxi', 0.27, 0.10, 2.035, 0.0, 'ink', true), ...word('Taxi', 0.27, 0.10, 2.035, -0.28, 'ink'), // the light on the roof
-      part('ink', join(...mir(1).map((s) => box([s * 0.995, 0.80, 0.02], [0.02, 0.045, 1.0], 0.02))), 0.030, 0.007), part('dark', limb([0.72, 1.14, 2.20], [0.74, 1.95, 2.34], 0.018, 0.012), 0.022, 0.006)];
+      part('ink', join(...mir(1).map((s) => box([s * 1.004, 0.80, 0.02], [0.03, 0.045, 1.0], 0.02))), 0.030, 0.007), part('dark', limb([0.72, 1.10, 2.20], [0.75, 1.95, 2.34], 0.026, 0.020), 0.022, 0.004)];
   };
   const limo = () => { // dressed up for a wedding, with ribbons on the bonnet
     const car = of('limo'), f = -3.46, b = 3.44, c = [[-2.10, 1.08], [-1.42, 1.86], [-1.18, 1.97], [2.05, 1.97], [2.30, 1.86], [2.80, 1.08]];
@@ -243,7 +244,7 @@ export function garage({ part, mir, c3, plump, patches, board, letter, grown, po
     part('ink', join(...mir(0.06).map((x) => egg([x, 1.03, -1.725], [0.030, 0.018, 0.02])), path([[-0.11, 0.905, -1.655], [0, 0.925, -1.69], [0.11, 0.905, -1.655]], 0.014, 0.01)), 0.018, 0.003), part('rugRed', lumpy(join(turn(ring(2, [0, 1.02, -1.44], 0.195, 0.028), 0, 0.15, [0, 1.02, -1.44]), ring(1, [0, 0.96, -1.08], 0.200, 0.030), ...mir(1).map((s) => limb([s * 0.195, 1.0, -1.42], [s * 0.20, 0.98, -1.10], 0.026))), 0.004, 5), 0.028, 0.006), part('wattle', join(...mir(0.215).flatMap((x) => [ball([x, 0.93, -1.10], 0.050), limb([x, 0.90, -1.10], [x * 1.06, 0.72, -1.08], 0.030, 0.045)])), 0.026, 0.006)];
   const camelTail = () => [part('camelTan', limb([0, 0, 0], [0.02, -0.52, 0.10], 0.060, 0.042), 0.034, 0.008), part('camelTuft', lumpy(egg([0.02, -0.62, 0.12], [0.085, 0.16, 0.085]), 0.014, 6), 0.034, 0.008)];
 
-  const later = garage2({ part, mir, c3, plump, patches, board, loft, inset, word, arches, eyes, plate, of, rug, perch, gaze, grown }), road = { wheelRoad, wheelBike }, sculptures = { wagon, taxi, limo, bus, tractor, dumper, digger, bike, hover, ship, cow, unicorn: horse, camel, ...later.sculptures }, plain = { cow: 1, unicorn: 1, camel: 1, ...later.plain },
+  const later = garage2({ part, mir, c3, plump, patches, board, loft, inset, word, arches, eyes, plate, of, rug, perch, gaze, grown, sedan }), road = { wheelRoad, wheelBike }, sculptures = { wagon, taxi, limo, bus, tractor, dumper, digger, bike, hover, ship, cow, unicorn: horse, camel, ...later.sculptures }, plain = { cow: 1, unicorn: 1, camel: 1, ...later.plain },
     pieces = { digger: [['Boom', boom], ['Dipper', dipper], ['Bucket', bucket], ['Pad', pad]], hover: [['Fan', fan]], cow: [['Leg', cowLeg], ['Head', cowHead], ['Tail', cowTail]], unicorn: [['Leg', horseLeg], ['Head', horseHead], ['Tail', horseTail]], camel: [['Leg', camelLeg], ['Head', camelHead], ['Tail', camelTail]], ...later.pieces }; // pieces: the parts that move by themselves. plain: no baked shadows, because it moves about too much
   const person = (at, k = 1, seated = false) => { const [x, y, z] = at, p = (v) => [x + v[0] * k, y + v[1] * k, z + v[2] * k]; return [ball(p([0, 1.22, 0]), 0.34 * k), limb(p([0, 0.55, 0]), p([0, 0.9, 0]), 0.28 * k, 0.2 * k), ...(seated ? [] : [limb(p([0, 0.12, 0]), p([0, 0.5, 0]), 0.22 * k)])]; };
   const around = (car) => [...person(car.mate), ...person(car.driver, car.small, true), ...(car.wheels || []).map(([x, z, r, fat]) => drum(0, [x, r, z], r, 0.18 * fat, 0.08))];

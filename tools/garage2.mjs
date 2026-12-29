@@ -5,10 +5,10 @@ import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy
 const { sin, cos, min, max, abs, hypot, PI } = Math;
 export const GARAGE2_CLAY = {
   dodgemPink: '#ef4a95', dodgemGold: '#ffc928', dodgemSeat: '#3f9fd8', totBlue: '#2f9fe0', raceGreen: '#1f8f4c', raceGold: '#ffc61a', quadBlue: '#2f80dc', monsterPurple: '#8a4fd0', monsterLime: '#a6dc2c', spring: '#ffcf2a', vanRed: '#e2281f', parcel: '#cf9d62', parcelBlue: '#6fb6e8', string: '#f3e6cf',
-  engineRed: '#d9241c', checkYellow: '#fbd02a', checkWhite: '#fbf6ea', hose: '#ffd23c', amboWhite: '#fbf7f0', amboOrange: '#f2672a', heart: '#e8303a', plaster: '#eeb98d', plasterPad: '#f8dcc0', lampBlue: '#2f8df2', bullHide: '#9c4a28', bullDark: '#6d2f1c', bullNose: '#5a3430', bullHorn: '#f4e6c6', bullRope: '#f4d9a0',
+  engineRed: '#d9241c', checkYellow: '#fbd02a', checkWhite: '#fbf6ea', hose: '#ffd23c', amboWhite: '#fbf7f0', amboOrange: '#f2672a', heart: '#e8303a', plaster: '#eeb98d', plasterPad: '#f8dcc0', lampBlue: '#2f8df2', bullHide: '#9c4a28', bullDark: '#6d2f1c', bullNose: '#5a3430', bullHorn: '#f4e6c6', bullRope: '#f4d9a0', policeWhite: '#fbf8f4', policeBlue: '#2152c4', craneBlue: '#22a6d6', craneGold: '#ffbe1e', hookRed: '#e6382c',
 };
 
-export function garage2({ part, mir, c3, plump, patches, board, loft, inset, word, arches, eyes, plate, of, rug, perch, gaze, grown }) {
+export function garage2({ part, mir, c3, plump, patches, board, loft, inset, word, arches, eyes, plate, of, rug, perch, gaze, grown, sedan }) {
   // a rounded slab, seen from above as a rectangle with round corners
   const slab = (x, z, k, y0, y1, e = 0.1) => ({ b: [-x, y0, -z, x, y1, z], f: (a, b, c) => { const u = abs(a) - (x - k), v = abs(c) - (z - k), q = hypot(max(u, 0), max(v, 0)) + min(max(u, v), 0) - k + e, h = abs(b - (y0 + y1) / 2) - (y1 - y0) / 2 + e; return hypot(max(q, 0), max(h, 0)) + min(max(q, h), 0) - e; } });
   const loop = (x, y, z, k, r) => ({ b: [-x - r, y - r, -z - r, x + r, y + r, z + r], f: (a, b, c) => { const u = abs(a) - (x - k), v = abs(c) - (z - k); return hypot(hypot(max(u, 0), max(v, 0)) + min(max(u, v), 0) - k, b - y) - r; } }); // a fat roll of clay, bent round into a ring
@@ -145,6 +145,34 @@ export function garage2({ part, mir, c3, plump, patches, board, loft, inset, wor
     ];
   };
 
+  // ---------- a police car in blue and white checks ----------
+  const police = () => {
+    const car = of('police'), f = -2.62, b = 2.58, [a, w] = checks(car, 0.995, 0.70, -2.30, 2.32, 0.11), side = (t, k, s, y, z, c) => board(t, k, 0, 0, 0, c).map((p) => ({ ...p, shape: move(turn(p.shape, 1, s * PI / 2), [s * 1.0, y, z]) }));
+    return [...sedan({ car, f, b, c: [[-1.12, 1.08], [-0.46, 1.86], [-0.22, 1.97], [1.16, 1.97], [1.40, 1.86], [2.02, 1.08]], body: 'policeWhite', roof: 'policeWhite', posts: [0.42], arch: 1.13, hole: [car.mate[0], car.mate[2]] }),
+      part('policeBlue', lumpy(join(...a), 0.003, 6), 0.028, 0.006), part('checkWhite', lumpy(join(...w), 0.003, 6), 0.028, 0.006), ...mir(1).flatMap((s) => side('Police', 0.235, s, 0.875, -0.06, 'policeBlue')), ...word('Police', 0.235, 0, 0.955, b - 0.03, 'policeBlue', true),
+      part('dark', join(box([0, 2.02, -0.06], [0.66, 0.045, 0.13], 0.04), ...mir(0.40).map((x) => path([[x, 0.56, f - 0.02], [x, 0.60, f - 0.20], [x, 1.10, f - 0.16]], 0.055, 0.04)), limb([-0.74, 0.70, f - 0.19], [0.74, 0.70, f - 0.19], 0.060), limb([-0.52, 1.06, f - 0.165], [0.52, 1.06, f - 0.165], 0.050)), 0.034, 0.008), // a bar to push with
+      part('dark', join(limb([0.72, 1.10, 2.26], [0.76, 2.02, 2.42], 0.026, 0.020), limb([0.50, 1.10, 2.30], [0.52, 1.62, 2.38], 0.026, 0.020)), 0.022, 0.004), part('cream', lumpy(box([0, 2.10, -0.06], [0.20, 0.075, 0.10], 0.06), 0.006, 5), 0.030, 0.006), eyes(mir(0.27).map((x) => [x, 0.90]), 0.085, f - 0.04, 'policeBlue')];
+  };
+
+  // ---------- a crane that picks things up and carries them about ---------- the driver is on the right and the arm lies along the left. The arm slides out, and the hook hangs from it on a rope
+  const crane = () => {
+    const car = of('crane'), cab = carve(loft([[-2.02, 0.98], [-1.98, 1.62], [-1.72, 2.42], [-0.44, 2.46], [-0.38, 0.98]], 0.46, 0.11), 0.05, loft([[-1.88, 1.10], [-1.86, 1.62], [-1.64, 2.31], [-0.54, 2.34], [-0.50, 1.10]], 0.36, 0.07), box([0, 1.90, -2.0], [0.32, 0.36, 0.5], 0.08), box([0, 2.00, -0.4], [0.31, 0.24, 0.4], 0.07), box([0, 1.94, -1.18], [1, 0.30, 0.46], 0.08));
+    const deck = carve(blend(0.06, box([0, 1.02, -0.05], [1.0, 0.20, 2.20], 0.13), box([0, 0.96, -2.12], [0.98, 0.26, 0.24], 0.13)), 0.04, ...arches(car, 1.2)), engine = blend(0.05, box([0.34, 1.42, 1.86], [0.62, 0.30, 0.40], 0.14), box([-0.44, 1.52, 1.76], [0.30, 0.50, 0.44], 0.16));
+    const stripe = (i) => turn(box([-0.84 + i * 0.28, 0.74, -2.44], [0.066, 0.20, 0.09], 0.02), 2, 0.5, [-0.84 + i * 0.28, 0.74, -2.44]), bumper = box([0, 0.74, -2.38], [0.98, 0.125, 0.10], 0.07);
+    return [
+      part('craneBlue', lumpy(join(deck, engine), 0.018, 2.1), 0.048, 0.011), part('craneBlue', lumpy(move(cab, [0.48, 0, 0]), 0.014, 2.4), 0.044, 0.010), part('craneGold', lumpy(bumper, 0.008, 3), 0.036, 0.008), part('dark', lumpy(only(plump(bumper, 0.016), join(...[0, 1, 2, 3, 4, 5, 6].map(stripe))), 0.004, 4), 0.030, 0.006, { care: 3 }),
+      part('dark', join(box([0, 0.74, 0], [0.62, 0.17, 2.1], 0.08), box([0, 0.74, 2.16], [0.96, 0.10, 0.09], 0.06), ...car.wheels.slice(0, 4).filter((q, i) => i % 2).map(([x, z, r]) => limb([-x, r, z], [x, r, z], 0.12)), box([0.48, 1.36, -1.72], [0.34, 0.12, 0.14], 0.06), turn(ring(2, [0.48, 1.62, -1.60], 0.19, 0.030), 0, -0.45, [0.48, 1.62, -1.60]), path([[0.94, 2.16, -1.86], [1.12, 2.14, -2.02], [1.12, 1.96, -2.04]], 0.026, 0.02), box([1.12, 1.84, -2.04], [0.065, 0.15, 0.035], 0.035), limb([0.80, 1.66, 1.80], [0.80, 2.10, 1.84], 0.060), ...[-0.24, -0.12, 0, 0.12, 0.24].map((x) => box([0.36 + x, 1.42, 2.265], [0.026, 0.17, 0.03], 0.02))), 0.040, 0.009),
+      part('seat', join(box([0.48, 1.42, -0.80], [0.26, 0.32, 0.07], 0.06), box([0.48, 1.22, -1.08], [0.26, 0.10, 0.24], 0.07)), 0.05, 0.012), part('alloy', lumpy(join(path([[0.92, 1.20, -0.16], [0.92, 1.62, -0.16], [0.92, 1.62, 1.34], [0.92, 1.20, 1.34]], 0.032, 0.03), limb([0.92, 1.20, 0.58], [0.92, 1.62, 0.58], 0.028), box([1.02, 0.64, -1.10], [0.10, 0.035, 0.22], 0.03)), 0.006, 4), 0.030, 0.007),
+      eyes(mir(0.66).map((x) => [x, 1.04]), 0.125, -2.35), part('orange', lumpy(join(drum(1, [0.48, 2.52, -0.72], 0.10, 0.09, 0.05), ...mir(0.88).map((x) => egg([x, 1.02, -2.33], [0.06, 0.065, 0.05]))), 0.005, 5), 0.028, 0.006), part('red', lumpy(join(...mir(0.82).map((x) => box([x, 1.04, 2.13], [0.10, 0.075, 0.05], 0.04))), 0.006, 6), 0.028, 0.007),
+    ];
+  };
+  // its moving parts, each turning about its own origin. LIFT in src/garage.js says where they go
+  const craneBoom = () => { const b = carve(box([0, 0.02, -1.42], [0.185, 0.205, 1.86], 0.09), 0.03, box([0, 0.02, -3.4], [0.135, 0.150, 0.42], 0.05)); return [part('craneGold', lumpy(blend(0.05, b, box([0, 0.02, -3.12], [0.225, 0.245, 0.12], 0.08)), 0.012, 2.4), 0.044, 0.009), part('dark', join(drum(0, [0, 0, 0], 0.15, 0.27, 0.04), ...[-0.62, -1.12, -1.62].map((z) => only(plump(b, 0.014), turn(box([0, 0.02, z], [0.4, 0.5, 0.085], 0.02), 0, 0.5, [0, 0.02, z])))), 0.034, 0.007, { care: 3 })]; };
+  const craneTip = () => [part('craneGold', lumpy(box([0, 0.02, 0.86], [0.120, 0.135, 0.98], 0.06), 0.008, 3), 0.038, 0.008), part('dark', join(drum(0, [0, -0.02, -0.16], 0.155, 0.075, 0.03), ...mir(0.105).map((x) => box([x, 0.0, -0.10], [0.028, 0.12, 0.20], 0.025))), 0.032, 0.007), part('hookRed', lumpy(drum(0, [0, -0.02, -0.16], 0.065, 0.155, 0.03), 0.004, 5), 0.026, 0.006)];
+  const craneRope = () => [part('dark', join(...mir(0.045).map((x) => limb([x, 0, 0], [x, -1, 0], 0.017))), 0.024, 0.004)];
+  const craneRam = () => [part('alloy', limb([0, 0, 0], [0, 0, -1], 0.062), 0.034, 0.007)], craneTube = () => [part('dark', limb([0, 0, 0], [0, 0, -0.72], 0.098), 0.034, 0.007)];
+  const craneHook = () => [part('hookRed', lumpy(blend(0.03, box([0, -0.14, 0], [0.155, 0.150, 0.115], 0.08), drum(0, [0, -0.10, 0], 0.13, 0.17, 0.04)), 0.008, 4), 0.034, 0.007), part('craneGold', lumpy(join(...mir(0.165).map((x) => drum(0, [x, -0.12, 0], 0.070, 0.03, 0.02))), 0.004, 5), 0.026, 0.005), part('hub', lumpy(path([[0, -0.28, 0], [0, -0.42, 0], [0.005, -0.50, -0.10], [0, -0.66, -0.13], [0, -0.74, 0.02], [0, -0.66, 0.16], [0, -0.55, 0.19]], [0.050, 0.055, 0.062, 0.070, 0.070, 0.058, 0.034], 0.03), 0.006, 4), 0.030, 0.006)];
+
   // ---------- a bucking bull from the rodeo ---------- a big red one with a hump, a rope to hold and a bell under its belly
   const bullBack = () => blend(0.18, egg([0, 1.42, 0.22], [0.70, 0.62, 1.10]), egg([0, 1.50, 0.92], [0.60, 0.54, 0.50]), egg([0, 1.58, -0.66], [0.66, 0.66, 0.58]), egg([0, 2.02, -0.74], [0.30, 0.30, 0.42])), hide = () => lumpy(bullBack(), 0.022, 1.6);
   const bull = () => [part('bullHide', hide(), 0.062, 0.013, { care: 3 }), part('bullDark', patches(hide(), [[0, 2.20, -0.76, 0.26], [0, 1.02, -0.80, 0.34]]), 0.048, 0.010, { care: 2 }), part('rugBlue', lumpy(only(plump(bullBack(), 0.045), box([0, 2.24, -0.10], [2, 0.86, 0.32], 0.05)), 0.010, 3), 0.044, 0.009, { care: 3 }), part('rugCream', lumpy(only(plump(bullBack(), 0.068), join(box([0, 2.24, -0.39], [2, 0.86, 0.045], 0.035), box([0, 2.24, 0.19], [2, 0.86, 0.045], 0.035))), 0.006, 3), 0.038, 0.008, { care: 3 }),
@@ -159,7 +187,7 @@ export function garage2({ part, mir, c3, plump, patches, board, loft, inset, wor
 
   const four = (x, hip, front, back, r, foot) => mir(x).flatMap((q) => [front, back].flatMap((z) => [limb([q, hip, z], [q, 0.12, z], r, r * 0.72), egg([q, 0.08, z - 0.02], [foot, 0.10, foot * 1.1])]));
   return {
-    sculptures: { dodgem, racer, quad, monster, van, fire, ambo, bull }, pieces: { dodgem: [['Spark', spark], ['Tot', tiny]], fire: [['Lamp', lamp], ['Ladder', ladder]], ambo: [['Lamp', lamp]], bull: [['Leg', bullLeg], ['Head', bullHead], ['Tail', bullTail]] }, plain: { bull: 1 },
-    moving: { fire: [box([0.48, 2.40, 0.86], [0.30, 0.05, 1.6], 0.04)], bull: [...four(0.40, 1.16, -0.68, 0.98, 0.24, 0.20), limb([0, 1.62, -0.92], [0, 1.88, -1.5], 0.42, 0.32), egg([0, 1.98, -1.94], [0.38, 0.38, 0.56]), limb([-0.84, 2.5, -1.8], [0.84, 2.5, -1.8], 0.09)] },
+    sculptures: { dodgem, racer, quad, monster, van, fire, ambo, police, crane, bull }, pieces: { dodgem: [['Spark', spark], ['Tot', tiny]], fire: [['Lamp', lamp], ['Ladder', ladder]], ambo: [['Lamp', lamp]], police: [['Lamp', lamp]], crane: [['Boom', craneBoom], ['Tip', craneTip], ['Rope', craneRope], ['Ram', craneRam], ['Tube', craneTube], ['Hook', craneHook]], bull: [['Leg', bullLeg], ['Head', bullHead], ['Tail', bullTail]] }, plain: { bull: 1 },
+    moving: { crane: [limb([-0.42, 2.02, 1.72], [-0.42, 3.60, -2.50], 0.18), limb([-0.42, 3.5, -2.5], [-0.42, 2.0, -2.5], 0.05), box([-0.42, 1.8, -2.5], [0.16, 0.36, 0.14], 0.08)], fire: [box([0.48, 2.40, 0.86], [0.30, 0.05, 1.6], 0.04)], bull: [...four(0.40, 1.16, -0.68, 0.98, 0.24, 0.20), limb([0, 1.62, -0.92], [0, 1.88, -1.5], 0.42, 0.32), egg([0, 1.98, -1.94], [0.38, 0.38, 0.56]), limb([-0.84, 2.5, -1.8], [0.84, 2.5, -1.8], 0.09)] },
   };
 }

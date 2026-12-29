@@ -6,6 +6,6 @@ export const SIGNS = { // picture name -> its lines
 };
 export const BOARD = ['Welcome to', 'Dino Downs', 'Bumble Bottom', 'Crocaback', 'Wonky Well']; // on the big signs over the road, at the start of each place
 const PLAIN = [...LABELS, ...Object.values(SIGNS).flat(), '0123456789'];
-export const PLATES = ['Taxi', 'School', 'School Bus', '40', 'Fire', 'Ambulance']; // on the vehicles in the garage
+export const PLATES = ['Taxi', 'School', 'School Bus', '40', 'Fire', 'Ambulance', 'Police']; // on the vehicles in the garage
 export const WORDS = [...PLAIN, ...BOARD, ...PLATES];
 export const LETTERS = [...new Set(PLAIN.join('').replace(/ /g, ''))];

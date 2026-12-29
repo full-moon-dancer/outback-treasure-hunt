@@ -101,7 +101,7 @@ export function buildFlock({ scene, M, blob, sheet, geo, G, act, X, Z, seen, cam
   // Are they touching? What they drive and the animal are both boxes, turned whichever way they're facing. They're apart if there's a gap between them from any of the four ways to look. into: how far in it is from the front (or the back), and from the side
   const into = { z: 0, x: 0, dx: 0, a: 0 }; function touch(r, d) {
     if (!playing() || (G.fly && G.fly.on) || r.y > 2.2 || G.y > (r.wom ? 1.5 : 2.6) || !mine(r.q) || (r.q.lane && !fork.lane)) return false; const bot = robot(), [F, K, W] = bot ? [1.2, 1.2, 1.4] : G.body, a = G.facing, c = cos(a), s = sin(a), cy = cos(r.yaw), sy = sin(r.yaw), L = r.wom ? 1.36 : 1.05, N = r.wom ? 0.60 : 0.56, P = (F + K) / 2, e = (F - K) / 2;
-    into.dx = LX(r.q) + r.o - X(G.run) - G.o; const x = into.dx + s * e, z = -d + c * e, k = abs(cos(a - r.yaw)), n = abs(sin(a - r.yaw)), on = -x * s - z * c; into.a = on; into.z = P + k * L + n * N - abs(on) + (on > 0 ? 0.02 * G.speed : 0); /* (the next picture is already on its way) */ into.x = W + n * L + k * N - abs(x * c - z * s);
+    into.dx = LX(r.q) + r.o - X(G.run) - G.o; const x = into.dx + s * e, z = -d + (d > 0 ? 0.022 * G.speed : 0) /* (the next picture is already on its way) */ + c * e, k = abs(cos(a - r.yaw)), n = abs(sin(a - r.yaw)), on = -x * s - z * c; into.a = on; into.z = P + k * L + n * N - abs(on); into.x = W + n * L + k * N - abs(x * c - z * s);
     return into.x > 0 && into.z > 0 && k * P + n * W + L > abs(x * sy + z * cy) && n * P + k * W + N > abs(x * cy - z * sy);
   }
   function collide(r, live) { // from the front, the ute bounces back. From the side it's the animal that bounces off, and the ute is nudged over

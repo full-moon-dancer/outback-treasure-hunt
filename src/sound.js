@@ -21,7 +21,7 @@ export function motor(on, push, kind = 'ute') { // push 0..1: how hard you're tu
 const guard = { t: 0, was: -1, stuck: 0, again: 0 };
 export function tend(dt) { // returns how many times it has had to start afresh
   if (!ac || document.hidden || (guard.t += dt) < 0.5) return guard.again; const going = ac.state === 'running' && ac.currentTime > guard.was; guard.was = ac.currentTime; guard.stuck = going ? 0 : guard.stuck + guard.t; guard.t = 0;
-  if (guard.stuck > 0.9 && ac.state !== 'running') ac.resume().catch(() => {}); if (guard.stuck > 2.4) { const old = ac; ac = out = engine = hiss = shower = hum = breeze = undefined; live = 0; guard.stuck = guard.again < 5 ? -2 : -40; guard.was = -1; guard.again++; old.close().catch(() => {}); wake(); } return guard.again;
+  if (guard.stuck > 0.9 && ac.state !== 'running') ac.resume().catch(() => {}); if (guard.stuck > 2.4) { const old = ac; ac = out = engine = hiss = shower = hum = breeze = wail = undefined; live = 0; guard.stuck = guard.again < 5 ? -2 : -40; guard.was = -1; guard.again++; old.close().catch(() => {}); wake(); } return guard.again;
 }
 let live = 0; const MOST = 26, room = (vol) => live < MOST || vol > 0.25, count = (o) => { live++; o.onended = () => { live = Math.max(0, live - 1); }; }; // when there's a lot going on, the quietest sounds are left out
 function note(freq, at, len, vol, type = 'sine', slide = 1) {
@@ -144,6 +144,17 @@ export const snuffle = (k = 1) => { for (const [at, f] of [[0, 130], [0.17, 112]
 export const patter = (left) => { note(left ? 250 : 285, 0, 0.045, 0.05, 'sine', 0.6); };
 export const clop = (left) => { note(left ? 330 : 392, 0, 0.05, 0.16, 'triangle', 0.6); rush(0, 0.035, 0.12, 900, 500, 2); }; // a hoof
 
+// Sirens: one long note each, going up and down in its own way. The fire engine howls slowly up and down, the ambulance goes nee-naw, and the police car whoops.
+// the note, how far it swings (in hundredths of a semitone), how many times a second, and the shape of the swing
+const SIRENS = { siren: [690, 760, 0.30, 'sine'], yelp: [830, 260, 0.92, 'square'], whoop: [800, 640, 2.3, 'sawtooth'] }; let wail;
+function sing(kind) {
+  const [f, wide, often, shape] = SIRENS[kind], a = ac.createOscillator(), b = ac.createOscillator(), l = ac.createBiquadFilter(), g = ac.createGain(), w = ac.createOscillator(), wg = ac.createGain(), q = ac.createGain(); a.type = 'triangle'; b.type = 'sawtooth'; a.frequency.value = b.frequency.value = f; q.gain.value = 0.16; l.type = 'lowpass'; l.frequency.value = 1500; g.gain.value = 0; w.type = shape; w.frequency.value = often; wg.gain.value = wide; w.connect(wg); wg.connect(a.detune); wg.connect(b.detune);
+  a.connect(l); b.connect(q); q.connect(l); l.connect(g); g.connect(out); for (const o of [a, b, w]) o.start(); return { kind, g, v: 0, end(at) { for (const o of [a, b, w]) o.stop(at); count(a); } };
+}
+export function siren(kind, v) { // v 0..1: how loud, for as long as it lasts
+  if (!ac || (!wail && v < 0.01)) return; const t = ac.currentTime; if (wail && (v < 0.01 || wail.kind !== kind)) { wail.g.gain.setTargetAtTime(0, t, 0.12); wail.end(t + 0.8); wail = null; if (v < 0.01) return; } if (!wail) wail = sing(kind); if (Math.abs(v - wail.v) > 0.02) { wail.v = v; wail.g.gain.setTargetAtTime(0.075 * v, t, 0.10); }
+}
+const short = (kind, len) => { if (!ac) return; const t = ac.currentTime, s = sing(kind); s.g.gain.setTargetAtTime(0.10, t, 0.05); s.g.gain.setTargetAtTime(0, t + len, 0.14); s.end(t + len + 0.9); }; // just a taste of it
 // what each ride says when you press the button, or pick it in the garage
 const VOICES = {
   toot() { for (const at of [0, 0.22]) { note(349, at, 0.16, 0.15, 'square'); note(440, at, 0.16, 0.11, 'square'); } },
@@ -158,8 +169,8 @@ const VOICES = {
   zap() { note(220, 0, 0.55, 0.13, 'sawtooth', 5.2); note(1760, 0.16, 0.5, 0.10, 'triangle', 0.28); [1319, 1568, 2093, 2637].forEach((f, i) => note(f, 0.5 + i * 0.07, 0.16, 0.09, 'triangle')); },
   moo() { cow(0.95, 1.1); },
   ding() { for (const at of [0, 0.16, 0.32, 0.48]) { note(2093, at, 0.24, 0.10, 'triangle'); note(2637, at, 0.20, 0.05, 'triangle'); } for (const at of [0.80, 1.0]) { note(392, at, 0.14, 0.12, 'square'); note(494, at, 0.14, 0.08, 'square'); } }, // a postie's bell
-  siren() { for (let i = 0; i < 2; i++) { note(440, i * 0.95, 0.52, 0.10, 'triangle', 2.0); note(880, i * 0.95 + 0.48, 0.52, 0.10, 'triangle', 0.5); note(442, i * 0.95, 0.52, 0.03, 'sawtooth', 2.0); note(884, i * 0.95 + 0.48, 0.52, 0.03, 'sawtooth', 0.5); } note(175, 1.95, 0.42, 0.14, 'sawtooth'); note(220, 1.95, 0.42, 0.10, 'sawtooth'); },
-  yelp() { for (let i = 0; i < 6; i++) { note(i % 2 ? 660 : 880, i * 0.24, 0.23, 0.11, 'triangle'); note(i % 2 ? 660 : 880, i * 0.24, 0.23, 0.022, 'square'); } },
+  siren() { short('siren', 3.2); }, yelp() { short('yelp', 2.2); }, whoop() { short('whoop', 1.8); },
+  winch() { for (let i = 0; i < 8; i++) { note(150 + i * 9, i * 0.075, 0.06, 0.13, 'square', 1.1); rush(i * 0.075, 0.035, 0.16, 2200, 1200, 3); } note(120, 0, 0.62, 0.10, 'sawtooth', 1.5); rush(0.66, 0.06, 0.5, 2600, 1400, 3); note(1180, 0.66, 0.42, 0.10, 'triangle', 0.98); note(1770, 0.66, 0.26, 0.05, 'triangle', 0.98); },
   vroom() { let at = 0; for (const [f, d] of [[130, 0.42], [165, 0.42], [196, 0.75]]) { note(f, at, d, 0.13, 'sawtooth', 1.9); note(f * 2, at, d, 0.05, 'square', 1.9); rush(at, d, 0.08, 700, 2200, 1); at += d; } },
   rev() { for (const [at, d] of [[0, 0.32], [0.36, 0.32], [0.72, 0.62]]) { note(84, at, d, 0.24, 'sawtooth', 1.7); note(168, at, d, 0.07, 'square', 1.7); } },
   roar() { for (let i = 0; i < 12; i++) note(58 + 22 * Math.sin(i * 0.5), i * 0.085, 0.10, 0.28, 'sawtooth', i % 2 ? 0.8 : 1.2); rush(0, 1.0, 0.24, 240, 800, 0.8); note(110, 0.95, 0.5, 0.16, 'sawtooth', 0.6); },
@@ -169,5 +180,7 @@ const VOICES = {
   grumble() { for (let i = 0; i < 13; i++) note(96 + 26 * Math.sin(i * 0.55), i * 0.075, 0.085, 0.24, 'sawtooth', i % 2 ? 0.8 : 1.15); note(210, 0.2, 0.7, 0.10, 'triangle', 0.55); },
   rumble() { moo(); },
 };
+export const isSiren = (kind) => kind in SIRENS;
+export const clonk = () => { note(620, 0, 0.30, 0.16, 'triangle', 0.97); note(1130, 0, 0.20, 0.09, 'triangle', 0.97); note(150, 0, 0.12, 0.30, 'sine', 0.6); }; // the crane's hook touches the ground
 export const voice = (kind) => (VOICES[kind] || VOICES.toot)();
 export const shutter = () => { for (let i = 0; i < 9; i++) { rush(i * 0.055, 0.05, 0.20, 1500 + i * 130, 700, 2.2); note(150 + i * 14, i * 0.055, 0.04, 0.09, 'square'); } note(420, 0.52, 0.12, 0.14, 'triangle', 1.5); }; // a garage door rattling up

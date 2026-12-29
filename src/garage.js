@@ -5,7 +5,7 @@ import { carOf } from './cars.js';
 import { hit, fleece } from './toys.js';
 import { makeCoat, coated } from './coat.js';
 
-const { sin, cos, max, min, abs, exp, floor, PI } = Math, ease = (r, dt) => 1 - exp(-r * dt), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const { sin, cos, max, min, abs, exp, floor, atan2, PI } = Math, ease = (r, dt) => 1 - exp(-r * dt), mix = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const nameOf = (id) => 'car' + id[0].toUpperCase() + id.slice(1);
 
 function saw(m, at, side) { // the part of a model in front of (-1) or behind (1) a line across it
@@ -27,14 +27,14 @@ export function makeGarage({ kit, M, ute, scene, fetchFile }) {
 
   function build(id, dark) {
     const c = carOf(id), own = nameOf(id), root = group(ute); root.visible = false; const halves = (c.cut === undefined ? [0] : [0, 1]).map(() => { const g = group(root); return { g, shell: group(g) }; }), last = halves[halves.length - 1], at = (z) => (c.cut === undefined || z < c.cut ? halves[0] : last);
-    const body = c.walks || c.float !== undefined ? group(halves[0].shell) : halves[0].shell, front = M[own].pos.reduce((m, v, i) => (i % 3 === 2 ? max(m, -v) : m), 0), back = M[own].pos.reduce((m, v, i) => (i % 3 === 2 ? max(m, v) : m), 0), coat = makeCoat({ front, back, low: c.walks ? 1.1 : 0.55, high: c.walks ? 1 : 1.3 }), skin = coat.mat(SKIN), 
-      dab = (name, to, at, swap, names = c.coat) => { const g = kit.get(name, swap), m = new THREE.Mesh(coated(g, names), coat.mat(FINE, at)); m.frustumCulled = false; to.add(m); return m; }, /* a piece that can be painted. at: where its own middle is */
-      whole = new THREE.Mesh(coated(kit.get(own), c.coat), skin), wheels = (c.wheels || []).map(([x, z, r, fat, model, steers, rim]) => { const h = at(z), hub = group(h.g, [x, r, z]), w = c.rims ? dab(model, hub, [x, r, z], { hub: c.rims }, [c.rims]) : add(model, hub, fine), k = r / (model === 'wheel' ? 0.52 : 0.5); w.scale.set(k * fat, k, k); return { hub, w, x, y: r, z, r, up: 0, steers }; });
+    const body = c.walks || c.float !== undefined ? group(halves[0].shell) : halves[0].shell, front = M[own].pos.reduce((m, v, i) => (i % 3 === 2 ? max(m, -v) : m), 0), back = M[own].pos.reduce((m, v, i) => (i % 3 === 2 ? max(m, v) : m), 0), coat = makeCoat({ front, back, low: c.walks ? 1.1 : 0.55, high: c.walks ? 1 : 1.3, rows: c.rows, trim: c.trim }), skin = coat.mat(SKIN, undefined, 1, c.climb && c.climb['']), 
+      dab = (name, to, at, swap, names = c.coat) => { const g = kit.get(name, swap), m = new THREE.Mesh(coated(g, names), coat.mat(FINE, at, 1, c.climb && c.climb[name.slice(own.length)])); m.frustumCulled = false; to.add(m); return m; }, /* a piece that can be painted. at: where its own middle is */
+      whole = new THREE.Mesh(coated(kit.get(own), c.coat, c.trim), skin), wheels = (c.wheels || []).map(([x, z, r, fat, model, steers, rim]) => { const h = at(z), hub = group(h.g, [x, r, z]), w = c.rims ? dab(model, hub, [x, r, z], { hub: c.rims }, [c.rims]) : add(model, hub, fine), k = r / (model === 'wheel' ? 0.52 : 0.5); w.scale.set(k * fat, k, k); return { hub, w, x, y: r, z, r, up: 0, steers }; });
     whole.frustumCulled = false; body.add(whole); let split = null; const car = {
       id, c, coat, root, halves, wheels, body, mate: c.mate, driver: c.driver, mateIn: c.walks || c.float !== undefined ? body : at(c.mate[2]).shell, driverIn: c.walks || c.float !== undefined ? body : at(c.driver[2]).shell, shadow: dark, move: () => false, fleece: null, head: null, perch: null, front: 0, back: 0,
       seatFor: (on, z) => (on === 'head' ? car.head : c.walks || c.float !== undefined ? body : at(z).shell), surface: (on) => M[on === 'head' ? own + 'Head' : own],
       part(on) { // sawn in two, or whole again
-        if (c.cut === undefined || on === !whole.visible) return; whole.visible = !on; if (on && !split) split = [-1, 1].map((s, i) => { const h = halves[i].shell, m = new THREE.Mesh(coated(saw(M[own], c.cut, s), c.coat), skin), end = dab(own + 'Cut', h); m.frustumCulled = false; h.add(m); end.position.z = c.cut + s * 0.059; return [m, end]; });
+        if (c.cut === undefined || on === !whole.visible) return; whole.visible = !on; if (on && !split) split = [-1, 1].map((s, i) => { const h = halves[i].shell, m = new THREE.Mesh(coated(saw(M[own], c.cut, s), c.coat, c.trim), skin), end = dab(own + 'Cut', h); m.frustumCulled = false; h.add(m); end.position.z = c.cut + s * 0.059; return [m, end]; });
         if (split) for (const l of split) for (const m of l) m.visible = on;
       },
     };
@@ -66,8 +66,9 @@ const walker = ({ hip, front, wide, back, neck, tail, beat, stride = 0.5, brisk 
     swish.rotation.set(-0.35 * run - 0.10 * sin(t * 2.3) - 1.3 * kick, 0, 0.42 * sin(t * 3.1) * (0.5 + 0.5 * sin(t * 0.9))); return !!rate && !air && floor(phase * 2) !== was;
   };
 };
-// a blue lamp and a red one, taking turns to swell and glow
-const lamps = ({ own, add, fine, car, group }, [x, y, z]) => { const two = [-0.44, 0.44].map((q, i) => { const g = group(car.halves[z < car.c.cut ? 0 : 1].shell, [x + q, y, z]); add(own + 'Lamp', g, fine, i ? undefined : { lampBlue: [236, 52, 40] }); return g; }); let beat = 0; return (dt, t, s) => { beat += dt * (s.fun > 0 || s.party ? 2.6 : 1.3); two.forEach((g, i) => { const k = max(0, sin((beat + i * 0.5) * 2 * PI)); g.scale.set(1 + 0.22 * k, 0.86 + 0.42 * k, 1 + 0.22 * k); }); return false; }; };
+// a blue lamp and a red one. With the siren on they take turns to flash
+const lamps = ({ own, add, car, group }, [x, y, z]) => { const two = [-0.44, 0.44].map((q, i) => { const g = group(car.halves[z < car.c.cut ? 0 : 1].shell, [x + q, y, z]), lit = clay({ lump: 0.4, freq: 0.7, round: true }); add(own + 'Lamp', g, lit, i ? undefined : { lampBlue: [236, 52, 40] }); return { g, lit }; }); let beat = 0, on = 0; return (dt, t, s) => { on += ((s.siren || s.party ? 1 : 0) - on) * ease(6, dt); beat += dt * (1.1 + 0.7 * on); two.forEach(({ g, lit }, i) => { const a = sin((beat + i * 0.5) * 2 * PI), k = max(0, a) * (0.45 + 0.55 * on); g.scale.set(1 + 0.26 * k, 0.86 + 0.50 * k, 1 + 0.26 * k); lit.uniforms.uGlow.value = on * smooth(a * 2.4 + 0.2) * 0.85; }); return false; }; };
+const LIFT = [-0.42, 2.02, 1.72], RAM = [-0.42, 1.28, 1.02], REACH = [[0.13, 2.05, 0.62], [0.36, 1.50, 2.35], [0.72, 1.25, 4.30]]; // the crane: how far its arm tips up, how far it slides out, and how high the hook is
 const DIG = [0.46, 1.46, -0.72], ELBOW = [0, 1.78, -1.62], WRIST = [0, -1.42, 0], POSES = [[0.62, 0.02, 0.02], [-0.10, 0.36, 0.30], [-0.34, 1.72, 1.70]], POSE = (v) => { const l = clamp(v, -1, 1), i = l < 0 ? 0 : 1, k = l < 0 ? l + 1 : l; return POSES[i].map((x, n) => mix(x, POSES[i + 1][n], k)); }; // how the arm bends when the bucket is on the ground, halfway, and up in the air
 const MOVES = {
   cow: walker({ hip: 1.16, front: -0.66, wide: 0.38, back: 0.98, neck: [0, 1.66, -0.86], tail: [0, 1.80, 1.36], beat: [0, 0.5, 0.55, 0.05] }),
@@ -78,7 +79,18 @@ const MOVES = {
     const at = group(car.halves[1].shell, [0, 3.66, 1.0]), star = add(own + 'Spark', at); return (dt, t, s) => { const n = floor(t * 11), k = sin(n * 12.9898) * 43758.5453, r = k - floor(k), on = s.fun > 0 || (s.speed > 1 && r < 0.42 + 0.5 * min(1, s.slide || 0)); at.visible = on; if (on) { at.rotation.set(r * 7, r * 40, 0); at.scale.setScalar(0.55 + 0.75 * r + (s.fun > 0 ? 0.5 : 0)); star.position.y = 0.03; } return false; };
   },
   fire(o) { const flash = lamps(o, [0, 2.50, -1.94]), up = o.group(o.car.halves[1].shell, [0.52, 2.44, 2.62]); o.add(o.own + 'Ladder', up); let k = 0; return (dt, t, s) => { flash(dt, t, s); k += ((s.fun > 0 ? 1 : s.party ? 0.55 + 0.35 * sin(t * 2.4) : 0) - k) * ease(4.5, dt); up.rotation.x = (0.95 * k + 0.004 * sin(t * 17) * min(1, s.speed / 9)) * (1 - s.dive); return false; }; }, // the ladder goes up when it shows off
-  ambo: (o) => lamps(o, [0, 2.59, -0.62]),
+  ambo: (o) => lamps(o, [0, 2.59, -0.62]), police: (o) => lamps(o, [0, 2.06, -0.06]),
+  crane({ own, add, group, car }) { // lift says how high the hook goes. The arm tips up and slides out, and the hook swings on its rope. When it shows off, it lets the hook right down and winds it up again
+    const shell = car.halves[1].shell, arm = group(shell, LIFT), tip = group(arm), end = group(shell), hang = group(end), hook = group(hang), rope = group(hang), tube = group(shell, RAM), ram = group(shell, RAM); arm.rotation.order = 'YXZ'; hang.rotation.order = 'ZXY'; add(own + 'Boom', arm); add(own + 'Tip', tip); add(own + 'Hook', hook); add(own + 'Rope', rope); add(own + 'Tube', tube); add(own + 'Ram', ram); car.arm = arm; car.bucket = hook;
+    let lift = 0, yaw = 0, a = 0.3, out = 1, low = 2.2, sx = 0, sz = 0, vx = 0, vz = 0, was = 0, went = 0; const to = new THREE.Vector3(), v = new THREE.Vector3();
+    return (dt, t, s) => {
+      const p = s.fun > 0 ? 1 - s.fun / 1.6 : 0, down = p ? smooth(p / 0.28) * (1 - smooth((p - 0.52) / 0.46)) : 0, want = s.party && !p ? 0.45 + 0.45 * sin(t * 5) : s.lift || 0; lift += (want - lift) * ease(4.5, dt); const l = clamp(lift, -1, 1), i = l < 0 ? 0 : 1, k = l < 0 ? l + 1 : l, [A, E, H] = REACH[i].map((q, n) => mix(q, REACH[i + 1][n], k)), tuck = s.dive;
+      a += (mix(mix(A, 0.16, down), 0.05, tuck) + 0.008 * sin(t * 1.4) - a) * ease(7, dt); out += (mix(low < 1.85 || down > 0 ? 2.05 : E, 0.35, tuck) - out) * ease(8, dt); low += (max(mix(mix(H, 0.80, down), 2.1, tuck), 2.05 * (1 - smooth((out - 1.55) / 0.35))) - low) * ease(9, dt); /* it reaches out past the bumper before the hook comes down */ const side = clamp(-0.40 * (s.swing || 0) - 0.10 * s.steer, clamp(-(a - 0.16) * 1.8, -0.4, 0), 0.4); yaw += (side * (1 - tuck) - yaw) * ease(4, dt); /* it can only swing over the cab once it's up high */
+      arm.rotation.set(a, yaw, 0); tip.position.z = -2.4 - out; to.set(0, -0.02, -2.56 - out).applyEuler(arm.rotation).add(arm.position); end.position.copy(to); const long = max(0.30, to.y - 0.16 - low);
+      const push = clamp((s.steer - was) / max(dt, 0.004), -6, 6), slow = clamp((s.speed - went) / max(dt, 0.004), -14, 14); was = s.steer; went = s.speed; vz += (-(9 / (0.7 + long)) * sz - 1.1 * vz + 0.30 * push + 0.5 * sin(t * 1.9)) * dt; vx += (-(9 / (0.7 + long)) * sx - 1.1 * vx + 0.10 * slow + 0.3 * sin(t * 1.3)) * dt; sz = clamp(sz + vz * dt, -0.45, 0.45) * (1 - 0.8 * tuck); sx = clamp(sx + vx * dt, low < 2 ? -0.03 : -0.35, 0.30) * (1 - 0.8 * tuck);
+      hang.rotation.set(sx, 0, sz); rope.scale.y = long; hook.position.y = -long; v.set(0, -0.16, -1.15).applyEuler(arm.rotation).add(arm.position).sub(tube.position); const n = v.length(); for (const g of [tube, ram]) g.rotation.set(Math.asin(clamp(v.y / n, -1, 1)), atan2(-v.x, -v.z), 0, 'YXZ'); ram.scale.z = n; return false;
+    };
+  },
   hover({ own, add, group, body }) { // two big fans blow it along
     const fans = [-0.60, 0.60].map((x) => { const g = group(body, [x, 1.52, 2.0]); add(own + 'Fan', g); return g; }); let a = 0; return (dt, t, s) => { a += dt * (9 + s.speed * 1.6 + (s.fun > 0 ? 14 : 0)); fans.forEach((f, i) => { f.rotation.z = i ? a : -a; }); return false; };
   },
