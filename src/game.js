@@ -11,9 +11,9 @@ import { makeStream, TIDE } from './stream.js';
 import { buildFarm, COUNTERS, GATE, SHED, RIDES, BIG, BOUNCE } from './farm.js';
 import { buildLevel, rivers, stalls, DINOS, STALLS, END } from './level.js';
 import { makeRobot, KEY_AT, KEY_SIZE } from './robot.js';
-import { carOf, CARS } from './cars.js';
+import { carOf, CARS, HELMETS } from './cars.js';
 import { makeGarage } from './garage.js';
-import { makeKit, makePerson, splitUte, utePaint, hatOf, hatLike, HATS, HAT_MODELS, PAINTS, TOYS, JAR, FILL } from './people.js';
+import { makeKit, makePerson, splitUte, utePaint, rgb, hatOf, hatLike, HATS, HAT_MODELS, PAINTS, TOYS, JAR, FILL } from './people.js';
 import { makeRide, SEATS } from './ride.js';
 import { makeBaby } from './baby.js';
 import { makeToys, fleece } from './toys.js';
@@ -98,16 +98,22 @@ async function start() {
   let flatten = () => {}; // (the robot has to be a ute again first)
   const blanket = (id) => { const c = (PAINTS.find((p) => p.id === id) || PAINTS[0]).c; ride.colour([1, 3, 5].map((i) => parseInt((id === 'rainbow' ? '#f07db0' : c).slice(i, i + 2), 16))); };
   const recolour = (id = paintOf(car.id)) => { car.coat.set(id); if (id === OWN) id = saved.ute; paint.set(id); blanket(id === ride.coat.id ? id === 'yellow' ? 'red' : 'yellow' : id); }; // the robot matches whatever it was a moment ago, and the dinosaur's blanket always shows up
+  const RACE = HELMETS.map((_, i) => 'raceHelmet' + i);
   const mount = (to) => { // out of one and into another
     const c0 = to.c; flatten(); if (car.fleece) car.fleece.visible = false; car = to; G.car = to.id; G.whole = to.c.cut === undefined; G.reach = [to.front + 0.6, to.back + 0.4]; G.body = [to.front + (c0.walks && to !== DINO ? 1 : c0.nose || 0), to.back, to.wide || 1.25]; G.perch = to.perch; toys.fit(to); riding = to !== THEUTE; const c = to.c, dark = to.dim ?? c.dim; halves.forEach((h) => { h.g.visible = !riding; }); ride.root.visible = to === DINO; for (const k in garage.made) garage.made[k].root.visible = garage.made[k] === to; if (to.shadow) garage.dress(to);
-    recolour(); seat = to.mate; to.mateIn.add(mate); to.driverIn.add(driver.root); mate.position.set(...seat); driver.root.position.set(...to.driver); driver.root.scale.setScalar(to.small ?? c.small); dim.uniforms.uTint.value.set(...(dark ? DIM : [1, 1, 1])); driver.open = !dark; driver.astride(c.legs ? c.legs : null); if (driver.look) driver.wear(driver.look);
+    recolour(); seat = to.mate; to.mateIn.add(mate); to.driverIn.add(driver.root); mate.position.set(...seat); driver.root.position.set(...to.driver); driver.root.scale.setScalar(to.small ?? c.small); dim.uniforms.uTint.value.set(...(dark ? DIM : [1, 1, 1])); driver.open = !dark; driver.astride(c.legs ? c.legs : null); if (driver.look) heads();
   };
+  function heads() { // what they have on their heads: their own hats, or race helmets in the racing car
+    const { helmets } = car.c, [a, b] = (helmets || []).map((q) => kit.get('carRacerHelmet', Object.fromEntries(Object.entries(q).map(([k, h]) => [k, rgb(h)])))); geo.mine = a || hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); driver.wear(driver.look);
+    if (a) RACE.forEach((n, i) => { geo[n] = geo[n + 'Far'] ||= kit.get('carRacerHelmet', { helmet1: rgb(HELMETS[i][0]), helmet2: rgb(HELMETS[i][1]) }); });
+    if (a) { buddy.setHat(a, 'all'); driver.setHat(b, 'all'); } if (!G.lost && (!G.hat || G.hat === 'mine' || RACE.includes(G.hat) === !a)) G.hat = geo.mine ? 'mine' : null; shownHat = undefined;
+  }
   const gateAt = () => (G.place === 3 ? GATE : HELLO); // where the welcome sign is
   const G = { stage: 'go', run: 20, hat: null, lost: false, y: 0, vy: 0, gap: 0, shock: 0, slowT: 0, slowV: 0, peek: 0, dodge: 1, wet: false, plan: { hat: 0, cut: 1 }, tally: {}, toys: [], mode: 'title', s: 20, o: 0, vo: 0, skid: 0, drift: 0, place: 0, nose: 0, tilt: 0, speed: 8, wheel: 0, steer: 0, yaw: 0, lean: 0, count: 0, grab: 0, party: 0, view: 0, time: 0, camYaw: roadSlope(20), puffT: 0, face: 0.5,
     fly: null, f: 1, turn: 0, spin: 0, look: 0, from0: 0, swing: 1, tapped: -9, whirl: 0, quake: 0, high: 0, brace: false, five: 0, bump: 0, asked: 0, roam: 0, slew: 0, bang: 0, bangWay: 1, squeal: 0, facing: 0, siren: 0, sky: null, left: 1, alt: 0, zoom: 1, roll: 1 }; // bang: how much longer the dodgem spins for. slew: how fast its tail is swinging. siren: how much longer it's on for. f: which way they're driving; -1 is back for the coins they missed. turn: how much of the turn is left. spin and look: how far round the ute and the camera have come
   mount(THEUTE);
-  const polish = (on) => { on = on && !!closeUp; if (on === fine) return; fine = on; for (const k of HAT_MODELS) geo[k] = mateKit.get(k); geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); shownHat = undefined; }; // at the hat stall
-  const dress = () => { geo.mine = hatOf(mateKit, saved.looks[0]); buddy.wear(saved.looks[0]); driver.wear(saved.looks[1]); driver.arms.forEach((a, i) => { const s = i ? 1 : -1; a.quaternion.setFromUnitVectors(V(0, -1, 0), V(-s * 0.06, -0.16, -1).normalize()); }); recolour(); toys.show(worn()); shownHat = undefined; };
+  const polish = (on) => { on = on && !!closeUp; if (on === fine) return; fine = on; for (const k of HAT_MODELS) geo[k] = mateKit.get(k); heads(); }; // at the hat stall
+  const dress = () => { driver.look = saved.looks[1]; heads(); driver.arms.forEach((a, i) => { const s = i ? 1 : -1; a.quaternion.setFromUnitVectors(V(0, -1, 0), V(-s * 0.06, -0.16, -1).normalize()); }); recolour(); toys.show(worn()); };
   dress();
   const uteShade = (() => {
     const g = new THREE.PlaneGeometry(SHADOWS.ute * 2, SHADOWS.ute * 2, 5, 5); g.rotateX(-PI / 2);
@@ -198,7 +204,7 @@ async function start() {
 
   // things the level can ask for
   const act = {
-    pole: (v) => car.tow.getWorldPosition(v), wash(x, z, yaw, k) { const { ring } = stream; if (!ring) return; ring.visible = k > 0.03; ring.position.set(x, TIDE - 0.02, z); ring.rotation.y = yaw; ring.scale.set(0.8 + 0.2 * k, k * (1 + 0.1 * sin(G.time * 8)), 0.4 + 0.6 * k); }, // the speedboat's rope, and the ripples round the doughnut
+    pole: (v) => car.tow.getWorldPosition(v), wash(x, z, yaw, k) { const { ring } = stream; if (!ring) return; if (!(k > 0.03)) { ring.visible = false; ring.forget(); return; } ring.visible = true; ring.position.set(x, TIDE - 0.02, z); ring.scale.y = k * (1 + 0.1 * sin(G.time * 8)); ring.lay(x, G.run - G.s - z, yaw, 0.8 + 0.2 * k, 0.4 + 0.6 * k); }, // the speedboat's rope, and the ripples round the doughnut
     under(run, x) { const s = G.s + run - G.run; return G.river ? stream.floor(x - roadX(G.s + END - G.run), run - END) : land.under.at(s, x - roadX(s)); }, // how high the road's clay is there
     travel() { choose(() => go(G.mode, true), true); }, // asked again and again until the curtain is free
     mateHead(v, exact) { head.updateWorldMatrix(true, false); v.set(0, exact ? 0 : 0.3, 0).applyMatrix4(head.matrixWorld); },
@@ -208,6 +214,7 @@ async function start() {
     slow(v, t) { G.slowV = v; G.slowT = t; }, shove(o, v) { G.o += o; G.vo = clamp(G.vo + v, -11, 11); }, // pushed sideways by the other dodgem
     knock(v, k) { const room = max(0, level.edge(Math.sign(v)) - abs(G.o) * (G.o * v > 0 ? 1 : -1)); G.vo = clamp(v, -room * 3, room * 3); G.speed *= k; }, spinOut(way) { G.bang = 1.25; G.bangWay = way; G.shock = 0.9; act.slow(max(6.5, G.speed * 0.75), 0.4); }, hop(v) { G.vy = v; G.y = max(G.y, 0.01); },
     party(t) { G.party = t; }, count(k) { G.tally[k] = (G.tally[k] || 0) + 1; },
+    stock: () => (car.c.helmets ? RACE : HAT_MODELS), // what the hat stall has for them
     price(n) { $('price').style.display = n ? '' : 'none'; putNumber($('cost'), n); },
     spill() { // a few coins fly out and land up ahead, ready to be picked up again
       const n = min(5, G.count); if (!n) { sound.oops(); return; } let k = 0; act.mateHead(p3);
@@ -319,7 +326,7 @@ async function start() {
     e.style.backgroundPosition = spot(i); e.dataset.of = k; e.classList.remove('snapped'); if (p === OWN || (id === 'ute' && p === 'teal')) return; const it = quick(id); if (shots.has(k)) return show(shots.get(k)); if (it.id !== id) return;
     photograph(it, [p], -0.86).then( /* facing the same way as the others in the garage */([c]) => { shots.set(k, c); if (e.dataset.of === k) show(c); }, () => {});
   }
-  const door = (up) => { yard.on = up; document.body.classList.toggle('garage', up); if (document.activeElement) document.activeElement.blur(); if (up) { hush(); parked(); if (!yard.all) yard.all = CARS.reduce((p, c, i) => p.then(() => bring(c.id)).then(() => { portrait(stalled[i].firstChild, c.id); }).catch(() => {}), Promise.resolve()); else CARS.forEach((c, i) => { if (quick(c.id).id === c.id) portrait(stalled[i].firstChild, c.id); }); } };
+  const door = (up) => { yard.on = up; document.body.classList.toggle('garage', up); if (document.activeElement) document.activeElement.blur(); if (up) { hush(); parked(); if (!yard.all) yard.all = CARS.reduce((p, c) => p.then(() => bring(c.id)).catch(() => {}), Promise.resolve()); } }; // everything in the garage is shown in its own colours. Whatever colour they last painted it is waiting on the next screen
   async function pickCar(id, tile) {
     if (busy || yard.wait) return; yard.wait = true; sound.wake(); sound.click(); sound.voice(carOf(id).voice); tile.classList.remove('picked'); void tile.offsetWidth; tile.classList.add('picked'); stalled.forEach((b) => b.classList.toggle('on', b === tile));
     try { await Promise.all([bring(id), new Promise((ok) => { setTimeout(ok, 750); })]); saved.car = id; keep(); choose(() => { door(false); go('title'); yard.fresh = true; builder.open(2); }, true); } catch (e) { sound.thud(); parked(); } yard.wait = false; // couldn't fetch it: stay here
@@ -546,7 +553,7 @@ async function start() {
   const duck = (run) => max(...[[gateAt(), 3], ...(G.place === 3 ? [[SHED, 10]] : [])].map(([at, half]) => 1 - smooth((abs(run - at) - half) / 5))); // the camera goes under signs, and through the shed
   // The speedboat's wake, and the spray it throws up. It's all little lumps of clay
   const wash = (dt, t, x, z, turned, jump, fly, playing) => {
-    const { wake } = stream, on = !jump && !(fly && fly.on) && G.y < 0.5, k = on ? smooth((G.speed - 0.6) / 7) : 0; wash.k = (wash.k || 0) + (k - (wash.k || 0)) * ease(on ? 5 : 14, dt); wake.visible = wash.k > 0.03; wake.position.set(x, TIDE - 0.02, z); wake.rotation.y = turned; const w = wash.k; wake.scale.set(0.7 + 0.3 * w, w * (1 + 0.10 * sin(t * 9)), (0.25 + 0.75 * w) * (1 + 0.03 * sin(t * 7)));
+    const { wake } = stream, on = !jump && !(fly && fly.on) && G.y < 0.5, k = on ? smooth((G.speed - 0.6) / 7) * (G.whirl > 0 ? 0.35 : 1) : 0; wash.k = (wash.k || 0) + (k - (wash.k || 0)) * ease(on ? 5 : 14, dt); wake.visible = wash.k > 0.03; wake.position.set(x, TIDE - 0.02, z); const w = wash.k; wake.scale.y = w * (1 + 0.10 * sin(t * 9)); wake.tail.lay(x, G.run - G.s - z, G.spin - G.yaw - G.drift, 0.7 + 0.3 * w, (0.25 + 0.75 * w) * (1 + 0.03 * sin(t * 7)));
     if (!on || G.speed < 2 || (G.sprayT = (G.sprayT || 0) - dt) > 0) return; G.sprayT = 0.22 / G.speed; G.side = !G.side; const sd = G.side ? 1 : -1, c = cos(turned), n = sin(turned), far = random() < 0.4, lx = sd * (far ? 0.35 : 1.15), lz = far ? 3.1 : -0.9 + random() * 1.4; act.drops(at.set(x + lx * c + lz * n, TIDE + 0.12, z - lx * n + lz * c), 1, 1.5 + 0.5 * abs(G.vo) * 0.3 + (far ? 0.5 : 0), !playing);
   };
 
@@ -614,7 +621,7 @@ async function start() {
     if (G.mode === 'title') ang = sin(t * 0.7) * 0.5;
     if (level.lookAtStall) { ang = 1.25; up = 0.15; reach = 0; } else if (G.stage === 'chest' || G.stage === 'open' || G.stage === 'end') { ang = 0; reach = 0; }
     if (G.party > 0) { ang = G.party > 0.5 ? PI - 0.35 : 0; }
-    polish(G.stage === 'shop'); if (G.hat !== shownHat) { shownHat = G.hat; buddy.setHat(G.hat ? geo[G.hat] : null, G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).over : hatLike(G.hat).over, G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).m : G.hat); }
+    polish(G.stage === 'shop'); if (G.hat !== shownHat) { shownHat = G.hat; buddy.setHat(G.hat ? geo[G.hat] : null, car.c.helmets ? 'all' : G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).over : hatLike(G.hat).over, G.hat === 'mine' ? (HATS[saved.looks[0].hat] || {}).m : G.hat); }
     buddy.sway(t, G.speed * 0.5); driver.head.rotation.y = clamp(-G.steer * 0.7, -0.4, 0.4);
     G.face += (ang - G.face) * ease(G.party ? 7 : 8, dt);
     chest.rotation.y = -G.face; head.rotation.set(-up * 0.6, 0, 0.05 * sin(t * 3)); buddy.legs.rotation.y = -G.face * 0.75;
@@ -705,8 +712,8 @@ async function start() {
     const v = G.view, big = max(car.c.tall || 0, 1.25 * smooth(B.k)), jumbo = car.c.sky ? 1 - v : 0, orbit = mix(PI + 0.86 - 0.36 * jumbo + (G.place === 2 ? 0 : 0.1 * sin(t * 0.25)), 0, v), dist = mix(10.4 + 2.6 * big + 11.5 * jumbo, 9.3 + 2.4 * big + 1.1 * max(0, car.back - 2.95), v) + sin(v * PI) * 2.5, up2 = mix(2.3 + 0.5 * big + 3.2 * jumbo, 4.7 + 2.1 * big, v), follow = mix(1, FOLLOW, v);
     const past = (G.run - BIG.at) * G.f, tummy = playing && G.place === 3 && fork.lane === 1 ? smooth((past + 14) / 10) * smooth((32 - past) / 9) : 0; // duck: under the very big sheep
     const ax = roadX(G.s) + follow * G.o * W, A2 = G.camYaw - G.look, ca = A2 + orbit; // stand here...
-    G.tug = (G.tug || 0) + ((['chest', 'open', 'end', 'leap', 'gone'].includes(G.stage) && playing ? 0.35 : 1) - (G.tug || 0)) * ease(1.6, dt); /* nobody's on a rope behind them at the treasure */ const dist2 = dist + (afloat ? G.river.back * mix(0.35, G.tug, v) : 0) + 1.5 * max(jets.k, 0.7 * smooth((G.speed - 15) / 9)) * v; camera.position.set(ax - sin(ca) * dist2, up2 + 0.8 * sin(G.look) ** 2 - (afloat ? (3.1 * duck(G.run - dist2 * cos(A2) * v) - G.river.up * G.tug) * v : level.low() * mix(0.7, 2.0, car.c.tall || 0)) - tummy * 2.1 * big, z + cos(ca) * dist2);
-    const fwd = mix(0, afloat ? 5.4 : 7, v); look.set(ax + sin(A2) * fwd, mix(0.1 + 1.1 * big + 1.5 * jumbo, 1.15 + 0.3 * big, v), z - cos(A2) * fwd);
+    G.tug = (G.tug || 0) + ((['chest', 'open', 'end', 'leap', 'gone'].includes(G.stage) && playing ? 0.22 : 1) - (G.tug || 0)) * ease(1.6, dt); /* nobody's on a rope behind them at the treasure */ const dist2 = dist + (afloat ? G.river.back * mix(0.22, G.tug, v) * (1 - sin(G.look) ** 2) /* (closer in as they turn round, or it would go through the trees) */ : 0) + 1.5 * max(jets.k, 0.7 * smooth((G.speed - 15) / 9)) * v; camera.position.set(ax - sin(ca) * dist2, up2 + 0.8 * sin(G.look) ** 2 - (afloat ? ((2.2 + G.river.up) * duck(G.run - dist2 * cos(A2) * v) - G.river.up * G.tug) * v : level.low() * mix(0.7, 2.0, car.c.tall || 0)) - tummy * 2.1 * big, z + cos(ca) * dist2);
+    const fwd = mix(0, afloat ? 4.4 : 7, v); look.set(ax + sin(A2) * fwd, mix(0.1 + 1.1 * big + 1.5 * jumbo, 1.15 + 0.3 * big, v), z - cos(A2) * fwd);
     if (sky) { // it starts just behind the passenger's head, and zooms up and out until the whole jumbo fits in
       const q = smooth(G.zoom), a = A2, off = mix(1.5, sky.back + 7 * max(jets.k, 0), q), n = mix(16, 24, q), side = mix(roadX(G.s) + G.o * W, ax, q); camera.position.set(side - sin(a) * off, G.alt + mix(13.5, sky.up, q) + 7 * sin(q * PI) + 2 * sin(G.look) ** 2, z + cos(a) * off); look.set(side + sin(a) * n, G.alt + mix(7, -2.5, q), z - cos(a) * n);
     } camera.lookAt(look);

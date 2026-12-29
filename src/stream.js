@@ -6,7 +6,7 @@ import { CHUNK, RIVER, SHOP, LOOP, hex, roadX, roadSlope, rng, roll, riverFoam }
 import { COUNTERS } from './farm.js';
 import { fork, gap, hill, mid } from './hills.js';
 
-const { sin, cos, abs, min, max, hypot, atan, PI, sign } = Math, clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const { sin, cos, abs, min, max, hypot, atan, floor, PI, sign } = Math, clamp = (v, a, b) => max(a, min(b, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 export const TIDE = 0.22, ISLE = 0.62, SHORE = 8; // how high the water is, how high the treasure island is, and how far the banks are from the middle
 const LAND = ['#ff9d5c', '#8cc04c', '#4d8a5c', '#83b84a'].map(hex), MUD = ['#b9683f', '#93643c', '#7a5a4c', '#96693f'].map(hex), BEACH = hex('#f7d28c'), WET = hex('#d9a45e');
 const BANK = [[-0.9, -0.12], [-0.35, 0.10], [0.1, 0.30], [0.5, 0.45], [0.95, 0.50], [1.5, 0.40], [2.2, 0.16], [2.9, -0.05]]; // across a bank, from under the water to the land: [how far from the water's edge, how high]
@@ -49,9 +49,34 @@ function stretch(place, c, k, foam) { // one 60 metre stretch of river, twice: f
   fork.on = was; g.visible = false; c.g.add(g); return { g, detail, base };
 }
 
+// A wake that lies where the boat has really been, so it bends when the boat turns. It starts off as a straight shape (x: out to the side, z: how far back). What's alongside the hull turns with the hull, and everything behind the stern is laid along the path that the stern took
+function trail(shape, material, stern, long, shores) { // shores: where the banks are, so that it never comes up on dry land
+  const m = glue(shape), pos0 = m.pos.slice(), nrm0 = m.nrm.slice(), mesh = new THREE.Mesh(geometry(m), material), { position, nrm } = mesh.geometry.attributes, STEP = 0.35, T = 48, D = long / (T - 1), past = [], P = new Float32Array(T * 4), B = new Float32Array(T * 2); mesh.frustumCulled = false; position.usage = nrm.usage = THREE.DynamicDrawUsage;
+  mesh.forget = () => { past.length = 0; };
+  mesh.lay = (x, run, yaw, wide, size) => { // where the boat is, which way it points, how wide the wake is, and how much of its length there is
+    const bx = sin(yaw), bz = cos(yaw), sx = x + bx * stern, sz = -run + bz * stern; if (past.length && hypot(past[0][0] - sx, past[0][1] - sz) > 4) past.length = 0; /* it was picked up and put down somewhere else */
+    if (!past.length || hypot(past[0][0] - sx, past[0][1] - sz) > STEP) { const p = past.length > 60 ? past.pop() : [0, 0]; p[0] = sx; p[1] = sz; past.unshift(p); }
+    let i = 0, at = 0, ax = sx, az = sz, gone = 0; for (let k = 0; k < T; k++) { // walk back along the path, taking even steps
+      const want = k * D; let q = past[i], l = q ? hypot(q[0] - ax, q[1] - az) : 0; while (q && at + l < want) { at += l; ax = q[0]; az = q[1]; q = past[++i]; l = q ? hypot(q[0] - ax, q[1] - az) : 0; }
+      if (q) { const u = l ? (want - at) / l : 0; P[k * 4] = ax + (q[0] - ax) * u; P[k * 4 + 1] = az + (q[1] - az) * u; gone = want; } else { P[k * 4] = k ? 2 * P[k * 4 - 4] - (k > 1 ? P[k * 4 - 8] : sx - bx * D) : sx; P[k * 4 + 1] = k ? 2 * P[k * 4 - 3] - (k > 1 ? P[k * 4 - 7] : sz - bz * D) : sz; }
+    }
+    for (let k = 0; k < T; k++) { const a = max(0, k - 5) * 4, b = min(T - 1, k + 5) * 4, w = smooth(k * D / 3.2); let tx = P[b] - P[a], tz = P[b + 1] - P[a + 1]; const l = hypot(tx, tz) || 1; tx = mix(bx, tx / l, w); tz = mix(bz, tz / l, w); const n = hypot(tx, tz) || 1; P[k * 4 + 2] = tx / n; P[k * 4 + 3] = tz / n; }
+    for (let k = 0; k < T; k += 7) shores(-P[k * 4 + 1], B, k * 2); B[T * 2 - 2] = B[(T - 6) * 2]; B[T * 2 - 1] = B[(T - 6) * 2 + 1]; for (let k = 0; k < T; k++) { const a = k - k % 7, b = min(a + 7, 42), u = (k - a) / 7; B[k * 2] = mix(B[a * 2], B[b * 2], u); B[k * 2 + 1] = mix(B[a * 2 + 1], B[b * 2 + 1], u); }
+    const reach = min(size, max(0.05, gone / long)) / D, out = position.array, turn = nrm.array;
+    for (let v = 0; v < m.n; v++) {
+      const X = pos0[v * 3] * wide, Z = pos0[v * 3 + 2], nx = nrm0[v * 4], nz = nrm0[v * 4 + 2]; let px, pz, tx = bx, tz = bz, j = 0;
+      if (Z <= stern) { px = bx * Z; pz = bz * Z; } else { const e = min(T - 1.001, (Z - stern) * reach), k = floor(e), u = e - k, a = k * 4; j = k * 2; px = mix(P[a], P[a + 4], u) - x; pz = mix(P[a + 1], P[a + 5], u) + run; tx = mix(P[a + 2], P[a + 6], u); tz = mix(P[a + 3], P[a + 7], u); }
+      const wx = px + tz * X, dry = max(0, B[j] - wx - x, wx + x - B[j + 1]); out[v * 3] = wx; out[v * 3 + 1] = pos0[v * 3 + 1] - min(0.9, 0.8 * dry); out[v * 3 + 2] = pz - tx * X; turn[v * 4] = tz * nx + tx * nz; turn[v * 4 + 2] = tz * nz - tx * nx;
+    }
+    position.needsUpdate = nrm.needsUpdate = true;
+  };
+  return mesh;
+}
+
 export function makeStream(scene, lands, { X, Z }) {
   const made = [], isle = new THREE.Group(), wake = new THREE.Group(); let on = false, place = 0, foam2 = null; scene.add(isle, wake); isle.visible = wake.visible = false;
   const paint = lands.map((l, i) => { const still = i === 3 ? { baked: true, stiff: true } : {}, water = clay({ water: true, along: true, lump: 0.55, ...still }); Object.assign(water, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); return { dry: l.ground, water, lap: clay({ foam: true, round: true, lump: 0.6, freq: 0.3, ...(i === 3 ? { baked: true } : {}) }) }; });
+  const shores = (run, out, i) => { const L = fork.lane && place === 3 ? fork.lane : 0, x = X(run); for (const sd of [-1, 1]) { const r = reach(place, run, L, sd), wide = L && sd !== L && gap(run) < r + 0.4; /* still one river there */ out[i + (sd > 0 ? 1 : 0)] = wide ? x + sd * 99 : x + sd * (r - 0.1); } };
   function build(i) { // about a tenth of a second, behind the curtain
     if (made[i]) return false; made[i] = lands[i].chunks.map((c, k) => stretch(i, c, k, paint[i]));
     if (!i) { foam2 = new THREE.Mesh(geometry(riverFoam(SHORE + 0.8)), lands[0].cross.foam.material); foam2.frustumCulled = false; foam2.position.y = TIDE - 0.075; lands[0].cross.foam.parent.add(foam2); }
@@ -60,9 +85,9 @@ export function makeStream(scene, lands, { X, Z }) {
       const m = new THREE.Mesh(geometry({ pos: new Float32Array(P), nrm: new Int8Array(NN), col: new Uint8Array(C), idx: new Uint16Array(I) }), clay({ ground: true, lump: 0.5 })); m.renderOrder = -4.5; m.frustumCulled = false;
       const edge = (q) => { const t = q * 2 * PI; let r = 4.4; for (; r < 6.4 && island(r * sin(t), r * cos(t)) > TIDE - 0.02; r += 0.03); return [(r + 0.03) * sin(t), (r + 0.03) * cos(t)]; }, ring = new THREE.Mesh(geometry(glue([{ m: roll((q) => edge(q % 1), (q, a) => 0.15 * (1 + 0.16 * sin(q * 25) + 0.12 * sin(q * 57 + a)), 56, 5, '#b4def2', '#4a92c4'), y: TIDE - 0.05 }])), clay({ round: true, lump: 0.6, freq: 0.3 })); ring.frustumCulled = false; isle.add(m, ring);
       // the wake: two long rolls that spread out behind the boat, and a churned-up heap at the stern
-      const lump = clay({ round: true, lump: 0.7, freq: 0.4 }), arm = (sd, a, b, out, f) => ({ m: roll((q) => [sd * (a + out * q ** 0.85) + 0.10 * sin(q * 14 + sd), -b + q * 8.4], (q, w) => f * Math.sqrt(max(0, sin(min(1, q * 8) * PI / 2))) * (1 - q) ** 0.6 * (1 + 0.22 * sin(q * 31 + sd) + 0.15 * sin(q * 53 + w * 2)) + 0.004, 38, 6, '#cbe8f7', '#5fabd9'), y: 0 });
-      const w = new THREE.Mesh(geometry(glue([arm(-1, 0.98, 1.9, 2.3, 0.36), arm(1, 0.98, 1.9, 2.3, 0.36), arm(-1, 0.24, -2.5, 0.8, 0.30), arm(1, 0.24, -2.5, 0.8, 0.30)])), lump); w.frustumCulled = false; wake.add(w);
-      const small = new THREE.Mesh(geometry(glue([-1, 1].map((sd) => ({ m: roll((q) => [sd * (1.20 * sin(min(1, q * 2.2) * PI / 2) + 1.0 * q), -1.36 * cos(min(1, q * 2.2) * PI / 2) + 3.4 * max(0, q - 0.3)], (q, w) => 0.27 * (1 - q) ** 0.6 * (1 + 0.20 * sin(q * 23 + sd) + 0.14 * sin(q * 41 + w * 2)) + 0.004, 26, 6, '#cbe8f7', '#5fabd9') })))), lump); small.frustumCulled = false; small.visible = false; scene.add(small); wake.ring = small;
+      const lump = clay({ round: true, lump: 0.7, freq: 0.4 }), arm = (sd, a, b, out, f, l) => ({ m: roll((q) => [sd * (a + out * q ** 0.85) + 0.10 * sin(q * 22 + sd), -b + q * l], (q, w) => f * Math.sqrt(max(0, sin(min(1, q * 11) * PI / 2))) * (1 - q) ** 0.6 * (1 + 0.22 * sin(q * 46 + sd) + 0.15 * sin(q * 79 + w * 2)) + 0.004, 60, 6, '#cbe8f7', '#5fabd9'), y: 0 });
+      wake.tail = trail([arm(-1, 0.98, 1.9, 2.9, 0.36, 13), arm(1, 0.98, 1.9, 2.9, 0.36, 13), arm(-1, 0.24, -2.5, 1.0, 0.30, 10.5), arm(1, 0.24, -2.5, 1.0, 0.30, 10.5)], lump, 2.45, 11, shores); wake.add(wake.tail);
+      const small = trail([-1, 1].map((sd) => ({ m: roll((q) => [sd * (1.20 * sin(min(1, q * 3.2) * PI / 2) + 1.0 * q), -1.36 * cos(min(1, q * 3.2) * PI / 2) + 7.4 * max(0, q - 0.22)], (q, w) => 0.28 * (1 - q) ** 0.6 * (1 + 0.20 * sin(q * 34 + sd) + 0.14 * sin(q * 60 + w * 2)) + 0.004, 40, 6, '#cbe8f7', '#5fabd9') })), lump, 0.2, 5.8, shores); small.visible = false; scene.add(small); wake.ring = small;
     }
     return true;
   }

@@ -4,7 +4,7 @@ import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy
 
 const { sin, cos, min, max, abs, hypot, PI } = Math;
 export const GARAGE2_CLAY = {
-  dodgemPink: '#ef4a95', dodgemGold: '#ffc928', dodgemSeat: '#3f9fd8', totBlue: '#2f9fe0', raceGreen: '#1f8f4c', raceGold: '#ffc61a', quadBlue: '#2f80dc', monsterPurple: '#8a4fd0', monsterLime: '#a6dc2c', spring: '#ffcf2a', vanRed: '#e2281f', parcel: '#cf9d62', parcelBlue: '#6fb6e8', string: '#f3e6cf',
+  dodgemPink: '#ef4a95', dodgemGold: '#ffc928', dodgemSeat: '#3f9fd8', totBlue: '#2f9fe0', raceGreen: '#1f8f4c', raceGold: '#ffc61a', helmet1: '#e2301f', helmet2: '#fbf6ea', visor: '#5fb4dc', visorEdge: '#2b2f52', quadBlue: '#2f80dc', monsterPurple: '#8a4fd0', monsterLime: '#a6dc2c', spring: '#ffcf2a', vanRed: '#e2281f', parcel: '#cf9d62', parcelBlue: '#6fb6e8', string: '#f3e6cf',
   engineRed: '#d9241c', checkYellow: '#fbd02a', checkWhite: '#fbf6ea', hose: '#ffd23c', amboWhite: '#fbf7f0', amboOrange: '#f2672a', heart: '#e8303a', plaster: '#eeb98d', plasterPad: '#f8dcc0', lampBlue: '#2f8df2', bullHide: '#9c4a28', bullDark: '#6d2f1c', bullNose: '#5a3430', bullHorn: '#f4e6c6', bullRope: '#f4d9a0', policeWhite: '#fbf8f4', policeBlue: '#2152c4', craneBlue: '#22a6d6', craneGold: '#ffbe1e', hookRed: '#e6382c',
 };
 
@@ -55,6 +55,18 @@ export function garage2({ part, mir, c3, plump, patches, board, loft, inset, wor
       part('seat', lumpy(join(box([0, 0.90, 0.14], [0.27, 0.30, 0.08], 0.07)), 0.008, 3), 0.040, 0.009), part('ink', lumpy(box([0, 0.965, 1.30], [0.34, 0.045, 0.36], 0.04), 0.006, 4), 0.034, 0.008), // somewhere flat for the catcher to stand
       part('alloy', lumpy(join(path([[-0.27, 0.92, 0.98], [-0.27, 1.34, 0.94], [0.27, 1.34, 0.94], [0.27, 0.92, 0.98]], 0.030, 0.03), ...mir(0.20).map((x) => limb([x, 0.62, 1.95], [x, 0.66, 2.30], 0.062, 0.075))), 0.006, 4), 0.030, 0.007),
       part('raceGold', lumpy(join(...mir(1).map((s) => join(limb([s * 0.40, 0.82, -0.72], [s * 0.58, 0.96, -0.76], 0.022), egg([s * 0.64, 0.99, -0.76], [0.10, 0.065, 0.05])))), 0.004, 5), 0.026, 0.006), part('red', lumpy(egg([0, 0.62, 2.24], [0.085, 0.10, 0.06]), 0.005, 6), 0.028, 0.006),
+    ];
+  };
+
+  // A round race helmet each, measured from the neck like the hats. The visor is pushed up, so you can still see who it is
+  const helmet = () => {
+    const shell = blend(0.09, egg([0, 0.34, 0.03], [0.435, 0.415, 0.445]), egg([0, 0.03, -0.17], [0.30, 0.125, 0.27]), egg([0, 0.02, 0.10], [0.33, 0.12, 0.27])), open = blend(0.05, box([0, 0.31, -0.50], [0.315, 0.165, 0.36], 0.14), egg([0, 0.31, -0.42], [0.33, 0.18, 0.28]));
+    const cut = carve(shell, 0.035, open), band = (x) => only(plump(shell, 0.020), box([x, 0.70, 0.12], [0.045, 0.52, 0.62], 0.03)), away = box([0, 0.24, -0.60], [0.8, 0.42, 0.42], 0.02);
+    return [
+      part('helmet1', lumpy(cut, 0.008, 4.5), 0.028, 0.0036, { care: 3 }), part('helmet2', lumpy(carve(join(band(-0.085), band(0.085)), 0.02, away, plump(shell, -0.045)), 0.004, 5), 0.021, 0.0032, { care: 3 }),
+      part('visor', lumpy(turn(only(plump(egg([0, 0.34, 0.03], [0.435, 0.415, 0.445]), 0.050), box([0, 0.34, -0.42], [0.47, 0.125, 0.34], 0.05)), 0, 0.86, [0, 0.34, 0.03]), 0.004, 4), 0.022, 0.0030, { care: 3 }),
+      part('visorEdge', lumpy(join(...mir(0.452).map((x) => drum(0, [x, 0.35, 0.02], 0.085, 0.045, 0.03)), ...[-0.13, 0, 0.13].map((x) => box([x, 0.045, -0.425 + x * x * 1.2], [0.036, 0.022, 0.035], 0.018))), 0.003, 6), 0.019, 0.003),
+      part('helmet2', lumpy(only(plump(shell, 0.062), turn(box([0, 0.55, 0.46], [0.205, 0.032, 0.20], 0.028), 0, 0.30, [0, 0.55, 0.40])), 0.004, 6), 0.021, 0.0032, { care: 3 }), // a little fin, hugging the back
     ];
   };
 
@@ -187,7 +199,7 @@ export function garage2({ part, mir, c3, plump, patches, board, loft, inset, wor
 
   const four = (x, hip, front, back, r, foot) => mir(x).flatMap((q) => [front, back].flatMap((z) => [limb([q, hip, z], [q, 0.12, z], r, r * 0.72), egg([q, 0.08, z - 0.02], [foot, 0.10, foot * 1.1])]));
   return {
-    sculptures: { dodgem, racer, quad, monster, van, fire, ambo, police, crane, bull }, pieces: { dodgem: [['Spark', spark], ['Tot', tiny]], fire: [['Lamp', lamp], ['Ladder', ladder]], ambo: [['Lamp', lamp]], police: [['Lamp', lamp]], crane: [['Boom', craneBoom], ['Tip', craneTip], ['Rope', craneRope], ['Ram', craneRam], ['Tube', craneTube], ['Hook', craneHook]], bull: [['Leg', bullLeg], ['Head', bullHead], ['Tail', bullTail]] }, plain: { bull: 1 },
+    sculptures: { dodgem, racer, quad, monster, van, fire, ambo, police, crane, bull }, pieces: { dodgem: [['Spark', spark], ['Tot', tiny]], racer: [['Helmet', helmet]], fire: [['Lamp', lamp], ['Ladder', ladder]], ambo: [['Lamp', lamp]], police: [['Lamp', lamp]], crane: [['Boom', craneBoom], ['Tip', craneTip], ['Rope', craneRope], ['Ram', craneRam], ['Tube', craneTube], ['Hook', craneHook]], bull: [['Leg', bullLeg], ['Head', bullHead], ['Tail', bullTail]] }, plain: { bull: 1 },
     moving: { crane: [limb([-0.42, 2.02, 1.72], [-0.42, 3.60, -2.50], 0.18), limb([-0.42, 3.5, -2.5], [-0.42, 2.0, -2.5], 0.05), box([-0.42, 1.8, -2.5], [0.16, 0.36, 0.14], 0.08)], fire: [box([0.48, 2.40, 0.86], [0.30, 0.05, 1.6], 0.04)], bull: [...four(0.40, 1.16, -0.68, 0.98, 0.24, 0.20), limb([0, 1.62, -0.92], [0, 1.88, -1.5], 0.42, 0.32), egg([0, 1.98, -1.94], [0.38, 0.38, 0.56]), limb([-0.84, 2.5, -1.8], [0.84, 2.5, -1.8], 0.09)] },
   };
 }
