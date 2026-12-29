@@ -113,7 +113,7 @@ export function buildFarm(scene, models, shadowMap) {
   const where = (c, s, turned, d) => { // how far ahead this stretch starts
     if (!fork.on) return c.run === undefined ? d : 999; const run = s + fork.shift, to = (b) => (turned ? run - b - CHUNK : b - run); if (c.run !== undefined) return to(c.run); for (const j of [-1, 0, 2, 3]) { const b = c.base + j * LOOP; if (b >= 180 && b < 1020) continue; const e = to(b); if (e > -150 && e < 345) return e; } return 999; };
   const base = handles({ root, under, mats, chunks, pools, back, clouds, plain, at: where, snug: true, aside: (c, j) => c.run !== undefined && j < 2 !== fork.m < 0 && gap(c.run + (j & 1 ? 45 : 15)) > 9, bands: [21, 23, 54, 57], height: (cam) => cam.y - hillAt(cam.x, cam.z), seen: seenFarm, lod: [318, -70, -330] }); let last = 0, rate = 0.7, snowing = false, every = false;
-  return { ...base, windy(v) { rate = 0.7 + 2.1 * v; }, snowy(on) { snowing = on; for (const c of chunks) if (c.snow) c.snow.visible = every || on; },
+  return { ...base, ground: mats.ground, windy(v) { rate = 0.7 + 2.1 * v; }, snowy(on) { snowing = on; for (const c of chunks) if (c.snow) c.snow.visible = every || on; },
     update(s, cam, time, looksBack, turned) {
       base.update(s, cam, time, looksBack, turned); const n = [0, 0, 0], dt = min(0.1, max(0, time - last)); last = time;
       for (const c of chunks) if (c.g.visible) { const d = abs(c.g.position.z - CHUNK / 2 + s); for (const h of c.detail) { h.children[0].renderOrder = -7 - d * 0.0004; if (h.children[1] && h.children[1].renderOrder < -6) h.children[1].renderOrder = -6.8 - d * 0.0004; } } // the furthest hill is painted first

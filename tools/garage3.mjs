@@ -1,8 +1,9 @@
 // The very big and the very wet end of the garage. All our own shapes, with no badges. They face -Z, with the driver on the right. Where the people go is in src/cars.js, and what moves is in src/garage.js.
-import { egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, squash } from './sdf.mjs';
+import { ball, egg, box, limb, path, drum, ring, blend, join, carve, only, lumpy, turn, move, squash } from './sdf.mjs';
 
 const { min, max, abs, hypot, PI } = Math;
-export const GARAGE3_CLAY = { jetWhite: '#fbf8f2', jetGreen: '#1f8a5b', jetGold: '#ffc528', jetGrey: '#cfd9e0', jetWindow: '#33506c', jetFan: '#e9eef2', jetInk: '#3a4350' };
+export const GARAGE3_CLAY = { jetWhite: '#fbf8f2', jetGreen: '#1f8a5b', jetGold: '#ffc528', jetGrey: '#cfd9e0', jetWindow: '#33506c', jetFan: '#e9eef2', jetInk: '#3a4350',
+  boatOrange: '#ff7420', boatCream: '#fff6e2', boatNavy: '#24457c', boatGlass: '#8fd3ea', teak: '#c98a4e', teakDark: '#8f5a30', motorInk: '#39414f', eskyRed: '#e5402c', donutTan: '#eeb071', donutPink: '#ff86bd', donutWhite: '#fff8ee', donutBlue: '#48b4ea', donutGreen: '#79c94c', donutRed: '#ee4636', handleGold: '#ffcd2e' };
 
 export function garage3({ part, mir, plump, loft }) {
   // a wing: a shape seen from above, [x, z], rolled out flat. y: how high it is at its root. up: how much it rises for every metre outwards. thick: half its thickness at the root and at the tip
@@ -48,5 +49,38 @@ export function garage3({ part, mir, plump, loft }) {
 
   const ROOT = [0.92, 1.16, 0]; // where the right wing is fixed on. The same as in src/garage.js
   const spread = () => { const w = move(WING, ROOT); return [w, flip(w), ...mir(1).flatMap((s) => PODS.map(([x, y, z, r]) => limb([s * (ROOT[0] + x), ROOT[1] + y, z + 0.2], [s * (ROOT[0] + x), ROOT[1] + y, z + 1.3], r, r * 0.7)))]; };
-  return { sculptures: { plane }, pieces: { plane: [['Wing', wing], ['Fan', fan], ['Gear', legsDown]] }, plain: {}, moving: { plane: spread() }, rooms: { plane: [-3.4, -0.2, -8, 3.4, 5.6, 8] } };
+  // ---------- a ski boat, for towing somebody on a doughnut ---------- it floats with the water at about y = 0.32, so what's under that is hardly ever seen
+  const clamp = (v, a, b) => min(b, max(a, v)), sheer = (z) => clamp((-0.35 - z) / 3.02, 0, 1), rim = (z) => 1.00 + 0.30 * sheer(z) ** 1.6, wideAt = (z) => 0.14 + 1.02 * (1 - sheer(z) ** 2.2) ** 0.72, keel = (z) => 0.03 + 0.82 * sheer(z) ** 2.6;
+  const hull = { b: [-1.18, 0, -3.42, 1.18, 1.34, 2.56], f: (x, y, z) => { const r = 0.12, b = keel(z), h = rim(z), t = clamp((y - b) / (h - b), 0, 1), w = wideAt(z) * (0.50 + 0.50 * t ** 0.55), p = abs(x) - w, q = max(y - h, b - y), s = max(z - 2.55, -3.40 - z); return (hypot(max(p + r, 0), max(q + r, 0), max(s + r, 0)) + min(max(p, q, s) + r, 0) - r) * 0.62; } };
+  const HOLD = box([0, 1.24, 0.72], [0.90, 0.76, 1.46], 0.17), LUMP = [0.018, 1.7], pressed = (d, where) => lumpy(carve(only(plump(hull, d), where), 0.05, HOLD), ...LUMP), everywhere = [-1.3, -0.1, -3.6, 1.3, 1.5, 2.7];
+  const screen = { b: [-1.02, 0.94, -1.72, 1.02, 1.62, -0.30], f: (x, y, z) => { const back = (y - 1.0) * 0.55, v = z + 0.60 - back + 0.98 * Math.sqrt(max(0, 1 - (x / 1.20) ** 2)) - 0.10, top = y - 1.50 + 0.06 * abs(x) + 1.7 * max(0, abs(x) - 0.50) ** 2 /* (soft, round corners) */; return (hypot(max(abs(v) - 0.012, 0), max(top, 0), max(0.96 - y, 0), max(abs(x) - 0.92, 0)) - 0.050) * 0.6; } };
+  const boat = () => [
+    part('boatOrange', lumpy(carve(hull, 0.05, HOLD), ...LUMP), 0.060, 0.012, { care: 3 }),
+    part('boatCream', pressed(0.030, { b: everywhere, f: (x, y, z) => rim(z) - 0.15 + 0.012 * Math.sin(z * 5) - y }), 0.050, 0.010, { care: 3 }), // the deck
+    part('boatNavy', pressed(0.026, { b: everywhere, f: (x, y, z) => abs(y - keel(z) * 0.46 - 0.60 - 0.055 * Math.sin(z * 3.1)) - 0.060 }), 0.040, 0.008, { care: 3 }), // a wavy stripe along its side
+    part('boatOrange', lumpy(only(plump(hull, 0.050), join(...mir(0.30).map((x) => turn(box([x, 1.2, -2.0], [0.075, 0.5, 0.92], 0.05), 1, x * -0.42, [x, 1.2, -2.0])))), ...LUMP), 0.040, 0.008, { care: 3 }), // two stripes on the deck
+    part('teak', lumpy(join(...[-0.72, -0.36, 0, 0.36, 0.72].map((x) => box([x, 0.485, 0.74], [0.155, 0.045, 1.40], 0.035))), 0.008, 3), 0.046, 0.010), part('teakDark', box([0, 0.455, 0.74], [0.86, 0.040, 1.40], 0.02), 0.06, 0.012), // timber boards to stand on
+    part('boatGlass', lumpy(screen, 0.006, 3), 0.042, 0.008, { care: 3 }), part('boatNavy', lumpy(join(box([0.42, 1.03, -0.62], [0.36, 0.17, 0.13], 0.10), box([-0.42, 0.99, -0.62], [0.34, 0.13, 0.12], 0.09)), 0.008, 3), 0.042, 0.009),
+    part('boatCream', lumpy(join(box([0.42, 0.82, 0.18], [0.30, 0.115, 0.28], 0.09), box([0.42, 1.12, 0.47], [0.30, 0.26, 0.075], 0.07), box([0.12, 0.76, 1.98], [0.74, 0.115, 0.22], 0.09)), 0.010, 3), 0.044, 0.010), part('boatNavy', lumpy(join(box([0.42, 0.62, 0.18], [0.20, 0.14, 0.20], 0.05), box([0, 0.58, 2.00], [0.84, 0.12, 0.17], 0.05), box([0.42, 1.12, 0.394], [0.18, 0.15, 0.020], 0.018), box([0.12, 0.876, 1.97], [0.52, 0.022, 0.10], 0.02)), 0.006, 3), 0.040, 0.009),
+    part('dark', join(limb([0.42, 1.10, -0.54], [0.42, 1.20, -0.40], 0.035), turn(ring(2, [0.42, 1.24, -0.36], 0.18, 0.032), 0, -0.75, [0.42, 1.24, -0.36])), 0.036, 0.008),
+    part('alloy', join(path([[-0.80, 1.06, -1.62], [-0.78, 1.36, -1.70], [-0.46, 1.52, -2.62], [0, 1.60, -3.06], [0.46, 1.52, -2.62], [0.78, 1.36, -1.70], [0.80, 1.06, -1.62]], 0.030, 0.04), ...mir(0.46).map((x) => limb([x, 1.18, -2.56], [x, 1.52, -2.62], 0.028)), limb([0, 0.96, 2.30], [0, 1.98, 2.36], 0.056, 0.046), limb([-0.10, 1.36, -2.86], [0.10, 1.36, -2.86], 0.036)), 0.034, 0.008), part('red', lumpy(ball([0, 2.03, 2.36], 0.098), 0.006, 6), 0.030, 0.006), // the rail round the bow, and the pole that the rope is tied to
+    part('eskyRed', lumpy(box([-0.56, 0.98, 1.96], [0.25, 0.145, 0.19], 0.05), 0.008, 4), 0.036, 0.008), part('boatCream', lumpy(join(box([-0.56, 1.16, 1.96], [0.265, 0.055, 0.205], 0.045), limb([-0.72, 1.23, 1.96], [-0.40, 1.23, 1.96], 0.026)), 0.006, 4), 0.032, 0.007), // a cool box, for lunch
+    part('red', lumpy(egg([-0.93, 0.98, -2.10], [0.05, 0.075, 0.09]), 0.004, 5), 0.028, 0.006), part('donutGreen', lumpy(egg([0.93, 0.98, -2.10], [0.05, 0.075, 0.09]), 0.004, 5), 0.028, 0.006), // a red light to port, and a green one to starboard
+    ...mir(1.13).map((x) => part('handleGold', lumpy(join(limb([x * 1.06, 0.94, 0.62], [x * 1.06, 0.60, 0.62], 0.10), limb([x * 1.06, 0.94, 1.42], [x * 1.06, 0.60, 1.42], 0.10)), 0.008, 5), 0.036, 0.008)), // fat little fenders, so it never scratches
+  ];
+  const motor = () => [ // the outboard. It swings round to steer. Measured from its hinge
+    part('motorInk', lumpy(blend(0.08, box([0, 0.40, 0.42], [0.25, 0.23, 0.33], 0.16), egg([0, 0.52, 0.30], [0.22, 0.17, 0.26])), 0.012, 3), 0.042, 0.009), part('boatOrange', lumpy(box([0, 0.36, 0.42], [0.266, 0.050, 0.345], 0.045), 0.010, 3), 0.034, 0.007), part('boatCream', lumpy(blend(0.05, box([0, 0.06, 0.36], [0.17, 0.14, 0.20], 0.09), limb([0, 0, 0.40], [0, -0.80, 0.42], 0.115, 0.085), box([0, 0.02, 0.10], [0.20, 0.17, 0.10], 0.06)), 0.010, 3), 0.044, 0.010),
+  ];
+  // The doughnut: a big blow-up ring, with pink icing, sprinkles and two handles. y = 0.30 is the water, and the baby dinosaur sits in the middle
+  const TUBE = [1.05, 0.44], tube2 = ring(1, [0, 0.42, 0], ...TUBE), RUN = [0.022, 1.9], donut = () => {
+    const bits = [[], [], [], [], []]; for (let i = 0; i < 46; i++) { const a = i * 2.39996 + 0.2 * Math.sin(i * 7), v = 0.42 + 1.02 * ((i * 0.618) % 1) * 1.15 + 0.35, r = TUBE[1] + 0.062, R = TUBE[0] + r * Math.cos(v), x = R * Math.sin(a), z = R * Math.cos(a), y = 0.42 + r * Math.sin(v), w = i * 1.7, tx = Math.cos(a), tz = -Math.sin(a), ux = -Math.sin(v) * Math.sin(a), uy = Math.cos(v), uz = -Math.sin(v) * Math.cos(a), c = 0.085 * Math.cos(w), s = 0.085 * Math.sin(w), d = [tx * c + ux * s, uy * s, tz * c + uz * s]; bits[i % 5].push(limb([x - d[0], y - d[1], z - d[2]], [x + d[0], y + d[1], z + d[2]], 0.040)); }
+    return [
+      part('donutTan', lumpy(tube2, ...RUN), 0.058, 0.011), part('donutPink', lumpy(only(plump(tube2, 0.046), { b: [-1.7, 0.2, -1.7, 1.7, 1.1, 1.7], f: (x, y, z) => { const a = Math.atan2(x, z), out = hypot(x, z) - TUBE[0]; return (0.50 + (out > 0 ? 0.075 * Math.sin(a * 9 + 1.3 * Math.sin(a * 2)) : 0.03 * Math.sin(a * 6)) - y) * 0.8; } }), ...RUN), 0.046, 0.009, { care: 3 }),
+      ...['donutWhite', 'handleGold', 'donutBlue', 'donutGreen', 'donutRed'].map((c, i) => part(c, join(...bits[i]), 0.030, 0.007)), part('donutBlue', lumpy(drum(1, [0, 0.21, 0], 0.72, 0.055, 0.05), 0.010, 3), 0.056, 0.012),
+      part('handleGold', lumpy(join(...mir(0.33).map((x) => path([[x, 0.80, -1.10], [x * 0.94, 1.04, -0.98], [x * 0.90, 1.10, -0.76], [x * 0.94, 0.92, -0.62], [x, 0.72, -0.68]], 0.058, 0.04))), 0.006, 5), 0.034, 0.008), part('donutRed', lumpy(join(blend(0.03, box([0, 0.44, -1.52], [0.15, 0.10, 0.08], 0.06), ring(0, [0, 0.44, -1.62], 0.085, 0.036))), 0.005, 5), 0.032, 0.007), // where the rope is tied on
+      part('donutWhite', lumpy(join(drum(1, [0.62, 0.86, 0.86], 0.075, 0.06, 0.03), ball([0.62, 0.93, 0.86], 0.055)), 0.004, 6), 0.028, 0.006), // the bit you blow into
+    ];
+  };
+
+  return { sculptures: { plane, boat }, pieces: { plane: [['Wing', wing], ['Fan', fan], ['Gear', legsDown]], boat: [['Motor', motor], ['Donut', donut]] }, plain: {}, moving: { plane: spread(), boat: [box([0, 1.18, 3.0], [0.25, 0.23, 0.33], 0.16)] }, rooms: { plane: [-3.4, -0.2, -8, 3.4, 5.6, 8] } };
 }

@@ -269,8 +269,16 @@ void main() {
       base *= 1.0 - (0.10 * rut + 0.15 * bar * fine); b.z += cos(h) * fine * 0.55; lit.y = 1.0;
     #endif
     #ifdef WATER // two blues of clay, smeared together along the river
-      vec2 p = vUv * 20.0; vec4 s1 = texture2D(uDent, vec2(p.x * 0.013 + uTime * 0.004, p.y * 0.075)); float swirl = smoothstep(0.30, 0.72, s1.a + (t2.a - 0.5) * 0.35);
-      base = mix(vec3(0.020, 0.165, 0.43), vec3(0.075, 0.37, 0.66), swirl) * (0.80 + 0.40 * s1.z); b += vec3(0.5 - s1.x, 0.0, 0.5 - s1.y) * vec3(2.0, 0.0, 5.0);
+      vec2 p = vUv * 20.0;
+      #ifdef ALONG
+        p = p.yx * vec2(12.5 / 13.0, 1.0); // (so that it meets itself again after one time round the loop)
+      #endif
+      vec4 s1 = texture2D(uDent, vec2(p.x * 0.013 + uTime * 0.004, p.y * 0.075)); float swirl = smoothstep(0.30, 0.72, s1.a + (t2.a - 0.5) * 0.35);
+      base = mix(vec3(0.020, 0.165, 0.43), vec3(0.075, 0.37, 0.66), swirl) * (0.80 + 0.40 * s1.z); vec3 rip = vec3(0.5 - s1.x, 0.0, 0.5 - s1.y) * vec3(2.0, 0.0, 5.0);
+      #ifdef ALONG // this one runs along the road, not across it
+        rip = rip.zyx;
+      #endif
+      b += rip;
     #endif
   #else
     #ifdef ROUND // dents pressed in from the side, the top and the front, for things that turn and are seen from all around
@@ -333,13 +341,13 @@ void main() {
 }`;
 
 const GROUNDED = { value: 0 };
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false, rider = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false, rider = false, along = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uAloft: rider ? shared.uAloft : GROUNDED, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
   });
   if (ground || water) m.defines.GROUND = 1;
-  if (water) m.defines.WATER = 1;
+  if (water) m.defines.WATER = 1; if (along) m.defines.ALONG = 1;
   if (neck) { m.defines.NECK = 1; m.uniforms.uP = { value: neck }; }
   if (paint || coat) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; } if (coat) m.defines.COAT = 1;
   if (round) m.defines.ROUND = 1;

@@ -70,7 +70,7 @@ function river(water) {
 }
 
 // A sausage of clay rolled under the hand and laid in the water, half sunk. at(k) says where its middle is and fat(k) how thick it is, for k from 0 to 1
-function roll(at, fat, M, N, color, dark) {
+export function roll(at, fat, M, N, color, dark) {
   const n = (M + 1) * N, m = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 4), col: new Uint8Array(n * 4), idx: new Uint16Array(M * (N - 1) * 6) }, c0 = hex(color), c1 = hex(dark);
   const point = (i, j) => { const k = Math.min(1, Math.max(0, i / M)), p = at(k), q = at(Math.min(1, k + 0.01)), o = at(Math.max(0, k - 0.01)), tx = q[0] - o[0], tz = q[1] - o[1], l = Math.hypot(tx, tz) || 1, a = -0.25 + j / (N - 1) * (Math.PI + 0.5), r = fat(k, a); return [p[0] - tz / l * Math.cos(a) * r, Math.sin(a) * r * 0.82, p[1] + tx / l * Math.cos(a) * r]; };
   for (let i = 0, v = 0, t = 0; i <= M; i++) for (let j = 0; j < N; j++, v++) {
@@ -82,13 +82,14 @@ function roll(at, fat, M, N, color, dark) {
   return m;
 }
 // Waves: fat rolls of pale blue clay in rows across the river, each with a darker one tucked in behind it, and one long lumpy roll along each bank
-function riverFoam() {
+export function riverFoam(open = 0) { // open: how wide a gap to leave in the middle, for when the road is a river too
   const R = rng(77), items = [];
   for (let row = 0; row < 4; row++) for (let o = -64 + R() * 5; o < 64; o += 6.4 + R() * 3.6) {
     const mid = riverMid(o) + ((row - 1.5) / 1.9 + (R() - 0.5) * 0.12) * (riverWide(o) - 0.6), L = 1.5 + R() * 1.5, odd = R() * 9, turn = (R() - 0.5) * 0.22, r = 0.2 + R() * 0.1, near = Math.abs(o) < 36, bend = (k) => 0.30 * Math.sin((k * 2 - 1) * 2.4 + odd);
     for (const back of [0, 1]) { const l = L * (back ? 0.78 : 1), side = back ? -0.30 - r * 0.5 : 0; items.push({ m: roll((k) => [-Math.cos(k * Math.PI) * l + side * 0.7, bend(0.5 - 0.5 * Math.cos(k * Math.PI)) + side], (k, a) => r * (back ? 1.05 : 1) * Math.sqrt(Math.sin(k * Math.PI)) * (1 - 0.25 * Math.cos(k * Math.PI) ** 2) * (1 + 0.13 * Math.sin(k * 9 + odd) + 0.08 * Math.sin(k * 17 + a * 2 + odd)) + 0.004, near ? 11 : 7, near ? 6 : 5, back ? '#4fa3d8' : '#a3d3ea', '#2f7fbd'), x: roadX(mid) + o, y: 0.075, z: -(mid - 420), r: turn }); }
   }
-  for (const g of [-1, 1]) items.push({ m: roll((k) => { const o = -66 + k * 132, s = riverMid(o) + g * (riverWide(o) + 0.04 + 0.07 * Math.sin(o * 1.7 + g)); return [roadX(s) + o, -(s - 420)]; }, (k, a) => { const o = -66 + k * 132; return 0.25 * (1 + 0.16 * Math.sin(o * 2.1 + g) + 0.12 * Math.sin(o * 3.3 + g * 2 + a) + 0.06 * Math.sin(o * 0.7)) * Math.min(1, (66.3 - Math.abs(o)) / 6); }, 180, 5, '#9fd0e8', '#4a92c4'), y: 0.045 });
+  if (open) { for (let i = items.length; i--;) if (Math.abs(items[i].x - roadX(420 - items[i].z)) < open + 2.2) items.splice(i, 1); for (const g of [-1, 1]) for (const sd of [-1, 1]) items.push({ m: roll((k) => { const o = sd * (open + k * (66 - open)), s = riverMid(o) + g * (riverWide(o) + 0.04 + 0.07 * Math.sin(o * 1.7 + g)); return [roadX(s) + o, -(s - 420)]; }, (k, a) => { const o = sd * (open + k * (66 - open)); return 0.27 * (1 + 0.16 * Math.sin(o * 2.1 + g) + 0.12 * Math.sin(o * 3.3 + g * 2 + a)) * Math.min(1, (66.3 - Math.abs(o)) / 6, k * 14 + 0.05); }, 80, 5, '#9fd0e8', '#4a92c4'), y: 0.045 }); }
+  else for (const g of [-1, 1]) items.push({ m: roll((k) => { const o = -66 + k * 132, s = riverMid(o) + g * (riverWide(o) + 0.04 + 0.07 * Math.sin(o * 1.7 + g)); return [roadX(s) + o, -(s - 420)]; }, (k, a) => { const o = -66 + k * 132; return 0.25 * (1 + 0.16 * Math.sin(o * 2.1 + g) + 0.12 * Math.sin(o * 3.3 + g * 2 + a) + 0.06 * Math.sin(o * 0.7)) * Math.min(1, (66.3 - Math.abs(o)) / 6); }, 180, 5, '#9fd0e8', '#4a92c4'), y: 0.045 });
   return glue(items);
 }
 
@@ -133,7 +134,7 @@ export function buildWorld(scene, models, shadowMap) {
   mats.shade.depthTest = false; // shadows lie on top of the clay pads too
   mats.dunes.uniforms.uTint = mats.floor.uniforms.uTint = mats.ground.uniforms.uTint; // they get wet together
   const root = new THREE.Group(); scene.add(root);
-  const water = clay({ water: true, lump: 0.5 }), blue = clay({ ground: true, lump: 0.4 }), tiles = Object.keys(SHADOWS), chunks = [], pools = []; let foam = null; const POOL = hex('#3f97cc'), FOAM = hex('#7cc3e6');
+  const water = clay({ water: true, lump: 0.5 }), blue = clay({ ground: true, lump: 0.4 }), tiles = Object.keys(SHADOWS), chunks = [], pools = []; let foam = null, flood = null; const POOL = hex('#3f97cc'), FOAM = hex('#7cc3e6');
   for (let k = 0; k < LOOP / CHUNK; k++) {
     const R = rng(1000 + k * 77), items = [], dark = [], pads = [], humps = [], wet = [], Q = rng(500 + k * 131);
     const put = (name, side, near, far, smin, smax, spin = 0.25) => {
@@ -174,7 +175,7 @@ export function buildWorld(scene, models, shadowMap) {
     });
     const sh = new THREE.Mesh(patches(dark, tiles), mats.shade); sh.renderOrder = -4; g.add(sh);
     if (k === Math.floor(RIVER / CHUNK)) { foam = new THREE.Mesh(geometry(riverFoam()), mats.foam); foam.frustumCulled = false; g.add(foam); }
-    if (k === Math.floor(RIVER / CHUNK)) for (const wet of [false, true]) { const r = new THREE.Mesh(geometry(river(wet)), wet ? water : mats.ground); r.renderOrder = wet ? -5 : -6; g.add(r); }
+    if (k === Math.floor(RIVER / CHUNK)) for (const wet of [false, true]) { const r = new THREE.Mesh(geometry(river(wet)), wet ? water : mats.ground); r.renderOrder = wet ? -5 : -6; g.add(r); if (wet) flood = r; }
     const pool = new THREE.Mesh(geometry(glue(wet)), blue); pool.renderOrder = -5; pool.visible = false; g.add(pool);
     root.add(g); chunks.push({ g, detail, pool });
   }
@@ -197,7 +198,7 @@ export function buildWorld(scene, models, shadowMap) {
   root.add(back, clouds, plain);
 
   return {
-    root, ground: mats.ground, clouds: clouds.material, pools, under,
+    root, ground: mats.ground, clouds: clouds.material, pools, under, chunks, cross: { water: flood, foam },
     foggy(on) { murky = on; back.visible = clouds.visible = !on; }, // nothing that far away can be seen
     rainy(on) { for (const c of chunks) c.pool.visible = all || on; },
     update(s, cam, time, looksBack = false, turned = false) { // looksBack: the start screen looks back down the road, so that's where the land has to reach. turned: driving back the other way
