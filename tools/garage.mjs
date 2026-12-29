@@ -55,13 +55,13 @@ export function garage({ part, mir, c3, plump, patches, board, letter, grown, po
       part('tyre', lumpy(carve(drum(2, [-0.16, 1.22, 2.52], 0.44, 0.13, 0.08), 0.03, drum(2, [-0.16, 1.22, 2.66], 0.25, 0.08, 0.03)), 0.014, 3.6), 0.042, 0.010), part('hub', lumpy(drum(2, [-0.16, 1.22, 2.54], 0.24, 0.08, 0.05), 0.008, 5), 0.036, 0.008), // the spare wheel
       part('swag', lumpy(limb([-0.52, 2.56, -0.36], [0.52, 2.56, -0.36], 0.185), 0.022, 3), 0.040, 0.009), part('leather', join(...mir(0.32).map((x) => ring(0, [x, 2.56, -0.36], 0.190, 0.026))), 0.028, 0.007),
       part('jerry', lumpy(blend(0.03, box([0.54, 2.56, 1.62], [0.12, 0.22, 0.29], 0.06), limb([0.54, 2.82, 1.50], [0.54, 2.82, 1.70], 0.035)), 0.010, 4), 0.034, 0.008),
-      part('dark', join(limb([-0.72, 1.45, -2.78], [-0.76, 2.72, -2.66], 0.022, 0.014), ball([-0.72, 1.50, -2.78], 0.05)), 0.026, 0.006),
+      part('dark', join(limb([-0.72, 1.45, -2.78], [-0.76, 2.72, -2.66], 0.027, 0.020), ball([-0.72, 1.50, -2.78], 0.05)), 0.020, 0.004),
     ];
   };
 
   // ---------- a family sedan, stretched for the limousine ----------
   // f, b: where the front and back bumpers are. c: the cabin's side view. posts: where the windows are parted
-  const sedan = ({ car, f, b, c, body, roof, posts, hole, arch = 1.22 }) => {
+  const sedan = ({ car, f, b, c, body, roof, posts, hole, arch = 1.13 }) => {
     const low = [[f + 0.04, 0.44], [f, 0.72], [f + 0.12, 0.96], [c[0][0] - 0.02, 1.13], [c[c.length - 1][0] + 0.02, 1.16], [b - 0.10, 1.10], [b, 0.92], [b - 0.05, 0.44]], glass = inset(c, 0.13), seen = (dz) => only(move(loft(glass, 0.68, 0.06), [0, 0, dz]), box([0, 1.51, (f + b) / 2], [0.70, 0.29, 9], 0.02));
     const cabin = carve(loft(c, 0.90, 0.13, 0.16, 1.1), 0.05, loft(inset(c, 0.09), 0.79, 0.08, 0.16, 1.1), seen(-0.34), seen(0.34), only(loft(glass, 1.6, 0.06), box([0, 1.51, 0], [2, 0.28, 9], 0.02)), drum(1, [hole[0], 2.0, hole[1]], 0.45, 0.3, 0.03));
     const posted = join(...posts.map((z) => only(carve(loft(c, 0.895, 0.10, 0.16, 1.1), 0.02, loft(c, 0.80, 0.08, 0.16, 1.1)), box([0, 1.5, z], [2, 0.5, 0.055], 0.03))));
@@ -96,7 +96,7 @@ export function garage({ part, mir, c3, plump, patches, board, letter, grown, po
     const car = of('bus'), side = [[-3.04, 0.46], [-3.10, 1.20], [-2.98, 2.20], [-2.72, 2.42], [2.86, 2.42], [3.02, 2.26], [3.04, 0.46]], outer = loft(side, 1.06, 0.15, 0.04, 1.3), win = (z, h, y = 1.76, t = 0.30) => box([0, y, z], [1.5, t, h], 0.09);
     const holes = [box([0, 1.55, 0], [0.94, 0.74, 2.86], 0.12), box([0, 1.74, -3.0], [0.86, 0.40, 0.6], 0.10), box([0, 1.86, 3.0], [0.76, 0.24, 0.5], 0.09), win(-1.98, 0.44), win(-0.98, 0.42), win(0, 0.42), win(0.98, 0.42), win(1.96, 0.42), box([-1.05, 1.40, -2.02], [0.22, 0.80, 0.36], 0.06), ...arches(car, 1.24)], hollow = carve(outer, 0.05, ...holes);
     return [
-      part('busTop', lumpy(only(hollow, box([0, 2.12, 0], [2, 0.82, 4], 0.001)), 0.013, 2), 0.048, 0.011), part('busBlue', lumpy(only(hollow, box([0, 0.80, 0], [2, 0.50, 4], 0.001)), 0.013, 2), 0.048, 0.011),
+      part('busTop', lumpy(carve(only(hollow, box([0, 2.12, 0], [2, 0.82, 4], 0.001)), 0.004, box([0, 1.30, -3.0], [0.82, 0.085, 0.6], 0.01)), 0.013, 2), 0.048, 0.011), part('busBlue', lumpy(only(hollow, box([0, 0.80, 0], [2, 0.50, 4], 0.001)), 0.013, 2), 0.048, 0.011),
       part('busGold', lumpy(only(carve(plump(outer, 0.022), 0.03, ...holes.slice(1)), box([0, 1.30, 0], [2, 0.055, 4], 0.02)), 0.006, 3), 0.036, 0.009),
       part('busGold', lumpy(join(box([0, 2.30, -3.02], [0.60, 0.155, 0.09], 0.06), box([0, 2.30, 3.02], [0.74, 0.155, 0.09], 0.06)), 0.009, 4), 0.036, 0.007), ...word('School', 0.27, 0, 2.21, -3.125, 'ink'), ...word('School Bus', 0.225, 0, 2.225, 3.125, 'ink', true),
       part('fleece', lumpy(drum(2, [-0.58, 1.18, 3.06], 0.31, 0.045, 0.035), 0.006, 4), 0.032, 0.007), part('signRed', lumpy(ring(2, [-0.58, 1.18, 3.10], 0.275, 0.048), 0.005, 4), 0.030, 0.006), ...word('40', 0.27, -0.58, 1.09, 3.125, 'ink', true),

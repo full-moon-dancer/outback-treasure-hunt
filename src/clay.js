@@ -147,6 +147,9 @@ centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; va
 #ifdef ROUND
 varying vec3 vO; varying vec3 vM;
 #endif
+#ifdef AFAR
+varying vec3 vR;
+#endif
 #ifdef COAT
 attribute vec2 coat; varying vec2 vW;
 #endif
@@ -194,6 +197,9 @@ void main() {
   #ifdef ROUND
     vO = position; vM = nrm.xyz;
   #endif
+  #ifdef AFAR
+    float turn = atan(position.x, abs(position.z) + 1e-3), out1 = length(position.xz); vUv = vec2(turn * out1, position.y + out1 * 0.45) * uFreq; vR = mat3(modelMatrix) * vec3(cos(turn), 0.0, position.z < 0.0 ? sin(turn) : -sin(turn));
+  #endif
   #ifdef COAT
     vW = coat;
   #endif
@@ -204,6 +210,9 @@ uniform sampler2D uTex, uDent; uniform vec3 uL, uSunDir, uSunC, uSkyC, uGndC, uR
 centroid varying vec3 vN; centroid varying vec3 vC; centroid varying vec3 vS; varying vec3 vV; varying vec2 vUv;
 #ifdef ROUND
 varying vec3 vO; varying vec3 vM;
+#endif
+#ifdef AFAR
+varying vec3 vR;
 #endif
 #ifdef COAT // a ride with a coat that can be painted, see coat.js
 uniform vec3 uCoat, uClimb, uWrap; uniform float uBare, uTrim; uniform vec4 uShape, uAt, uRows; varying vec2 vW;
@@ -286,9 +295,14 @@ void main() {
       vec4 tx = texture2D(uDent, o.zy), ty = texture2D(uDent, o.xz + 0.37), tz = texture2D(uDent, o.xy + 0.71), t = tx * q.x + ty * q.y + tz * q.z;
       vec3 b = mat3(modelMatrix) * (vec3(0.0, 0.5 - tx.y, 0.5 - tx.x) * q.x + vec3(0.5 - ty.x, 0.0, 0.5 - ty.y) * q.y + vec3(0.5 - tz.x, 0.5 - tz.y, 0.0) * q.z) * 2.0;
     #else
-      vec4 t = texture2D(uDent, vUv); vec2 g = 1.0 - 2.0 * t.xy; vec3 b = vec3(g.x, g.y, -0.3 * g.x - 0.9 * g.y);
-      #ifdef BACKDROP
-        b = mat3(modelMatrix) * b;
+      vec4 t = texture2D(uDent, vUv); vec2 g = 1.0 - 2.0 * t.xy;
+      #ifdef AFAR
+        vec3 b = vR * g.x + vec3(0.0, g.y, 0.0);
+      #else
+        vec3 b = vec3(g.x, g.y, -0.3 * g.x - 0.9 * g.y);
+        #ifdef BACKDROP
+          b = mat3(modelMatrix) * b;
+        #endif
       #endif
     #endif
     base *= (0.88 + 0.24 * t.z) * (0.93 + 0.14 * t.a);
@@ -341,7 +355,7 @@ void main() {
 }`;
 
 const GROUNDED = { value: 0 };
-export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false, rider = false, along = false } = {}) {
+export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, ground = false, water = false, neck = null, paint = false, coat = false, round = paint, afar = false, backdrop = false, up = false, haze = 0.3, tracks = false, foam = false, melt = false, baked = false, stiff = false, snowy = false, high = false, rider = false, along = false } = {}) {
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, defines: {},
     uniforms: { ...shared, uAloft: rider ? shared.uAloft : GROUNDED, uTint: { value: new THREE.Vector3(...tint) }, uLump: { value: lump }, uFreq: { value: freq }, uGlow: { value: glow }, uHaze: { value: haze } },
@@ -351,6 +365,7 @@ export function clay({ tint = [1, 1, 1], lump = 0.5, freq = 0.62, glow = 0, grou
   if (neck) { m.defines.NECK = 1; m.uniforms.uP = { value: neck }; }
   if (paint || coat) { m.defines.PAINT = 1; m.uniforms.uKind = { value: 0 }; } if (coat) m.defines.COAT = 1;
   if (round) m.defines.ROUND = 1;
+  if (afar) m.defines.AFAR = 1; // a ring of things a long way off, all round you: dents pressed in once, from where you are, instead of three times
   if (backdrop) m.defines.BACKDROP = 1;
   if (up) m.defines.UP = 1; // hangs in the sky, so it doesn't sink with the land
   if (tracks) m.defines.TRACKS = 1;
@@ -386,7 +401,8 @@ export function skyMesh() {
       vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: /* glsl */`varying vec3 vD; varying vec2 vT; uniform vec3 uSunDir, uFogC; uniform float uStorm, uFlash, uMist, uMoon, uUnder; uniform vec3 uSky[6]; uniform sampler2D uSoft;
       void main(){
-        vec3 d = vD; vec4 t = texture2D(uSoft, vT);
+        vec3 d = vD; if (d.y + uUnder < -0.09) { gl_FragColor = vec4(mix(uSky[0], sqrt(uFogC), max(uStorm * 0.94, uMist)), 1.0); return; } // behind the land: no need for brush marks nobody will see
+        vec4 t = texture2D(uSoft, vT);
         float y = max(d.y + uUnder + (t.a - 0.5) * 0.026 + (t.z - 0.55) * 0.012, 0.0);
         vec3 c = mix(uSky[0], uSky[1], smoothstep(0.0, 0.07, y));
         c = mix(c, uSky[2], smoothstep(0.05, 0.14, y));

@@ -83,7 +83,7 @@ export function buildGarden(scene, models, shadowMap) {
     const m = new THREE.Mesh(geometry(glue(list)), mats.back); /* the fence before the hedges, see the painting order in world.js */ m.renderOrder = -9; m.rotation.y = -(j + 0.5) * wide; back.add(m); // each slice is made straight ahead and then turned into place, so its dents can simply be pressed in from the front
   }
   const puffs = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3, h = (i % 3 ? 36 : 54) + R() * 20; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 275, y: h, z: -cos(a) * 275, s: 1.5 + R() * 1.0, r: -a }); }
-  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.12 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
+  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, afar: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.12 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
   const plain = farGround(LAWN, mats.ground); root.add(back, clouds, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, seen: seenGarden });
 }
 

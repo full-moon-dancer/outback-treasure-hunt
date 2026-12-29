@@ -5,7 +5,7 @@ import { saved, keep, nextMist, nextSnow } from './saved.js';
 import { roadX } from './world.js';
 import * as sound from './sound.js';
 
-const { min, max, sin, cos, random } = Math, clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
+const { min, max, sin, cos, random, PI } = Math, clamp = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), smooth = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
 const V = (...a) => new THREE.Vector3(...a);
 const LIGHTS = { uSunC: V(0.56, 0.52, 0.54), uSkyC: V(0.46, 0.48, 0.58), uGndC: V(0.36, 0.25, 0.22), uRimC: V(0.34, 0.33, 0.42), uFogC: lin('#ad948f') }; // under heavy cloud
 const FOGGY = { uSunC: V(0.50, 0.46, 0.45), uSkyC: V(0.60, 0.59, 0.62), uGndC: V(0.46, 0.39, 0.36), uRimC: V(0.40, 0.38, 0.40), uFogC: lin('#dccdbb') }; // soft light from everywhere
@@ -21,6 +21,7 @@ function many(model, count, vertex, dark = 'vec3(0.055, 0.21, 0.44)', pale = 've
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime, uL: shared.uL, uSunC: shared.uSunC, uSkyC: shared.uSkyC, uGndC: shared.uGndC, uFogC: shared.uFogC, uDent: shared.uDent, uBend: shared.uBend, uHeave: shared.uHeave, uHills: shared.uHills, uHigh: shared.uHigh, uRain: { value: 0 } },
     vertexShader: `attribute vec4 seed, nrm; uniform float uTime, uRain, uHigh; varying vec3 vN, vC; varying vec2 vT; varying float vF; ${BEND}
       vec2 around(vec2 p){ return vec2(mod(p.x - cameraPosition.x, 40.0) - 20.0 + cameraPosition.x, mod(p.y - cameraPosition.z, ${DEEP}.0) - 35.0 + cameraPosition.z); }
+      vec2 close(vec2 p){ return vec2(mod(p.x - cameraPosition.x, 20.0) - 10.0 + cameraPosition.x, mod(p.y - cameraPosition.z, 20.0) - 14.0 + cameraPosition.z); }
       mat2 turn(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
       void main(){ vec3 w, N = nrm.xyz; ${vertex} vN = N; vT = (position.xy + position.zz * vec2(0.55, 0.45)) * 0.17 + seed.xz * 7.0; float shade = fract(seed.y * 23.0); vC = mix(${dark}, ${pale}, shade); vF = smoothstep(60.0, 260.0, distance(w, cameraPosition)) * 0.44; w = bend(w); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `uniform sampler2D uDent; uniform vec3 uL, uSunC, uSkyC, uGndC, uFogC; varying vec3 vN, vC; varying vec2 vT; varying float vF;
@@ -30,15 +31,20 @@ function many(model, count, vertex, dark = 'vec3(0.055, 0.21, 0.44)', pale = 've
 }
 
 export function buildWeather({ scene, M, world, camera }) {
+  // further off, each is a small disc that always faces you, lit as if it were round: rounder to look at than a ball with ten times as many corners
+  const PIP = (() => { const n = 14, r = 0.5, at = Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * 2 * PI, x = 0.15 * cos(a), y = 0.28 * sin(a), d = Math.hypot(x, y); return [x / d, y / d]; }), /* the corners are spaced so that it's evenly round once it has been stretched */ pos = [0, 0, 0], nrm = [0, 0, 127, 127], idx = []; at.forEach(([x, y], i) => { const k = r * (1 + 0.03 * sin(i * 0.9)); pos.push(x * k, y * k, 0); nrm.push(x * 122, y * 122, 34, 127); idx.push(0, i + 1, (i + 1) % n + 1); });
+    return { n: n + 1, pos: Float32Array.from(pos), nrm: Int8Array.from(nrm), col: new Uint8Array(n * 4 + 4).fill(255), idx: Uint16Array.from(idx) }; })();
   // drops are little rolled pellets of clay, each a bit different and a bit crooked. Bigger ones fill the distance
-  const fall = (wide, high, near, size) => `float big = fract(seed.x * 53.0); vec2 q = ${wide === 40 ? 'around(seed.xz * 40.0)' : `vec2(mod(seed.x * ${wide}.0 - cameraPosition.x, ${wide}.0) - ${wide / 2}.0 + cameraPosition.x, mod(seed.z * 120.0 - cameraPosition.z, 120.0) - 122.0 + cameraPosition.z)`}; float y = mod(seed.y * ${high}.0 - uTime * (14.0 + 5.0 * big), ${high}.0);
-    float k = smoothstep(${near}, distance(q, cameraPosition.xz)) * step(seed.w, uRain) * (0.75 + 0.5 * big) * ${size}; vec3 p = position * vec3(0.15, 0.22 + 0.12 * fract(seed.z * 17.0), 0.15);
-    mat2 spin = turn(seed.y * 40.0), tip = turn(-0.16 + (fract(seed.y * 37.0) - 0.5) * 1.1); p.xz = spin * p.xz; N.xz = spin * N.xz; p.xy = tip * p.xy; N.xy = tip * N.xy; w = vec3(q.x + y * 0.16, y + uHigh, q.y) + p * k;`;
-  const rain = many(M.crumb, 190, fall(40, 16, '2.5, 6.0', '1.0')), distant = many(M.crumbFar, 460, fall(120, 30, '28.0, 40.0', '2.2'));
+  const NEAR = 'smoothstep(7.0, 9.6, distance(q, cameraPosition.xz))'; // the few right in front of you are the finest ones, and only those
+  const fall = (wide, high, near, size) => `float big = fract(seed.x * 53.0); vec2 q = ${wide === 20 ? 'close(seed.xz * 20.0)' : wide === 40 ? 'around(seed.xz * 40.0)' : `vec2(mod(seed.x * ${wide}.0 - cameraPosition.x, ${wide}.0) - ${wide / 2}.0 + cameraPosition.x, mod(seed.z * 120.0 - cameraPosition.z, 120.0) - 122.0 + cameraPosition.z)`}; float y = mod(seed.y * ${high}.0 - uTime * (14.0 + 5.0 * big), ${high}.0);
+    float k = ${near} * step(seed.w, uRain) * (0.75 + 0.5 * big) * ${size}; vec3 p = position * vec3(0.15, 0.22 + 0.12 * fract(seed.z * 17.0), 0.15);
+    mat2 spin = turn(seed.y * 40.0), tip = turn(-0.16 + (fract(seed.y * 37.0) - 0.5) * 1.1); vec3 c = vec3(q.x + y * 0.16, y + uHigh, q.y); ${wide === 20 ? '' : 'vec3 to = normalize(cameraPosition - c), side = normalize(vec3(to.z, 0.0, -to.x)), top = cross(to, side); mat3 face = mat3(side, top, to);'}
+    ${wide === 20 ? 'p.xz = spin * p.xz; N.xz = spin * N.xz;' : ''} p.xy = tip * p.xy; N.xy = tip * N.xy; ${wide === 20 ? '' : 'p = face * p; N = face * N;'} w = c + p * k;`;
+  const close = many(M.crumb, 48, fall(20, 16, `smoothstep(2.5, 6.0, distance(q, cameraPosition.xz)) * (1.0 - ${NEAR})`, '1.0')), rain = many(PIP, 190, fall(40, 16, NEAR, '1.0')), distant = many(PIP, 460, fall(120, 30, 'smoothstep(28.0, 40.0, distance(q, cameraPosition.xz))', '2.2'));
   // where one lands it squashes into a little splat, holds, and shrinks away: a few poses a second, like clay moved by hand
-  const splats = many(M.splat, 90, `float t = uTime * 1.15 + seed.x * 7.0, id = floor(t), f = floor(fract(t) * 11.0) / 11.0; vec2 h = fract(sin(vec2(dot(vec2(id, seed.x), vec2(12.7, 311.7)), dot(vec2(id, seed.z), vec2(26.9, 183.3)))) * 4375.85), q = around(h * vec2(40.0, ${DEEP}.0));
-    float on = step(seed.w, uRain) * smoothstep(3.0, 6.0, distance(q, cameraPosition.xz)), out1 = f < 0.05 ? 0.45 : f < 0.14 ? 0.85 : 1.0, k = on * out1 * (1.0 - smoothstep(0.40, 0.88, f)) * (0.20 + 0.13 * fract(seed.y * 91.0)); float tall = f < 0.05 ? 2.6 : f < 0.14 ? 1.3 : 0.8;
-    mat2 spin = turn(h.x * 40.0); vec3 p = position; p.xz = spin * p.xz; N.xz = spin * N.xz; w = vec3(q.x, 0.02, q.y) + vec3(p.x, p.y * tall, p.z) * k;`);
+  const [splats, blots] = [[M.splat, 23, 20, `smoothstep(3.0, 6.0, distance(q, cameraPosition.xz)) * (1.0 - ${NEAR})`], [M.splatFar, 90, 40, NEAR]].map(([model, count, wide, near]) => many(model, count, `float t = uTime * 1.15 + seed.x * 7.0, id = floor(t), f = floor(fract(t) * 11.0) / 11.0; vec2 h = fract(sin(vec2(dot(vec2(id, seed.x), vec2(12.7, 311.7)), dot(vec2(id, seed.z), vec2(26.9, 183.3)))) * 4375.85), q = ${wide === 20 ? 'close(h * 20.0)' : `around(h * vec2(40.0, ${DEEP}.0))`};
+    float on = step(seed.w, uRain) * ${near}, out1 = f < 0.05 ? 0.45 : f < 0.14 ? 0.85 : 1.0, k = on * out1 * (1.0 - smoothstep(0.40, 0.88, f)) * (0.20 + 0.13 * fract(seed.y * 91.0)); float tall = f < 0.05 ? 2.6 : f < 0.14 ? 1.3 : 0.8;
+    mat2 spin = turn(h.x * 40.0); vec3 p = position; p.xz = spin * p.xz; N.xz = spin * N.xz; w = vec3(q.x, 0.02, q.y) + vec3(p.x, p.y * tall, p.z) * k;`));
 
   // snow: soft little balls of white clay, wandering down
   const flakes = (wide, near, size) => `float big = fract(seed.x * 53.0); vec2 q = ${wide === 40 ? 'around(seed.xz * 40.0)' : `vec2(mod(seed.x * ${wide}.0 - cameraPosition.x, ${wide}.0) - ${wide / 2}.0 + cameraPosition.x, mod(seed.z * 120.0 - cameraPosition.z, 120.0) - 122.0 + cameraPosition.z)`}; float high = ${wide === 40 ? '15.0' : '30.0'}, y = mod(seed.y * high - uTime * (1.7 + 1.1 * big), high), a = uTime * (0.7 + 0.5 * big) + seed.y * 40.0;
@@ -49,7 +55,7 @@ export function buildWeather({ scene, M, world, camera }) {
   const petals = many(M.jungleLeafDot, 34, `vec2 q = around(vec2(seed.x * 40.0 + uTime * (4.5 + 3.0 * seed.y), seed.z * 40.0 + uTime * 2.2)); float a = uTime * (2.4 + 2.0 * seed.y) + seed.x * 40.0, y = 0.5 + 3.6 * seed.y + 0.7 * sin(a * 0.6); vec3 p = position * (0.17 + 0.10 * fract(seed.x * 31.0)) * smoothstep(3.0, 7.0, distance(q, cameraPosition.xz)); mat2 spin = turn(a), tip = turn(a * 0.7 + seed.z * 9.0); p.xz = spin * p.xz; N.xz = spin * N.xz; p.xy = tip * p.xy; N.xy = tip * N.xy; w = vec3(q.x, y + uHigh, q.y) + p;`, 'vec3(0.90, 0.28, 0.46)', 'vec3(1.0, 0.80, 0.36)');
 
   // a blanket of heavy clay clouds, three rows deep, that fills the sky ahead. All one piece, so it is quick to draw
-  const far = new THREE.Group(), grey = clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  const far = new THREE.Group(), grey = clay({ backdrop: true, up: true, afar: true, lump: 0.7, freq: 0.05, haze: 0.12, tint: [0.33, 0.345, 0.43], glow: 0.03 }), puffs = []; let n = 7; const R = () => (n = (n * 16807) % 2147483647) / 2147483647;
   for (const [r, h, k, step] of [[215, 33, 1.75, 0.15], [170, 32.5, 1.6, 0.17], [128, 31, 1.35, 0.20]]) for (let a = -1.75 + R() * 0.1; a < 1.75; a += step * (0.85 + 0.3 * R())) { const d = r + R() * 14, y = h + (R() - 0.5) * 5; puffs.push({ m: M[R() < 0.5 ? 'cloud1Far' : 'cloud2Far'], x: sin(a) * d, y, z: -cos(a) * d, s: k * (0.85 + 0.4 * R()), r: -a + (R() - 0.5) * 0.5, tint: 0.80 + R() * 0.2 }); }
   const bank = new THREE.Mesh(geometry(glue(puffs)), grey); bank.frustumCulled = false;
 
@@ -57,9 +63,9 @@ export function buildWeather({ scene, M, world, camera }) {
   const hot = { uDown: { value: 0 } }, bolts = ['bolt1', 'bolt2'].map((k) => new THREE.Mesh(geometry(M[k]), new THREE.ShaderMaterial({ uniforms: hot,
     vertexShader: 'attribute vec4 nrm; varying vec3 vN; varying float vH; void main(){ vH = position.y; vN = normalize(mat3(modelViewMatrix) * nrm.xyz); vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'uniform float uDown; varying vec3 vN; varying float vH; void main(){ if (vH < 1.0 - uDown) discard; vec3 N = normalize(vN); float l = clamp(dot(N, vec3(-0.55, 0.45, 0.70)) * 0.75 + 0.25, 0.0, 1.0); gl_FragColor = vec4(mix(vec3(0.93, 0.58, 0.16), vec3(1.0, 0.93, 0.56), l), 1.0); }' })));
-  const wetThings = [rain, distant, splats], strike = new THREE.Group(); strike.add(...bolts); strike.visible = false; far.add(bank, strike); far.visible = false; scene.add(...wetThings, ...snow, petals, far); for (const m of [...snow, petals]) m.renderOrder = 8;
+  const wetThings = [close, rain, distant, splats, blots], strike = new THREE.Group(); strike.add(...bolts); strike.visible = false; far.add(bank, strike); far.visible = false; scene.add(...wetThings, ...snow, petals, far); for (const m of [...snow, petals]) m.renderOrder = 8;
   for (const m of bolts) m.frustumCulled = false;
-  bolts.forEach((b) => { b.renderOrder = -8.4; }); bank.renderOrder = -8.3; splats.renderOrder = -2; rain.renderOrder = distant.renderOrder = 8; // back to front, see world.js
+  bolts.forEach((b) => { b.renderOrder = -8.4; }); bank.renderOrder = -8.3; splats.renderOrder = blots.renderOrder = -2; close.renderOrder = rain.renderOrder = distant.renderOrder = 8; // back to front, see world.js
 
   // banks of fog: puffs of pale clay that lie beside the road and creep about
   const BANKS = 12, GAP = 6, puffMat = clay({ up: true, round: true, lump: 0.6, freq: 0.10, tint: [0.98, 0.95, 0.94], glow: 0.16 }), banks = new THREE.InstancedMesh(geometry(M.cloud1Far), puffMat, BANKS); banks.frustumCulled = false; banks.visible = false; scene.add(banks);

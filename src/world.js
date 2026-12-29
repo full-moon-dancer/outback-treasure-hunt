@@ -130,7 +130,7 @@ export function farGround(color, mat) { // flat ground all the way to the horizo
 }
 
 export function buildWorld(scene, models, shadowMap) {
-  const under = bumps(), mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, round: true, lump: 0.6, freq: 0.014, haze: 0.06 }), foam: clay({ foam: true, round: true, lump: 0.6, freq: 0.3 }), shade: shadowMaterial(shadowMap, 0.6) };
+  const under = bumps(), mats = { ground: clay({ ground: true, lump: 0.5 }), floor: clay({ ground: true, tracks: true, lump: 0.5 }), dunes: clay({ round: true, lump: 0.55, freq: 0.085 }), stuff: clay({ lump: 0.5, freq: 0.24 }), back: clay({ backdrop: true, lump: 0.6, freq: 0.014, haze: 0.06 }), foam: clay({ foam: true, round: true, lump: 0.6, freq: 0.3 }), shade: shadowMaterial(shadowMap, 0.6) };
   mats.shade.depthTest = false; // shadows lie on top of the clay pads too
   mats.dunes.uniforms.uTint = mats.floor.uniforms.uTint = mats.ground.uniforms.uTint; // they get wet together
   const root = new THREE.Group(); scene.add(root);
@@ -187,7 +187,7 @@ export function buildWorld(scene, models, shadowMap) {
   const back = new THREE.Group(); for (const h of far) { const m = new THREE.Mesh(geometry(glue([h])), mats.back); m.renderOrder = -9; back.add(m); } // one by one, so the ones behind you cost nothing
   const puffs = [];
   for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + R() * 0.3 - 0.2, h = (i % 3 ? 30 : 48) + R() * 20; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: Math.sin(a) * 270, y: h, z: -Math.cos(a) * 270, s: 1.5 + R() * 1.0, r: -a }); }
-  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.1 })); clouds.frustumCulled = false;
+  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, afar: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.1 })); clouds.frustumCulled = false;
   const plain = farGround(SAND, mats.ground);
   let all = false, murky = false;
   // Paint from the back to the front: sky, hills, far sand, near sand, then everything else.

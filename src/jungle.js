@@ -73,7 +73,7 @@ export function buildJungle(scene, models, shadowMap) {
   const puffs = [], stars = []; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + R() * 0.3, h = (i % 3 ? 34 : 56) + R() * 18; puffs.push({ m: models[i % 2 ? 'cloud1' : 'cloud2'], x: sin(a) * 285, y: h, z: -cos(a) * 285, s: 1.2 + R() * 0.8, r: -a, tint: 1 }); }
   for (const p of puffs) p.m = { ...p.m, col: p.m.col.map((v, i) => v * [0.93, 0.70, 0.90, 1][i & 3]) };
   for (let i = 0; i < 64; i++) { const a = i * 2.39996, e = 0.055 + 0.62 * Math.pow(R(), 1.5), r = 330; stars.push({ m: models.star, x: sin(a) * cos(e) * r, y: sin(e) * r, z: -cos(a) * cos(e) * r, s: 1.5 + R() * 1.7, r: -a }); }
-  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, round: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.10 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
+  const clouds = new THREE.Mesh(geometry(glue(puffs)), clay({ backdrop: true, up: true, afar: true, lump: 0.7, freq: 0.05, haze: 0.05, glow: 0.10 })); clouds.frustumCulled = false; clouds.renderOrder = -8.9;
   const sky = new THREE.Mesh(geometry(glue(stars)), clay({ backdrop: true, up: true, round: true, lump: 0.4, freq: 0.3, haze: 0, glow: 0.42 })); sky.frustumCulled = false; sky.renderOrder = -9.6;
   const plain = farGround(hex('#3f7d63'), mats.ground); plain.position.y = -2.4; root.add(back, clouds, sky, plain); return handles({ root, under, mats, chunks, pools, back, clouds, plain, sky, snug: true, bands: [21, 23, 54, 57], seen: seenJungle, low: 8.4, lod: [262, -70, -262] }); // the leaves hide whatever is far off
 }

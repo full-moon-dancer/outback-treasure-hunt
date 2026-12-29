@@ -34,6 +34,12 @@ export function posy(M, body, plan) {
   const list = [], stick = (from, dir) => { const h = hit(body, from, dir); if (!h) return; const i = list.length, n = new THREE.Vector3(...h.n); if (n.dot(new THREE.Vector3(...dir)) > 0) n.negate(); list.push({ m: blooms[i % 3], at: new THREE.Vector3(...h.p), q: new THREE.Quaternion().setFromUnitVectors(Z1, n).multiply(new THREE.Quaternion().setFromAxisAngle(Z1, i * 1.3)), size: plan.size || 1 }); };
   (plan.side || []).forEach((z, i) => { for (const s of [-1, 1]) stick([s * 4, plan.y + (plan.wave ?? 0.05) * sin(i * 2.2 + s), z], [-s, 0, 0]); }); for (const [x, y] of plan.back || []) stick([x, y, 6], [0, 0, -1]); for (const [x, z] of plan.top || []) stick([x, 6, z], [0, -1, 0]); return press(list, geometry);
 }
+// two short arms of clay that hold a rocket on, from its middle to the side of whatever it's on. Where it's already touching, there's no need
+function struts(M, body, { at: [x, y, z], size = 1 }) {
+  const { pos, nrm, col, idx } = M.strut, s = x < 0 ? -1 : 1, list = []; for (const spots of [[-0.36, -0.22, -0.08], [0.52, 0.38, 0.24]]) { let found = null; for (const dy of [0, -0.10]) for (const dz of spots) if (!found) { const h = hit(body, [x, y + dy * size, z + dz * size], [-s, 0, 0], size); if (h) found = [dy, dz, h.d / size]; } if (found && found[2] > 0.18) list.push(found); }
+  if (!list.length) return null; const n = pos.length / 3, P = [], N = [], C = [], I = []; list.forEach(([dy, dz, d], k) => { for (let i = 0; i < n; i++) { P.push(-s * pos[i * 3] * (d + 0.05), dy + pos[i * 3 + 1], dz - s * pos[i * 3 + 2]); N.push(-s * nrm[i * 4], nrm[i * 4 + 1], -s * nrm[i * 4 + 2], nrm[i * 4 + 3]); C.push(...col.slice(i * 4, i * 4 + 4)); } for (const i of idx) I.push(i + k * n); });
+  return geometry({ n: n * list.length, pos: new Float32Array(P), nrm: new Int8Array(N), col: new Uint8Array(C), idx: new Uint16Array(I) });
+}
 // tufts of wool all over something, but never inside it, or where somebody is
 export function fleece(M, body, { low = 0.9, n = 42, keep = [], size = 1 }) {
   const { pos, idx } = body, areas = []; let total = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, list = [], p = new THREE.Vector3(), q = new THREE.Vector3(), r = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
@@ -79,7 +85,7 @@ export function makeToys(kit, M, ute) { // ute: its two halves, because of the s
   const dog = all.dog.g, dogBody = mesh('pup', dog), dogHead = mesh('pupHead', dog, [0, 0.78, -0.06]), dogTail = mesh('pupTail', dog, [0, 0.2, 0.33]);
   const flag = all.flag.g, bunch = all.balloons.g; mesh('toyFlag', flag); mesh('balloons', bunch); const pin = all.pinwheel.g; mesh('pinStick', pin); const wheel = mesh('pinWheel', pin, [0, 0.9, 0.07]);
   const flames = ['rocketL', 'rocketR'].map((id, i) => { own('', id, geometry(part(M.toyRockets, (x) => (i ? x > 0 : x < 0)))); return mesh('flame', all[id].g, [0, 0, 0.92]); }), group = (id) => (id === 'rockets' ? [all.rocketL, all.rocketR] : [all[id]]);
-  const fits = new Map(); // where everything goes on each ride
+  const arms = ['rocketL', 'rocketR'].map((id) => { const m = put(geometry(M.strut), all[id].g); m.visible = false; return m; }), fits = new Map(); // where everything goes on each ride
   const settle = (car) => { // plan: { id: [x, y or null, z, { turn, tip, roll, size, on }] }. Null finds the top of whatever is there
     const plan = car.c.toys, out = {}; for (const id of ITEMS) {
       if (id === 'flowers') { out[id] = car.id === 'ute' ? { to: ute[1], at: [0, 0, 0], geo: theirs } : plan.flowers ? { to: car.seatFor(plan.flowers.on, 1), at: [0, 0, 0], geo: posy(M, car.surface(plan.flowers.on), plan.flowers) } : null; continue; }
@@ -87,11 +93,11 @@ export function makeToys(kit, M, ute) { // ute: its two halves, because of the s
       if (id === 'surf' && typeof z === 'object') { out[id] = { to: car.seatFor(z.on, y), ...lay(car.surface(z.on), q) }; continue; }
       if (x === null) { const s = id === 'rocketL' ? -1 : 1, h = hit(car.surface(o.on), [s * 6, y, z], [-s, 0, 0]); x = h ? h.p[0] - s * 0.02 : s; } // against its side
       if (y === null && id === 'cat') { out[id] = { to: car.seatFor(o.on, z), ...sit(car.surface(o.on), sole ||= underside(M.toyPuss, TOUCH.cat), q) }; continue; }
-      if (y === null) { const h = hit(car.surface(o.on), [x, 9, z], [0, -1, 0]); y = h ? h.p[1] : 1; } out[id] = { to: car.seatFor(o.on, z), at: [x, y, z], ...o };
-    } if (plan && out.surf && ((plan.rockets || [])[3] || {}).board) { const { at, tip, turn, roll, size } = out.surf, n = new THREE.Vector3(0, 1, 0).applyEuler(_e.set(tip, turn, roll, 'YXZ')).multiplyScalar(0.13 * size + 0.20 * plan.rockets[3].size); out.rocketB = [at[0] + n.x, at[1] + n.y, plan.rockets[2] + 0.1]; } // on that side it's strapped onto the surfboard instead
+      if (y === null) { const h = hit(car.surface(o.on), [x, 9, z], [0, -1, 0]); y = h ? h.p[1] : 1; } out[id] = { to: car.seatFor(o.on, z), at: [x, y, z], ...o }; if (id === 'rocketL' || id === 'rocketR') out[id].arms = struts(M, car.surface(o.on), out[id]);
+    } if (plan && out.surf && ((plan.rockets || [])[3] || {}).board) { const { at, tip, turn, roll, size } = out.surf, n = new THREE.Vector3(0, 1, 0).applyEuler(_e.set(tip, turn, roll, 'YXZ')).multiplyScalar(0.13 * size + 0.20 * (plan.rockets[3].size || 1)); if (n.x < 0) n.negate(); out.rocketB = [at[0] + n.x, at[1] + n.y, plan.rockets[2] + 0.1]; } // on that side it's strapped onto the surfboard instead
     fits.set(car, out); return out;
   };
-  let here = null, list0 = []; const strap = () => { const f = here && fits.get(here); if (f && f.rocketB) all.rocketR.seat.position.set(...(list0.includes('surf') ? f.rocketB : f.rocketR.at)); };
+  let here = null, list0 = []; const strap = () => { const f = here && fits.get(here); if (f && f.rocketB) all.rocketR.seat.position.set(...(list0.includes('surf') ? f.rocketB : f.rocketR.at)); arms.forEach((m, i) => { const q = f && f[i ? 'rocketR' : 'rocketL'], g = q && q.arms; m.visible = !!g && !(i && f.rocketB && list0.includes('surf')); if (g) m.geometry = g; }); };
   return {
     all, fit(car) { if (here === car) return; here = car; const f = fits.get(car) || settle(car); boards.forEach((m, i) => { m.visible = (car.id === 'ute') === !i; }); for (const id of ITEMS) { const { seat } = all[id], q = f[id]; if (!q) { seat.removeFromParent(); continue; } q.to.add(seat); seat.position.set(...q.at); seat.rotation.set(q.tip || 0, q.turn || 0, q.roll || 0); seat.scale.setScalar(q.size || 1); if (q.geo) flowers.geometry = q.geo; } strap(); },
     show(list) { list0 = list; for (const { id } of TOYS) for (const a of group(id)) a.g.visible = list.includes(id); strap(); },
