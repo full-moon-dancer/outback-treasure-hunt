@@ -1,4 +1,4 @@
-# Outback Treasure Hunt
+# Adventure Treasure Hunt
 
 A clay-style driving game for a TV web browser. Point left or right to steer, or click the coins to collect them.
 

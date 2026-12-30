@@ -1,7 +1,7 @@
 // What the game remembers for next time. It stays inside this browser: no names, and nothing is ever sent anywhere.
 import { CARS } from './cars.js';
 import { JAR, FIRST, HATS, STYLES, TOPS, LEGS, SKINS, HAIRS, DYES, PAINTS, COSTUMES, TOYS } from './people.js';
-const KEY = 'outback-treasure-hunt';
+const KEY = 'outback-treasure-hunt'; // the game's first name. It stays: coins, hats and paint are kept under it on every TV that has played
 export const nextSnow = () => 4 + Math.floor(Math.random() * 3); // drives at the farm to go before it snows again: about one in six
 export const nextMist = () => 11 + Math.floor(Math.random() * 2); // drives to go: fog comes every 12 or 13, picked afresh each time
 export const saved = { coins: 0, owned: [], looks: FIRST.map((l) => ({ ...l })), ute: 'teal', dry: 4, mist: nextMist(), snow: 3, car: 'ute', paints: {}, won: [], toys: [], bare: 1, found: 0, place: 0, robot: 0 }; // car: what they drive, from the garage. ute: its colour, and paints: the colours of all the others, if they've been changed. coins: what they have to spend. won: presents they've ever had from the coin jar. toys: the ones put on the ute for good, in the dressing-up screen; any others last for one drive. bare: made since that was so. found: how many new places they've reached. place: the one they're in. robot: 1 once they have the golden key, 2 once they've used it
